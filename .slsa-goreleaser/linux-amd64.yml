@@ -9,5 +9,9 @@ goarch: amd64
 main: ./cmd/coverlint
 binary: coverlint_linux_amd64
 
+flags:
+  - -trimpath
+  - -buildvcs=false
+
 ldflags:
   - "-s -w"
