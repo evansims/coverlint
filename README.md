@@ -636,7 +636,7 @@ This distinction helps you tell apart "coverage is too low" from "something is b
 The examples in this README use `@v1` for brevity. To pin the current release:
 
 ```yaml
-- uses: evansims/coverlint@97549b41644cfaa1be4096c4ed90f9c84a682a3a # v1.4.0
+- uses: evansims/coverlint@79d956bd49d0d064477e210a03a47e07107f5df3 # v1.4.1
 ```
 
 A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
