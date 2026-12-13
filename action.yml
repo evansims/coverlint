@@ -133,11 +133,6 @@ runs:
             ;;
         esac
 
-        if [[ "$os" == "windows" && "$arch" != "amd64" ]]; then
-          echo "::error::coverlint has no ${os}/${arch} build. Windows is supported on X64 runners."
-          exit 1
-        fi
-
         binary="coverlint_${os}_${arch}"
         archive="${binary}.tar.gz"
         if [[ "$os" == "windows" ]]; then
