@@ -12,6 +12,8 @@ import (
 // billions of map allocations from a few bytes of input.
 const maxJacocoCounterExpansion = 10000
 
+const maxJacocoReportExpansion = 1000000
+
 type jacocoReport struct {
 	XMLName  xml.Name        `xml:"report"`
 	Counters []jacocoCounter `xml:"counter"`
@@ -96,6 +98,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 
 	// Build per-file detail from line elements and sourcefile counters
 	fileDetails := map[string]*FileLineDetail{}
+	var reportExpanded int64
 
 	for _, pkg := range report.Packages {
 		for _, sf := range pkg.SourceFiles {
@@ -121,7 +124,8 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 
 				// Track individual branch points per line
 				if line.Mb > 0 || line.Cb > 0 {
-					if !jacocoExpansionFits(line.Cb, line.Mb, maxJacocoCounterExpansion-expandedBranches) {
+					budget := min(maxJacocoCounterExpansion-expandedBranches, maxJacocoReportExpansion-reportExpanded)
+					if !jacocoExpansionFits(line.Cb, line.Mb, budget) {
 						// Use aggregate entries to prevent memory exhaustion from
 						// crafted XML with enormous counter values
 						if line.Cb > 0 {
@@ -132,6 +136,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 						}
 					} else {
 						expandedBranches += line.Mb + line.Cb
+						reportExpanded += line.Mb + line.Cb
 						for i := int64(0); i < line.Cb; i++ {
 							detail.Branches[strconv.Itoa(line.Nr)+":"+strconv.FormatInt(i, 10)] = 1
 						}
@@ -148,7 +153,8 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 					return nil, err
 				}
 				if c.Type == "METHOD" {
-					if !jacocoExpansionFits(c.Covered, c.Missed, maxJacocoCounterExpansion) {
+					budget := min(maxJacocoCounterExpansion, maxJacocoReportExpansion-reportExpanded)
+					if !jacocoExpansionFits(c.Covered, c.Missed, budget) {
 						// Use aggregate entries to prevent memory exhaustion
 						if c.Covered > 0 {
 							detail.Functions[filePath+":method:covered"] = 1
@@ -157,6 +163,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 							detail.Functions[filePath+":method:missed"] = 0
 						}
 					} else {
+						reportExpanded += c.Covered + c.Missed
 						for i := int64(0); i < c.Covered; i++ {
 							detail.Functions[filePath+":method:"+strconv.FormatInt(i, 10)] = 1
 						}
