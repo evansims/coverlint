@@ -370,7 +370,7 @@ resolve_tag_sha() {
 
 # Update README.md usage examples with pinned SHA
 echo "Updating README.md with pinned SHA..."
-perl -pi -e "s{uses: evansims/coverlint\@\S+(\s+#\s*\S+)?}{uses: evansims/coverlint\@${commit_sha} # ${tag}}g" README.md
+perl -pi -e "s{uses: evansims/coverlint\@[0-9a-f]{40}(\s+#\s*\S+)?}{uses: evansims/coverlint\@${commit_sha} # ${tag}}g" README.md
 
 # Update third-party action SHAs to their latest release commits
 echo "Resolving third-party action SHAs..."
