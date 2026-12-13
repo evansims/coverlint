@@ -1,17 +1,19 @@
 # Release workflow with SLSA Build Level 3 provenance and cosign signing.
 #
 # Architecture:
-#   1. build: SLSA Go builder (reusable workflow) compiles each platform
+#   1. create-draft: Creates the draft release before the builds start.
+#      The parallel builds each create a release when they find none, so
+#      without this two of them can create separate drafts for one tag.
+#   2. build: SLSA Go builder (reusable workflow) compiles each platform
 #      binary in an isolated environment and generates signed in-toto
 #      provenance attestations (.intoto.jsonl). This provides SLSA L3
-#      because the build runs outside the caller's control. Creates a
-#      draft release so parallel matrix jobs can upload without hitting
-#      release immutability.
-#   2. package: Fails unless every SLSA-built binary matches the SHA-256
+#      because the build runs outside the caller's control. Uploads to
+#      the draft release, which is not yet immutable.
+#   3. package: Fails unless every SLSA-built binary matches the SHA-256
 #      that release.sh pinned in action.yml. Creates tar.gz/zip archives,
 #      checksums, and SBOMs from the SLSA-built binaries. Signs checksums.txt with cosign keyless
 #      signing (Sigstore Fulcio). Uploads everything to the draft release.
-#   3. release.sh: Appends SHA pinning guidance to the release body,
+#   4. release.sh: Appends SHA pinning guidance to the release body,
 #      then publishes the draft (making it immutable).
 #
 # Verification:
@@ -27,7 +29,30 @@ on:
 permissions: {}
 
 jobs:
+  create-draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ids=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --paginate --jq ".[] | select(.tag_name == \"${TAG}\") | .id")
+          count=$(grep -c . <<<"$ids" || true)
+          if [[ "$count" -eq 0 ]]; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --notes ""
+          elif [[ "$count" -gt 1 ]]; then
+            echo "::error::${count} releases exist for ${TAG}; delete the extras before re-running"
+            exit 1
+          else
+            echo "Reusing the existing release for ${TAG}"
+          fi
+
   build:
+    needs: create-draft
     strategy:
       matrix:
         include:
