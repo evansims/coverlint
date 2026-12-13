@@ -43,6 +43,13 @@ type jacocoCounter struct {
 	Covered int64  `xml:"covered,attr"`
 }
 
+func (c jacocoCounter) validate() error {
+	if c.Missed < 0 || c.Covered < 0 {
+		return fmt.Errorf("jacoco: invalid %q counter: %d missed, %d covered", c.Type, c.Missed, c.Covered)
+	}
+	return nil
+}
+
 func parseJacoco(data []byte) (*CoverageResult, error) {
 	if err := rejectXMLEntities(data); err != nil {
 		return nil, err
@@ -61,6 +68,9 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 	result := &CoverageResult{}
 
 	for _, c := range report.Counters {
+		if err := c.validate(); err != nil {
+			return nil, err
+		}
 		total := c.Missed + c.Covered
 		switch c.Type {
 		case "LINE":
@@ -125,6 +135,9 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 
 			// Track methods from sourcefile-level METHOD counter
 			for _, c := range sf.Counters {
+				if err := c.validate(); err != nil {
+					return nil, err
+				}
 				if c.Type == "METHOD" {
 					totalMethods := c.Covered + c.Missed
 					if totalMethods > maxJacocoCounterExpansion {
@@ -174,6 +187,10 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 	}
 
 	result.FileDetails = fileDetails
+
+	if err := validateResult("jacoco", result); err != nil {
+		return nil, err
+	}
 
 	return result, nil
 }

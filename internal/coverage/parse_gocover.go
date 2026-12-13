@@ -42,6 +42,10 @@ func parseGocover(data []byte) (*CoverageResult, error) {
 			return nil, fmt.Errorf("parsing statement count %q: %w", stmtsStr, err)
 		}
 
+		if stmts < 0 {
+			return nil, fmt.Errorf("gocover: negative statement count %d", stmts)
+		}
+
 		count, err := strconv.ParseInt(countStr, 10, 64)
 		if err != nil {
 			return nil, fmt.Errorf("parsing execution count %q: %w", countStr, err)
@@ -79,5 +83,10 @@ func parseGocover(data []byte) (*CoverageResult, error) {
 		return nil, fmt.Errorf("gocover: no coverage blocks found")
 	}
 
-	return computeBlockBasedSummary(blockDetails), nil
+	result := computeBlockBasedSummary(blockDetails)
+	if err := validateResult("gocover", result); err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }
