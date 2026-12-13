@@ -7,8 +7,9 @@
 #      because the build runs outside the caller's control. Creates a
 #      draft release so parallel matrix jobs can upload without hitting
 #      release immutability.
-#   2. package: Creates tar.gz/zip archives, checksums, and SBOMs from
-#      the SLSA-built binaries. Signs checksums.txt with cosign keyless
+#   2. package: Fails unless every SLSA-built binary matches the SHA-256
+#      that release.sh pinned in action.yml. Creates tar.gz/zip archives,
+#      checksums, and SBOMs from the SLSA-built binaries. Signs checksums.txt with cosign keyless
 #      signing (Sigstore Fulcio). Uploads everything to the draft release.
 #   3. release.sh: Appends SHA pinning guidance to the release body,
 #      then publishes the draft (making it immutable).
@@ -79,6 +80,30 @@ jobs:
           # Remove provenance files from the working set (they stay on the release)
           rm -f dist/*.intoto.jsonl
           ls -la dist/
+
+      - name: Verify binaries match the digests pinned in action.yml
+        run: |
+          cd dist
+          count=0
+          for bin in coverlint_*; do
+            case "$bin" in
+              *.tar.gz|*.zip|*.json|*.jsonl) continue ;;
+            esac
+            name="${bin%.exe}"
+            key="COVERLINT_SHA256_$(echo "${name#coverlint_}" | tr '[:lower:]' '[:upper:]')"
+            expected=$(grep -o "${key}: \"[0-9a-f]*\"" ../action.yml | cut -d'"' -f2 || true)
+            actual=$(sha256sum "$bin" | cut -d' ' -f1)
+            if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+              echo "::error::${bin} was built as ${actual} but action.yml pins ${expected:-nothing}"
+              exit 1
+            fi
+            echo "${bin}: ${actual}"
+            count=$((count + 1))
+          done
+          if [[ "$count" -ne 6 ]]; then
+            echo "::error::expected 6 release binaries, found ${count}"
+            exit 1
+          fi
 
       - name: Create archives
         run: |

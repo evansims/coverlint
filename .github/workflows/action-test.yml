@@ -98,8 +98,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          case "$RUNNER_OS" in
+            Linux)   os="linux" ;;
+            macOS)   os="darwin" ;;
+            Windows) os="windows" ;;
+          esac
+          case "$RUNNER_ARCH" in
+            X64)   arch="amd64" ;;
+            ARM64) arch="arm64" ;;
+          esac
+          binary="coverlint_${os}_${arch}"
+          if [[ "$os" == "windows" ]]; then binary="${binary}.exe"; fi
+
           version=$(gh release view --repo evansims/coverlint --json tagName --jq .tagName)
+          digest=$(gh release view "$version" --repo evansims/coverlint --json assets --jq ".assets[] | select(.name == \"${binary}\") | .digest")
           echo "COVERLINT_TEST_VERSION=${version}" >> "$GITHUB_ENV"
+          echo "COVERLINT_TEST_SHA256=${digest#sha256:}" >> "$GITHUB_ENV"
 
       - name: Download and run the latest release
         id: released
@@ -109,8 +123,23 @@ jobs:
           format: lcov
           min-coverage: 50
 
-      - name: Assert outputs
+      - name: Expect a different digest
+        run: echo "COVERLINT_TEST_SHA256=0000000000000000000000000000000000000000000000000000000000000000" >> "$GITHUB_ENV"
+
+      - name: Download a binary that does not match its digest
+        id: mismatch
+        continue-on-error: true
+        uses: ./
+        with:
+          path: testdata/lcov/basic.info
+          format: lcov
+          min-coverage: 50
+
+      - name: Assert outcomes and outputs
         env:
           PASSED: ${{ steps.released.outputs.passed }}
+          MISMATCH_OUTCOME: ${{ steps.mismatch.outcome }}
         run: |
-          [[ "$PASSED" == "true" ]] || { echo "::error::expected passed=true from the released binary, got '${PASSED}'"; exit 1; }
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$PASSED" == "true" ]] || fail "expected passed=true from the released binary, got '${PASSED}'"
+          [[ "$MISMATCH_OUTCOME" == "failure" ]] || fail "expected the install to fail on a digest mismatch, got '${MISMATCH_OUTCOME}'"

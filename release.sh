@@ -4,24 +4,62 @@ set -euo pipefail
 usage() {
   echo "Usage: $0 <version>"
   echo "       $0 --rollback <version>"
+  echo "       $0 --digests"
   echo ""
   echo "  version      Semver version to release (e.g., 1.0.0 or v1.0.0)"
   echo "  --rollback   Clean up a failed release (delete tag and GitHub release)"
+  echo "  --digests    Build the release binaries and print their SHA-256 digests"
   echo ""
   echo "Release steps:"
   echo "  1. Validate the version and check prerequisites"
-  echo "  2. Stamp COVERLINT_VERSION in action.yml and commit"
+  echo "  2. Build the release binaries, stamp COVERLINT_VERSION and their SHA-256"
+  echo "     digests in action.yml, and commit"
   echo "  3. Create and push a git tag"
   echo "  4. Wait for the SLSA release workflow to build a draft GitHub release"
+  echo "     (it fails if its binaries differ from the pinned digests)"
   echo "  5. Update the major version tag (e.g., v1) for Actions marketplace"
   echo "  6. Append SHA pinning guidance and publish the release"
   echo "  7. Update README.md examples with pinned commit SHAs"
-  echo "  8. Reset COVERLINT_VERSION to dev placeholder"
+  echo "  8. Reset COVERLINT_VERSION and the digests to dev placeholders"
   exit 1
+}
+
+sha256() {
+  if command -v sha256sum &>/dev/null; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+build_digests() {
+  local work="$1" toolchain target goos goarch
+  mkdir -p "${work}/src" "${work}/bin"
+  git archive HEAD | tar -x -C "${work}/src"
+  toolchain=$(awk '$1 == "toolchain" { t = $2 } $1 == "go" { g = "go" $2 } END { print (t ? t : g) }' go.mod)
+  (
+    cd "${work}/src"
+    export GOTOOLCHAIN="$toolchain" GOFLAGS="" CGO_ENABLED=0
+    go mod vendor >&2
+    for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+      goos="${target%/*}"
+      goarch="${target#*/}"
+      GOOS="$goos" GOARCH="$goarch" go build -mod=vendor -trimpath -buildvcs=false "-ldflags=-s -w" \
+        -o "${work}/bin/coverlint_${goos}_${goarch}" ./cmd/coverlint >&2
+      echo "COVERLINT_SHA256_$(echo "${goos}_${goarch}" | tr '[:lower:]' '[:upper:]') $(sha256 "${work}/bin/coverlint_${goos}_${goarch}")"
+    done
+  )
 }
 
 if [[ $# -lt 1 ]]; then
   usage
+fi
+
+if [[ "$1" == "--digests" ]]; then
+  digest_dir=$(mktemp -d)
+  trap 'rm -rf "$digest_dir"' EXIT
+  build_digests "$digest_dir"
+  exit 0
 fi
 
 # --- Rollback mode ---
@@ -102,6 +140,11 @@ if ! command -v gh &>/dev/null; then
   exit 1
 fi
 
+if ! command -v go &>/dev/null; then
+  echo "Error: go is required to build and pin the release binaries" >&2
+  exit 1
+fi
+
 if ! git diff --quiet HEAD 2>/dev/null; then
   echo "Error: working tree has uncommitted changes" >&2
   exit 1
@@ -132,6 +175,21 @@ fi
 echo ""
 echo "Stamping COVERLINT_VERSION=${tag} in action.yml..."
 perl -pi -e "s{COVERLINT_VERSION: \"[^\"]*\"}{COVERLINT_VERSION: \"${tag}\"}g" action.yml
+
+echo "Building release binaries to pin their digests..."
+build_dir=$(mktemp -d)
+trap 'rm -rf "$build_dir"' EXIT
+while read -r key digest; do
+  echo "  ${key}=${digest}"
+  perl -pi -e "s{${key}: \"[^\"]*\"}{${key}: \"${digest}\"}g" action.yml
+done < <(build_digests "$build_dir")
+pinned=$(grep -cE 'COVERLINT_SHA256_[A-Z0-9_]+: "[0-9a-f]{64}"' action.yml || true)
+if [[ "$pinned" -ne 6 ]]; then
+  echo "Error: expected 6 pinned digests in action.yml, found ${pinned}" >&2
+  git checkout -- action.yml
+  exit 1
+fi
+
 git add action.yml
 if ! git diff --cached --quiet; then
   git commit -m "release: ${tag}"
@@ -200,7 +258,7 @@ fi
 # Collect commits grouped by conventional commit type.
 # Uses temp files per category for bash 3.2 compatibility (no associative arrays).
 changelog_dir=$(mktemp -d)
-trap 'rm -rf "$changelog_dir"' EXIT
+trap 'rm -rf "$build_dir" "$changelog_dir"' EXIT
 
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
@@ -333,6 +391,7 @@ done
 
 # Reset COVERLINT_VERSION to dev placeholder for the working branch
 perl -pi -e "s{COVERLINT_VERSION: \"[^\"]*\"}{COVERLINT_VERSION: \"v0.0.0-dev\"}g" action.yml
+perl -pi -e 's{(COVERLINT_SHA256_[A-Z0-9_]+): "[^"]*"}{$1: ""}g' action.yml
 
 git add README.md action.yml
 if ! git diff --cached --quiet; then
