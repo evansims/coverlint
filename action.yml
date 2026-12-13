@@ -96,7 +96,7 @@ runs:
         RUNNER_ARCH_INPUT: ${{ runner.arch }}
         # COVERLINT_VERSION is stamped by release.sh at release time, so a release
         # commit installs its own binary whether it is referenced by tag or by SHA.
-        COVERLINT_VERSION: "v1.2.6"
+        COVERLINT_VERSION: "v0.0.0-dev"
       run: |
         if [[ -n "${COVERLINT_TEST_BINARY:-}" ]]; then
           if [[ ! -x "$COVERLINT_TEST_BINARY" ]]; then

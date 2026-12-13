@@ -19,13 +19,13 @@ Coverlint parses coverage reports in [all major formats](#supported-formats), en
 Add coverlint after your test step. Without any inputs, it auto-detects the format, finds your report, and shows coverage without enforcing a threshold — handy for tracking trends before you commit to a minimum:
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
 ```
 
 To enforce a minimum, set `min-coverage` — a combined score across line, branch, and function coverage (see [Custom Weights](#custom-weights) for how the score is computed):
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     min-coverage: 80
 ```
@@ -33,7 +33,7 @@ To enforce a minimum, set `min-coverage` — a combined score across line, branc
 Set `format` explicitly for faster runs and to avoid ambiguity when files share names (e.g. `coverage.xml` could be Cobertura or Clover):
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: lcov
     min-coverage: 80
@@ -47,7 +47,7 @@ Set `format` explicitly for faster runs and to avoid ambiguity when files share 
 ```yaml
 - run: go test -coverprofile=cover.out ./...
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: gocover
     min-coverage: 80
@@ -61,7 +61,7 @@ Set `format` explicitly for faster runs and to avoid ambiguity when files share 
 ```yaml
 - run: cargo llvm-cov --lcov --output-path lcov.info
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: lcov
     min-coverage: 80
@@ -75,7 +75,7 @@ Set `format` explicitly for faster runs and to avoid ambiguity when files share 
 ```yaml
 - run: npx vitest run --coverage --coverage.reporter=lcov
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: lcov
     min-coverage: 80
@@ -89,7 +89,7 @@ Set `format` explicitly for faster runs and to avoid ambiguity when files share 
 ```yaml
 - run: pytest --cov --cov-report=xml:coverage.xml
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: cobertura
     min-coverage: 80
@@ -103,7 +103,7 @@ Set `format` explicitly for faster runs and to avoid ambiguity when files share 
 ```yaml
 - run: vendor/bin/phpunit --coverage-clover=coverage.xml
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: clover
     min-coverage: 80
@@ -117,7 +117,7 @@ Set `format` explicitly for faster runs and to avoid ambiguity when files share 
 ```yaml
 - run: ./gradlew test jacocoTestReport
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: jacoco
     min-coverage: 80
@@ -136,7 +136,7 @@ When you set `min-coverage`, coverlint computes a weighted score from line (50),
 Weights are relative — adjust them to match what matters to your project:
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: lcov
     min-coverage: 80
@@ -150,7 +150,7 @@ Weights are relative — adjust them to match what matters to your project:
 Set `min-line`, `min-branch`, or `min-function` to require a minimum for a single metric, regardless of the overall score. Combine with `min-coverage` to enforce both:
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: lcov
     min-coverage: 80
@@ -165,13 +165,13 @@ Set `min-line`, `min-branch`, or `min-function` to require a minimum for a singl
 Use separate steps when parts of your project need different bars:
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: gocover
     path: cover.out
     min-coverage: 80
 
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: lcov
     path: coverage/lcov.info
@@ -183,7 +183,7 @@ Use separate steps when parts of your project need different bars:
 Combine coverage from multiple languages in one step — you'll get a job summary that breaks down each format with a combined total. Use YAML block scalars (`|`) to pass multiple values:
 
 ```yaml
-- uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+- uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
   with:
     format: |
       gocover
@@ -228,7 +228,7 @@ jobs:
     outputs:
       baseline: ${{ steps.coverage.outputs.baseline }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       # ... your test steps ...
 
@@ -240,7 +240,7 @@ jobs:
           baseline=$(curl -fsL "https://raw.githubusercontent.com/${REPO}/coverlint/coverage-baseline.json" 2>/dev/null || true)
           echo "baseline=${baseline}" >> "$GITHUB_OUTPUT"
 
-      - uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+      - uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
         id: coverage
         with:
           format: gocover
@@ -258,7 +258,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Push baseline
         env:
@@ -298,11 +298,11 @@ jobs:
     outputs:
       sarif: ${{ steps.coverage.outputs.sarif }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       # ... your test steps ...
 
-      - uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+      - uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
         id: coverage
         with:
           format: lcov
@@ -340,11 +340,11 @@ jobs:
       results: ${{ steps.coverage.outputs.results }}
       passed: ${{ steps.coverage.outputs.passed }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       # ... your test steps ...
 
-      - uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+      - uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
         id: coverage
         with:
           format: gocover
@@ -391,11 +391,11 @@ jobs:
     outputs:
       badge-svg: ${{ steps.coverage.outputs.badge-svg }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       # ... your test steps ...
 
-      - uses: evansims/coverlint@aa15ba0901ffaad70113c3ab5a54bf2e676614f8 # v1.2.5
+      - uses: evansims/coverlint@67069cec2051ba061e7ff8293a1310413353954f # v1.2.6
         id: coverage
         with:
           format: gocover
@@ -411,7 +411,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Push coverage badge
         env:
