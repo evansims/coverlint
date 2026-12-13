@@ -1,6 +1,7 @@
 package coverage
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -1044,4 +1045,28 @@ func TestDiscoverAndParse(t *testing.T) {
 			t.Fatalf("expected 1 result, got %d", len(results))
 		}
 	})
+}
+
+func TestRunWritesWorkflowCommandsToStdoutWriter(t *testing.T) {
+	setupGitHubEnv(t)
+
+	var buf bytes.Buffer
+	previous := stdout
+	stdout = &buf
+	t.Cleanup(func() { stdout = previous })
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "basic.info",
+		"INPUT_FORMAT":            "lcov",
+		"INPUT_WORKING-DIRECTORY": filepath.Join("..", "..", "testdata", "lcov"),
+		"INPUT_MIN-LINE":          "50",
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	if !strings.Contains(buf.String(), "::notice::coverage: ") {
+		t.Errorf("Run() wrote %q to the stdout writer, want a coverage notice", buf.String())
+	}
 }

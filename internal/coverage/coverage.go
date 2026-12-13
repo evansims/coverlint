@@ -46,6 +46,8 @@ type formatResult struct {
 	Results []*CoverageResult
 }
 
+var stdout io.Writer = os.Stdout
+
 // Run is the main entry point for the coverage action.
 func Run() error {
 	inp, err := ParseInputs()
@@ -53,7 +55,7 @@ func Run() error {
 		return &ConfigError{Message: err.Error(), Cause: err}
 	}
 
-	annotator := NewAnnotator(inp.Annotations, os.Stdout)
+	annotator := NewAnnotator(inp.Annotations, stdout)
 
 	// Parse coverage files grouped by format
 	var perFormat []formatResult
