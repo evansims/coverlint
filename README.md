@@ -6,6 +6,7 @@
 [![Marketplace](https://img.shields.io/badge/marketplace-coverlint-blue?logo=github)](https://github.com/marketplace/actions/coverlint)
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](#verifying-releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/evansims/coverlint/badge)](https://scorecard.dev/viewer/?uri=github.com/evansims/coverlint)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18113/badge)](https://www.bestpractices.dev/projects/18113)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue)](#license)
 
 Coverage checks for GitHub Actions — no external services, no secrets, no accounts. Add one step to your workflow, set a threshold, and get pass/fail results with annotations and a job summary.
