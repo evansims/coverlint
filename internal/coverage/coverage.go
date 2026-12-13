@@ -286,6 +286,7 @@ func parseWithFormats(paths []string, formats []string, workDir string) ([]forma
 		}
 
 		matched := false
+		var failures []string
 		for _, np := range nps {
 			result, err := np.parser(data)
 			if err == nil {
@@ -293,9 +294,13 @@ func parseWithFormats(paths []string, formats []string, workDir string) ([]forma
 				matched = true
 				break
 			}
+			failures = append(failures, parserFailure(np.name, err))
 		}
 		if !matched {
-			return nil, fmt.Errorf("parsing %q: no configured parser succeeded", p)
+			if len(failures) == 1 {
+				return nil, fmt.Errorf("parsing %q: %s", p, failures[0])
+			}
+			return nil, fmt.Errorf("parsing %q: no configured parser succeeded (%s)", p, strings.Join(failures, "; "))
 		}
 	}
 
@@ -310,6 +315,19 @@ func parseWithFormats(paths []string, formats []string, workDir string) ([]forma
 		return nil, fmt.Errorf("no coverage reports could be parsed")
 	}
 	return out, nil
+}
+
+const maxParserFailureLength = 300
+
+func parserFailure(format string, err error) string {
+	reason := err.Error()
+	if !strings.HasPrefix(reason, format+": ") {
+		reason = format + ": " + reason
+	}
+	if len(reason) > maxParserFailureLength {
+		reason = strings.ToValidUTF8(reason[:maxParserFailureLength], "") + "..."
+	}
+	return reason
 }
 
 // buildEntryResult creates an EntryResult from a CoverageResult.

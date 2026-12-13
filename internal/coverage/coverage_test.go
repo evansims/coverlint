@@ -426,8 +426,74 @@ func TestParseWithFormats(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error when no parser succeeds")
 		}
-		if !strings.Contains(err.Error(), "no configured parser succeeded") {
-			t.Errorf("error should mention no parser succeeded: %v", err)
+		if want := `parsing "bad.out": gocover: no coverage blocks found`; err.Error() != want {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	})
+
+	t.Run("reports the parser's reason when one format is configured", func(t *testing.T) {
+		dir := t.TempDir()
+		report := `<coverage lines-covered="10" lines-valid="1"></coverage>`
+		if err := os.WriteFile(filepath.Join(dir, "over.xml"), []byte(report), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := parseWithFormats([]string{"over.xml"}, []string{"cobertura"}, dir)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+		if want := `parsing "over.xml": cobertura: invalid line counts: 10 covered of 1 total`; err.Error() != want {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	})
+
+	t.Run("names the format when the parser's reason does not", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "bad.out"), []byte("f.go:1.1,2.2 many 1\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := parseWithFormats([]string{"bad.out"}, []string{"gocover"}, dir)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+		if want := `parsing "bad.out": gocover: parsing statement count "many"`; !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("error = %q, want it to start with %q", err, want)
+		}
+	})
+
+	t.Run("lists every parser's reason when several formats are configured", func(t *testing.T) {
+		dir := t.TempDir()
+		report := `<coverage lines-covered="10" lines-valid="1"></coverage>`
+		if err := os.WriteFile(filepath.Join(dir, "over.xml"), []byte(report), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := parseWithFormats([]string{"over.xml"}, []string{"lcov", "cobertura", "clover"}, dir)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+		want := `parsing "over.xml": no configured parser succeeded (lcov: no coverage records found; cobertura: invalid line counts: 10 covered of 1 total; clover: no statement data found (is this a valid clover report?))`
+		if err.Error() != want {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	})
+
+	t.Run("shortens an oversized parser reason", func(t *testing.T) {
+		dir := t.TempDir()
+		report := "f.go:1.1,2.2 " + strings.Repeat("x", 5000) + " 1\n"
+		if err := os.WriteFile(filepath.Join(dir, "bad.out"), []byte(report), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := parseWithFormats([]string{"bad.out"}, []string{"gocover"}, dir)
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+		if want := `parsing "bad.out": gocover: parsing statement count "xxx`; !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("error = %.80q, want it to start with %q", err, want)
+		}
+		if len(err.Error()) > 400 {
+			t.Errorf("error is %d bytes, want at most 400", len(err.Error()))
+		}
+		if !strings.HasSuffix(err.Error(), "...") {
+			t.Errorf("error = %.80q, want it to end with an ellipsis", err)
 		}
 	})
 
