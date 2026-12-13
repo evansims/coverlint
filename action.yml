@@ -171,7 +171,11 @@ runs:
         fi
 
         if [[ "$archive" == *.zip ]]; then
-          unzip -q "$archive"
+          if command -v unzip &>/dev/null; then
+            unzip -q "$archive"
+          else
+            powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath '${archive}' -DestinationPath . -Force"
+          fi
         else
           tar xzf "$archive"
         fi
