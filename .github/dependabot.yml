@@ -29,3 +29,33 @@ updates:
       actions:
         patterns:
           - "*"
+
+  - package-ecosystem: npm
+    directories:
+      - /testdata/projects/node
+      - /testdata/projects/monorepo/node-service
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "test"
+    labels:
+      - dependencies
+    groups:
+      test-fixtures-npm:
+        patterns:
+          - "*"
+
+  - package-ecosystem: pip
+    directories:
+      - /testdata/projects/python
+      - /testdata/projects/monorepo/python-service
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "test"
+    labels:
+      - dependencies
+    groups:
+      test-fixtures-pip:
+        patterns:
+          - "*"
