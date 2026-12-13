@@ -102,6 +102,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 				Functions: map[string]int64{},
 			}
 
+			var expandedBranches int64
 			for _, line := range sf.Lines {
 				if line.Mi < 0 || line.Ci < 0 || line.Mb < 0 || line.Cb < 0 {
 					return nil, fmt.Errorf("jacoco: invalid counts on line %d of %q", line.Nr, filePath)
@@ -117,7 +118,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 				// Track individual branch points per line
 				totalBranches := line.Mb + line.Cb
 				if totalBranches > 0 {
-					if totalBranches > maxJacocoCounterExpansion {
+					if totalBranches > maxJacocoCounterExpansion-expandedBranches {
 						// Use aggregate entries to prevent memory exhaustion from
 						// crafted XML with enormous counter values
 						if line.Cb > 0 {
@@ -127,6 +128,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 							detail.Branches[strconv.Itoa(line.Nr)+":missed"] = 0
 						}
 					} else {
+						expandedBranches += totalBranches
 						for i := int64(0); i < line.Cb; i++ {
 							detail.Branches[strconv.Itoa(line.Nr)+":"+strconv.FormatInt(i, 10)] = 1
 						}
