@@ -533,7 +533,7 @@ This distinction helps you tell apart "coverage is too low" from "something is b
 
 [Pin actions by commit SHA](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#using-third-party-actions) in production workflows and use [Dependabot](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates) to keep them current. If you prefer a floating tag, `@v1` follows the latest v1 release. Either way, a release commit always installs the binary built for that same release.
 
-All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), and the binary is checksum-verified on every download.
+A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
 ## Verifying Releases
 
@@ -557,6 +557,8 @@ slsa-verifier verify-artifact coverlint_linux_amd64 \
   --source-uri github.com/evansims/coverlint \
   --source-tag "$tag"
 ```
+
+Release builds are reproducible. From a checkout of a release tag, `./release.sh --digests` rebuilds every platform binary and prints the SHA-256 digests that `action.yml` pins for that release.
 
 ## Contributing
 
