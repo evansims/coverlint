@@ -1,6 +1,6 @@
 # Contributing to Coverlint
 
-Bug reports, coverage reports that parse incorrectly, and pull requests are all welcome.
+Bug reports, coverage reports that parse incorrectly, and pull requests are all welcome. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting a Problem
 
