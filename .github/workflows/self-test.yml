@@ -39,7 +39,7 @@ jobs:
         env:
           INPUT_PATH: cover.out
           INPUT_FORMAT: gocover
-          INPUT_MIN-COVERAGE: "70"
+          INPUT_MIN-COVERAGE: "90"
           INPUT_WORKING-DIRECTORY: "."
           INPUT_FAIL-ON-ERROR: "true"
         run: ./coverlint-bin
