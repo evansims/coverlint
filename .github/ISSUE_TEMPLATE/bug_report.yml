@@ -1,0 +1,67 @@
+name: Bug report
+description: Coverlint failed, reported the wrong numbers, or behaved unexpectedly
+labels: [bug]
+body:
+  - type: input
+    id: ref
+    attributes:
+      label: Coverlint version
+      description: The ref in your workflow's uses line
+      placeholder: evansims/coverlint@v1
+    validations:
+      required: true
+  - type: dropdown
+    id: runner
+    attributes:
+      label: Runner
+      options:
+        - Linux x64
+        - Linux arm64
+        - macOS arm64
+        - macOS x64
+        - Windows x64
+        - Windows arm64
+        - Self-hosted
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Coverage format
+      multiple: true
+      options:
+        - lcov
+        - gocover
+        - cobertura
+        - clover
+        - jacoco
+        - Auto-detected
+    validations:
+      required: true
+  - type: textarea
+    id: step
+    attributes:
+      label: Workflow step
+      description: The Coverlint step and the step that writes the coverage report
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the step's log output or the job summary
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Coverage report
+      description: A small report that reproduces the problem, if you can share one
+      render: text

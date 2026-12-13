@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/evansims/coverlint/discussions
+    about: Ask how to set something up or talk through an idea
+  - name: Security vulnerability
+    url: https://github.com/evansims/coverlint/security/advisories/new
+    about: Report a vulnerability privately

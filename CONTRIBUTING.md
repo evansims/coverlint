@@ -1,0 +1,55 @@
+# Contributing to Coverlint
+
+Bug reports, coverage reports that parse incorrectly, and pull requests are all welcome.
+
+## Reporting a Problem
+
+- Open an [issue](https://github.com/evansims/coverlint/issues/new/choose) for bugs and feature requests. A small coverage report that reproduces the problem is the most useful thing you can attach.
+- Ask questions in [Discussions](https://github.com/evansims/coverlint/discussions).
+- Report security issues privately, as described in [SECURITY.md](SECURITY.md).
+
+## Development
+
+You need Go at the version in `go.mod`. Nothing else is required to build and test.
+
+```bash
+git clone https://github.com/evansims/coverlint.git && cd coverlint
+go test -race -cover ./...
+go vet ./...
+```
+
+CI also runs [golangci-lint](https://golangci-lint.run) and, for workflow changes, [actionlint](https://github.com/rhysd/actionlint).
+
+### Layout
+
+- `cmd/coverlint` is the entry point the action runs.
+- `internal/coverage` holds the parsers (`parse_<format>.go`), threshold logic, and the summary, annotation, badge, baseline, and SARIF output.
+- `testdata/<format>` holds sample reports for the parser tests.
+- `testdata/projects` holds small real projects. The Integration Tests workflow generates coverage from each with its own toolchain and checks the result.
+- `action.yml` is the composite action. It downloads the release binary, verifies its SHA-256, and runs it.
+
+### Trying a Change
+
+Build the binary and run it the way the action does, with inputs as `INPUT_*` environment variables:
+
+```bash
+go build -o coverlint ./cmd/coverlint
+INPUT_FORMAT=lcov INPUT_PATH=testdata/lcov/basic.info ./coverlint
+```
+
+To run the action itself against a local build, set `COVERLINT_TEST_BINARY` to the binary's path in a workflow that uses `./`. The Action Test workflow does this on every pull request.
+
+## Pull Requests
+
+- Add or update tests with the change. A parser fix should come with the report that exposed it, trimmed to the smallest input that fails.
+- Update `README.md` when inputs, outputs, or behavior change.
+- Write commit subjects as [Conventional Commits](https://www.conventionalcommits.org), for example `fix: handle empty LCOV records`. Pull requests are rebase-merged, and release notes are built from the commit subjects.
+- All checks must pass before merge.
+
+## Releases
+
+Maintainers cut releases with `release.sh`. Release binaries are reproducible, and their SHA-256 digests are pinned in `action.yml` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
+
+## License
+
+By contributing you agree that your contributions are dual-licensed under [Apache 2.0](LICENSE-APACHE) and [MIT](LICENSE-MIT), as the project is.
