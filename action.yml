@@ -97,13 +97,13 @@ runs:
         # COVERLINT_VERSION and the COVERLINT_SHA256_* digests are stamped by
         # release.sh at release time, so a release commit installs exactly its own
         # binaries whether it is referenced by tag or by SHA.
-        COVERLINT_VERSION: "v0.0.0-dev"
-        COVERLINT_SHA256_LINUX_AMD64: ""
-        COVERLINT_SHA256_LINUX_ARM64: ""
-        COVERLINT_SHA256_DARWIN_AMD64: ""
-        COVERLINT_SHA256_DARWIN_ARM64: ""
-        COVERLINT_SHA256_WINDOWS_AMD64: ""
-        COVERLINT_SHA256_WINDOWS_ARM64: ""
+        COVERLINT_VERSION: "v1.4.3"
+        COVERLINT_SHA256_LINUX_AMD64: "a939d6c10dadc08df2c92cb19c5702b71c10c964e67dea0ce1dc707db9ed3d0a"
+        COVERLINT_SHA256_LINUX_ARM64: "24d2f9d4ab9dcc05a43c298f23482e856b938b71e619e121cf25ae549680d837"
+        COVERLINT_SHA256_DARWIN_AMD64: "cd53f9a0b321f9cb275d38944b11e2e559918bd600069e4b1a7a85f1cef12fc7"
+        COVERLINT_SHA256_DARWIN_ARM64: "132e6daac77115362088a42e8a8f463c8fd8052605fa4d6adc658d759c89e5c5"
+        COVERLINT_SHA256_WINDOWS_AMD64: "b2b90c70a456ef5883368f3fb0ae13b1f2bba612e9d5b3a59e784ad1a5fee524"
+        COVERLINT_SHA256_WINDOWS_ARM64: "dc372d459a7e2d22b9247533419266d945420416bcd379c00025c6f62cb3fdbd"
       run: |
         if [[ -n "${COVERLINT_TEST_BINARY:-}" ]]; then
           if [[ ! -x "$COVERLINT_TEST_BINARY" ]]; then
