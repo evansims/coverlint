@@ -71,6 +71,7 @@ func assertValidMetrics(t *testing.T, scope string, line, branch, function *Metr
 
 func assertJacocoExpansionCapped(t *testing.T, result *CoverageResult) {
 	t.Helper()
+	var entries, aggregates int
 	for path, detail := range result.FileDetails {
 		if limit := maxJacocoCounterExpansion + 2*len(detail.Lines); len(detail.Branches) > limit {
 			t.Fatalf("file %q holds %d branch entries, above the %d its %d lines allow", path, len(detail.Branches), limit, len(detail.Lines))
@@ -78,5 +79,10 @@ func assertJacocoExpansionCapped(t *testing.T, result *CoverageResult) {
 		if limit := 2*maxJacocoCounterExpansion + 2; len(detail.Functions) > limit {
 			t.Fatalf("file %q holds %d function entries, above the limit of %d", path, len(detail.Functions), limit)
 		}
+		entries += len(detail.Branches) + len(detail.Functions)
+		aggregates += 2*len(detail.Lines) + 2
+	}
+	if limit := maxJacocoReportExpansion + aggregates; entries > limit {
+		t.Fatalf("report holds %d expanded entries, above the limit of %d", entries, limit)
 	}
 }

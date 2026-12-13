@@ -429,3 +429,37 @@ func TestParseJacocoAggregatesLineWhoseBranchCountsOverflow(t *testing.T) {
 		t.Errorf("aggregate covered entry = %d, want 9223372036854775807", got)
 	}
 }
+
+func TestParseJacocoCapsExpansionAcrossTheReport(t *testing.T) {
+	var files strings.Builder
+	for n := 1; n <= 60; n++ {
+		fmt.Fprintf(&files, `<sourcefile name="Branches%d.java"><line nr="1" mi="0" ci="1" mb="0" cb="10000"/></sourcefile>`, n)
+		fmt.Fprintf(&files, `<sourcefile name="Methods%d.java"><line nr="1" mi="0" ci="1" mb="0" cb="0"/><counter type="METHOD" missed="0" covered="10000"/></sourcefile>`, n)
+	}
+	data := []byte(`<report><counter type="LINE" missed="0" covered="120"/><package name="com/example">` + files.String() + `</package></report>`)
+
+	result, err := parseJacoco(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.FileDetails) != 120 {
+		t.Fatalf("got details for %d files, want 120", len(result.FileDetails))
+	}
+
+	var entries int
+	for _, detail := range result.FileDetails {
+		entries += len(detail.Branches) + len(detail.Functions)
+	}
+	if limit := maxJacocoReportExpansion + 4*len(result.FileDetails); entries > limit {
+		t.Errorf("expanded %d entries across the report, want at most %d", entries, limit)
+	}
+	if _, ok := result.FileDetails["com/example/Branches1.java"].Branches["1:0"]; !ok {
+		t.Error("expected the first file's branches to be expanded individually")
+	}
+	if got := result.FileDetails["com/example/Branches60.java"].Branches["1:covered"]; got != 10000 {
+		t.Errorf("aggregate branch entry for the last file = %d, want 10000", got)
+	}
+	if got := len(result.FileDetails["com/example/Methods60.java"].Functions); got != 1 {
+		t.Errorf("last file has %d function entries, want the one aggregate entry", got)
+	}
+}
