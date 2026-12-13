@@ -136,7 +136,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: testdata/projects/node
-        run: npm install
+        run: npm ci
 
       - name: Generate coverage
         working-directory: testdata/projects/node
@@ -169,7 +169,7 @@ jobs:
       - run: chmod +x coverlint
 
       - name: Install dependencies
-        run: pip install pytest==9.0.2 pytest-cov==7.0.0
+        run: pip install --require-hashes -r testdata/projects/python/requirements.txt
 
       - name: Generate coverage
         working-directory: testdata/projects/python
@@ -284,14 +284,14 @@ jobs:
 
       - name: Install Node dependencies
         working-directory: testdata/projects/monorepo/node-service
-        run: npm install
+        run: npm ci
 
       - name: Generate Node coverage
         working-directory: testdata/projects/monorepo/node-service
         run: npm test
 
       - name: Install Python dependencies
-        run: pip install pytest==9.0.2 pytest-cov==7.0.0
+        run: pip install --require-hashes -r testdata/projects/monorepo/python-service/requirements.txt
 
       - name: Generate Python coverage
         working-directory: testdata/projects/monorepo/python-service
