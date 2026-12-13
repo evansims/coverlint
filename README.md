@@ -319,7 +319,7 @@ jobs:
           SARIF: ${{ needs.test.outputs.sarif }}
         run: printf '%s' "$SARIF" > coverage.sarif
 
-      - uses: github/codeql-action/upload-sarif@820e3160e279568db735cee8ed8f8e77a6da7818 # v3
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: coverage.sarif
 ```
@@ -531,7 +531,32 @@ This distinction helps you tell apart "coverage is too low" from "something is b
 
 ## Pinning
 
-[Pin actions by commit SHA](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#using-third-party-actions) in production workflows and use [Dependabot](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates) to keep them current. All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), and the binary is checksum-verified on every download.
+[Pin actions by commit SHA](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#using-third-party-actions) in production workflows and use [Dependabot](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates) to keep them current. If you prefer a floating tag, `@v1` follows the latest v1 release. Either way, a release commit always installs the binary built for that same release.
+
+All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), and the binary is checksum-verified on every download.
+
+## Verifying Releases
+
+Release binaries are built with [SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels) provenance, and `checksums.txt` is signed with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/). To check a release yourself, using [`slsa-verifier`](https://github.com/slsa-framework/slsa-verifier) for the provenance:
+
+```bash
+tag=v1.2.5
+gh release download "$tag" --repo evansims/coverlint \
+  --pattern checksums.txt --pattern checksums.txt.bundle \
+  --pattern 'coverlint_linux_amd64*'
+
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.bundle \
+  --certificate-identity "https://github.com/evansims/coverlint/.github/workflows/release.yml@refs/tags/${tag}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+sha256sum --check --ignore-missing checksums.txt
+
+slsa-verifier verify-artifact coverlint_linux_amd64 \
+  --provenance-path coverlint_linux_amd64.intoto.jsonl \
+  --source-uri github.com/evansims/coverlint \
+  --source-tag "$tag"
+```
 
 ## Contributing
 
