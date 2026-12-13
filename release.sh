@@ -91,8 +91,8 @@ major="v$(echo "$version" | cut -d. -f1)"
 branch=$(git branch --show-current)
 
 # Validate semver format
-if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
-  echo "Error: '${version}' is not a valid semver version (expected: X.Y.Z)" >&2
+if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Error: '${version}' is not a release version (expected: X.Y.Z; pre-releases are not supported)" >&2
   exit 1
 fi
 
