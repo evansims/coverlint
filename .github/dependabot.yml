@@ -23,6 +23,8 @@ updates:
     labels:
       - dependencies
       - ci
+    ignore:
+      - dependency-name: "evansims/coverlint"
     groups:
       actions:
         patterns:

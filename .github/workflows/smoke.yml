@@ -1,0 +1,38 @@
+name: Smoke Test
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  major-tag:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Run the published action
+        id: published
+        uses: evansims/coverlint@v1
+        with:
+          path: testdata/lcov/basic.info
+          format: lcov
+          min-coverage: 50
+
+      - name: Assert outputs
+        shell: bash
+        env:
+          PASSED: ${{ steps.published.outputs.passed }}
+        run: |
+          [[ "$PASSED" == "true" ]] || { echo "::error::expected passed=true from evansims/coverlint@v1, got '${PASSED}'"; exit 1; }
