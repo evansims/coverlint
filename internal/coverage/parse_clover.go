@@ -43,6 +43,14 @@ type cloverMetrics struct {
 	CoveredMethods      int64 `xml:"coveredmethods,attr"`
 }
 
+func (m cloverMetrics) validate(scope string) error {
+	return validateMetrics("clover", scope,
+		&Metric{Hit: m.CoveredStatements, Total: m.Statements},
+		&Metric{Hit: m.CoveredConditionals, Total: m.Conditionals},
+		&Metric{Hit: m.CoveredMethods, Total: m.Methods},
+	)
+}
+
 func parseClover(data []byte) (*CoverageResult, error) {
 	if err := rejectXMLEntities(data); err != nil {
 		return nil, err
@@ -57,6 +65,10 @@ func parseClover(data []byte) (*CoverageResult, error) {
 
 	if m.Statements == 0 {
 		return nil, fmt.Errorf("clover: no statement data found (is this a valid clover report?)")
+	}
+
+	if err := m.validate(""); err != nil {
+		return nil, err
 	}
 
 	// Collect all files from packages and top-level
@@ -138,6 +150,9 @@ func parseClover(data []byte) (*CoverageResult, error) {
 		name := f.Path
 		if name == "" {
 			name = f.Name
+		}
+		if err := f.Metrics.validate(fileScope(name)); err != nil {
+			return nil, err
 		}
 		if name == "" || f.Metrics.Statements == 0 {
 			continue

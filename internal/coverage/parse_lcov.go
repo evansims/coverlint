@@ -227,7 +227,14 @@ func parseLcov(data []byte) (*CoverageResult, error) {
 	var totalFuncs, hitFuncs int64
 	var hasBranch, hasFunc bool
 
-	for _, s := range fileSummaries {
+	for path, s := range fileSummaries {
+		if err := validateMetrics("lcov", fileScope(path),
+			&Metric{Hit: s.lh, Total: s.lf},
+			&Metric{Hit: s.brh, Total: s.brf},
+			&Metric{Hit: s.fnh, Total: s.fnf},
+		); err != nil {
+			return nil, err
+		}
 		totalLines += s.lf
 		hitLines += s.lh
 		if s.brf > 0 {
@@ -251,6 +258,10 @@ func parseLcov(data []byte) (*CoverageResult, error) {
 	}
 	if hasFunc && totalFuncs > 0 {
 		result.Function = &Metric{Hit: hitFuncs, Total: totalFuncs}
+	}
+
+	if err := validateResult("lcov", result); err != nil {
+		return nil, err
 	}
 
 	return result, nil

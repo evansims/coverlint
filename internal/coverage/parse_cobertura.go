@@ -48,6 +48,14 @@ func parseCobertura(data []byte) (*CoverageResult, error) {
 		return nil, fmt.Errorf("cobertura: no line data found (is this a valid cobertura report?)")
 	}
 
+	if err := validateMetrics("cobertura", "",
+		&Metric{Hit: cov.LinesCovered, Total: cov.LinesValid},
+		&Metric{Hit: cov.BranchesCovered, Total: cov.BranchesValid},
+		nil,
+	); err != nil {
+		return nil, err
+	}
+
 	fileDetails := map[string]*FileLineDetail{}
 
 	for _, pkg := range cov.Packages {
