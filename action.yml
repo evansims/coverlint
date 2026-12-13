@@ -88,65 +88,79 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Download coverlint binary
+    - name: Install coverlint
+      id: install
       shell: bash
       env:
         RUNNER_OS_INPUT: ${{ runner.os }}
         RUNNER_ARCH_INPUT: ${{ runner.arch }}
-        ACTION_REF: ${{ github.action_ref }}
-        # COVERLINT_VERSION is stamped by release.sh at release time.
-        # It serves as the fallback when github.action_ref is a commit SHA
-        # (i.e., the action is pinned by SHA rather than by tag).
+        # COVERLINT_VERSION is stamped by release.sh at release time, so a release
+        # commit installs its own binary whether it is referenced by tag or by SHA.
         COVERLINT_VERSION: "v0.0.0-dev"
       run: |
-        os="$RUNNER_OS_INPUT"
-        arch="$RUNNER_ARCH_INPUT"
-
-        case "$os" in
-          macOS)  os="darwin" ;;
-          Linux)  os="linux" ;;
-          Windows) os="windows" ;;
-        esac
-
-        case "$arch" in
-          X64)   arch="amd64" ;;
-          ARM64) arch="arm64" ;;
-        esac
-
-        version="$ACTION_REF"
-
-        # If action_ref is a version tag (e.g., v1, v1.2.0), use it directly.
-        # If it's a commit SHA (SHA-pinned usage), fall back to COVERLINT_VERSION.
-        if [[ ! "$version" =~ ^v[0-9]+ ]]; then
-          version="$COVERLINT_VERSION"
+        if [[ -n "${COVERLINT_TEST_BINARY:-}" ]]; then
+          if [[ ! -x "$COVERLINT_TEST_BINARY" ]]; then
+            echo "::error::COVERLINT_TEST_BINARY is not an executable file: ${COVERLINT_TEST_BINARY}"
+            exit 1
+          fi
+          echo "Using local binary ${COVERLINT_TEST_BINARY}"
+          echo "binary=${COVERLINT_TEST_BINARY}" >> "$GITHUB_OUTPUT"
+          exit 0
         fi
 
-        if [[ ! "$version" =~ ^v[0-9]+ ]]; then
-          echo "::error::Could not determine coverlint version. Use a version tag (e.g., @v1) or ensure COVERLINT_VERSION is set."
+        version="${COVERLINT_TEST_VERSION:-$COVERLINT_VERSION}"
+        if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::This ref of evansims/coverlint is not a release (version ${version}). Use a release tag such as @v1, or the commit SHA of a release."
           exit 1
         fi
 
-        repo="evansims/coverlint"
-        binary="coverlint_${os}_${arch}"
-        ext="tar.gz"
-        if [[ "$os" == "windows" ]]; then ext="zip"; fi
+        case "$RUNNER_OS_INPUT" in
+          Linux)   os="linux" ;;
+          macOS)   os="darwin" ;;
+          Windows) os="windows" ;;
+          *)
+            echo "::error::Unsupported runner OS: ${RUNNER_OS_INPUT}"
+            exit 1
+            ;;
+        esac
 
-        archive="${binary}.${ext}"
-        base_url="https://github.com/${repo}/releases/download/${version}"
+        case "$RUNNER_ARCH_INPUT" in
+          X64)   arch="amd64" ;;
+          ARM64) arch="arm64" ;;
+          *)
+            echo "::error::Unsupported runner architecture: ${RUNNER_ARCH_INPUT}"
+            exit 1
+            ;;
+        esac
+
+        if [[ "$os" == "windows" && "$arch" != "amd64" ]]; then
+          echo "::error::coverlint has no ${os}/${arch} build. Windows is supported on X64 runners."
+          exit 1
+        fi
+
+        binary="coverlint_${os}_${arch}"
+        archive="${binary}.tar.gz"
+        if [[ "$os" == "windows" ]]; then
+          archive="${binary}.zip"
+          binary="${binary}.exe"
+        fi
+
+        base_url="https://github.com/evansims/coverlint/releases/download/${version}"
+        temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+        install_dir=$(mktemp -d "${temp_root//\\//}/coverlint.XXXXXX")
+        cd "$install_dir"
+
+        download() {
+          if ! curl -fsSL --retry 3 --retry-connrefused -o "$2" "$1"; then
+            echo "::error::Failed to download $1"
+            exit 1
+          fi
+        }
 
         echo "Downloading ${base_url}/${archive}"
-        tmpdir=$(mktemp -d)
-        cd "$tmpdir"
+        download "${base_url}/${archive}" "$archive"
+        download "${base_url}/checksums.txt" checksums.txt
 
-        curl -fsL "${base_url}/${archive}" -o "${archive}"
-        curl -fsL "${base_url}/checksums.txt" -o checksums.txt
-
-        # Verify checksum before extracting.
-        # Note: checksums.txt is cosign-signed (.sig/.pem available on the release).
-        # This check protects against transport corruption. For cryptographic
-        # verification, use: cosign verify-blob --bundle checksums.txt.bundle checksums.txt
-        # For SLSA L3 provenance verification of the underlying binary, use:
-        #   slsa-verifier verify-artifact --source-uri github.com/evansims/coverlint <binary>
         if command -v sha256sum &>/dev/null; then
           sha256sum --check --ignore-missing checksums.txt
         elif command -v shasum &>/dev/null; then
@@ -156,21 +170,20 @@ runs:
           exit 1
         fi
 
-        if [[ "$ext" == "zip" ]]; then
-          unzip -q "${archive}"
+        if [[ "$archive" == *.zip ]]; then
+          unzip -q "$archive"
         else
-          tar xzf "${archive}"
+          tar xzf "$archive"
         fi
 
-        chmod +x "${binary}"
-        # Symlink to 'coverlint' so the run step can invoke it by name
-        ln -sf "${binary}" coverlint
-        echo "${tmpdir}" >> "$GITHUB_PATH"
+        chmod +x "$binary"
+        echo "binary=${install_dir}/${binary}" >> "$GITHUB_OUTPUT"
 
     - name: Run coverage check
       id: run
       shell: bash
       env:
+        COVERLINT_BINARY: ${{ steps.install.outputs.binary }}
         INPUT_PATH: ${{ inputs.path }}
         INPUT_FORMAT: ${{ inputs.format }}
         INPUT_MIN-COVERAGE: ${{ inputs.min-coverage }}
@@ -187,4 +200,4 @@ runs:
         INPUT_BASELINE: ${{ inputs.baseline }}
         INPUT_MIN-DELTA: ${{ inputs.min-delta }}
         INPUT_SARIF: ${{ inputs.sarif }}
-      run: coverlint
+      run: '"$COVERLINT_BINARY"'
