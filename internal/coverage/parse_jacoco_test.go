@@ -1,6 +1,7 @@
 package coverage
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -362,5 +363,32 @@ func TestParseJacocoRejectsNegativeLineCounts(t *testing.T) {
 				t.Errorf("error = %q, want it to contain %q", err, want)
 			}
 		})
+	}
+}
+
+func TestParseJacocoCapsBranchExpansionPerSourceFile(t *testing.T) {
+	var lines strings.Builder
+	for nr := 1; nr <= 50; nr++ {
+		fmt.Fprintf(&lines, `<line nr="%d" mi="0" ci="1" mb="0" cb="4000"/>`, nr)
+	}
+	data := []byte(`<report><counter type="LINE" missed="0" covered="50"/><package name="com/example"><sourcefile name="Wide.java">` + lines.String() + `</sourcefile></package></report>`)
+
+	result, err := parseJacoco(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	detail := result.FileDetails["com/example/Wide.java"]
+	if detail == nil {
+		t.Fatal("expected file details for Wide.java")
+	}
+	if limit := maxJacocoCounterExpansion + 2*len(detail.Lines); len(detail.Branches) > limit {
+		t.Errorf("expanded %d branch entries, want at most %d", len(detail.Branches), limit)
+	}
+	if _, ok := detail.Branches["1:0"]; !ok {
+		t.Error("expected the first line's branches to be expanded individually")
+	}
+	if got := detail.Branches["50:covered"]; got != 4000 {
+		t.Errorf("aggregate entry for line 50 = %d, want 4000", got)
 	}
 }
