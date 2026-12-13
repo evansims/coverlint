@@ -103,6 +103,10 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 			}
 
 			for _, line := range sf.Lines {
+				if line.Mi < 0 || line.Ci < 0 || line.Mb < 0 || line.Cb < 0 {
+					return nil, fmt.Errorf("jacoco: invalid counts on line %d of %q", line.Nr, filePath)
+				}
+
 				// A line is covered if it has any covered instructions
 				if line.Ci > 0 {
 					detail.Lines[line.Nr] = line.Ci

@@ -337,3 +337,30 @@ func TestParseJacocoZeroMethod(t *testing.T) {
 		t.Error("expected nil Function when total is 0")
 	}
 }
+
+func TestParseJacocoRejectsNegativeLineCounts(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+	}{
+		{"missed branches", `<line nr="7" mi="0" ci="1" mb="-299999" cb="300000"/>`},
+		{"covered branches", `<line nr="7" mi="0" ci="1" mb="300000" cb="-299999"/>`},
+		{"missed instructions", `<line nr="7" mi="-1" ci="1" mb="0" cb="0"/>`},
+		{"covered instructions", `<line nr="7" mi="0" ci="-1" mb="0" cb="0"/>`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := []byte(`<report><counter type="LINE" missed="0" covered="1"/><package name="com/example"><sourcefile name="A.java">` + tt.line + `</sourcefile></package></report>`)
+
+			_, err := parseJacoco(data)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			want := `jacoco: invalid counts on line 7 of "com/example/A.java"`
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %q, want it to contain %q", err, want)
+			}
+		})
+	}
+}
