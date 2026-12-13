@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<coverage lines-covered=\"10\" lines-valid=\"1\"></coverage>0")

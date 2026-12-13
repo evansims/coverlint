@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<coverage><project><metrics statements=\"1\"coveredstatements=\"2\"/></project></coverage>0")

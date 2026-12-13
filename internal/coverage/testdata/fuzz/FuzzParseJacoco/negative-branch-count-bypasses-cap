@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<report><counter type=\"LINE\" missed=\"0\" covered=\"1\"/><package name=\"p\"><sourcefile name=\"f\"><line nr=\"1\" mi=\"0\" ci=\"1\" mb=\"-299999\" cb=\"300000\"/></sourcefile></package></report>")
