@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      MIN_COVERAGE: "90"
     outputs:
       badge-svg: ${{ steps.coverage.outputs.badge-svg }}
       badge-json: ${{ steps.coverage.outputs.badge-json }}
@@ -39,10 +41,58 @@ jobs:
         env:
           INPUT_PATH: cover.out
           INPUT_FORMAT: gocover
-          INPUT_MIN-COVERAGE: "90"
+          INPUT_MIN-COVERAGE: ${{ env.MIN_COVERAGE }}
           INPUT_WORKING-DIRECTORY: "."
           INPUT_FAIL-ON-ERROR: "true"
         run: ./coverlint-bin
+
+      - name: Build coverage report
+        run: |
+          mkdir -p _site
+          go tool cover -html=cover.out -o _site/source.html
+          go tool cover -func=cover.out > _site/functions.txt
+          total=$(awk '$1 == "total:" { print $NF }' _site/functions.txt)
+          percent='^[0-9]+(\.[0-9]+)?%$'
+          if [[ ! "$total" =~ $percent ]]; then
+            echo "::error::could not read the total from go tool cover: '$total'"
+            exit 1
+          fi
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          generated=$(date -u +%Y-%m-%dT%H:%MZ)
+          cat > _site/index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="color-scheme" content="light dark">
+          <title>Coverlint test coverage</title>
+          <style>
+          body { font: 16px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; }
+          h1 { font-size: 1.25rem; }
+          .total { font-size: 3rem; font-weight: 700; line-height: 1.1; margin: 0; }
+          </style>
+          </head>
+          <body>
+          <h1>Coverlint test coverage</h1>
+          <p class="total">${total}</p>
+          <p>of statements are covered by Coverlint's own tests. Coverlint checks its own coverage on every push and pull request, and fails the build below ${MIN_COVERAGE}%.</p>
+          <ul>
+          <li><a href="source.html">Line-by-line report</a></li>
+          <li><a href="functions.txt">Coverage by function</a></li>
+          <li><a href="${repo_url}/actions/runs/${GITHUB_RUN_ID}">The CI run that produced this page</a></li>
+          <li><a href="${repo_url}/actions/workflows/self-test.yml?query=branch%3Amain">Run history</a></li>
+          </ul>
+          <p>Generated ${generated} from commit <a href="${repo_url}/commit/${GITHUB_SHA}"><code>${GITHUB_SHA}</code></a>. A push to <code>main</code> replaces this page once its tests and coverage check pass.</p>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload coverage report
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
 
   update-badges:
     needs: test
@@ -86,3 +136,19 @@ jobs:
           git diff --cached --quiet && echo "No badge changes" && exit 0
           git commit -m "Update coverage badges"
           git push origin badges
+
+  publish-coverage:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy coverage report
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
