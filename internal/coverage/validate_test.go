@@ -115,6 +115,18 @@ func TestParsersRejectImpossibleCounts(t *testing.T) {
 			want:   `jacoco: invalid "METHOD" counter: -299999 missed, 300000 covered`,
 		},
 		{
+			name:   "lcov summary totals overflow",
+			parse:  parseLcov,
+			report: "SF:a\nLF:4611686018427387904\nLH:4611686018427387904\nend_of_record\nSF:b\nLF:4611686018427387904\nLH:4611686018427387904\nend_of_record\nSF:c\nLF:4611686018427387904\nend_of_record\nSF:d\nLF:4611686018427387904\nend_of_record\nSF:e\nLF:4611686018427387904\nend_of_record\n",
+			want:   "lcov: invalid line counts: -9223372036854775808 covered of 4611686018427387904 total",
+		},
+		{
+			name:   "jacoco source file counter total overflows",
+			parse:  parseJacoco,
+			report: `<report><counter type="LINE" missed="0" covered="1"/><package name="p"><sourcefile name="A.java"><line nr="1" ci="1"/><counter type="LINE" missed="9223372036854775807" covered="1"/></sourcefile></package></report>`,
+			want:   `jacoco: invalid line counts for "p/A.java": 1 covered of -9223372036854775808 total`,
+		},
+		{
 			name:   "jacoco counter total overflows",
 			parse:  parseJacoco,
 			report: `<report><counter type="LINE" missed="9223372036854775807" covered="1"/></report>`,
