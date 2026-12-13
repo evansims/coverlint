@@ -50,6 +50,10 @@ func (c jacocoCounter) validate() error {
 	return nil
 }
 
+func jacocoExpansionFits(covered, missed, budget int64) bool {
+	return covered <= budget && missed <= budget-covered
+}
+
 func parseJacoco(data []byte) (*CoverageResult, error) {
 	if err := rejectXMLEntities(data); err != nil {
 		return nil, err
@@ -116,9 +120,8 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 				}
 
 				// Track individual branch points per line
-				totalBranches := line.Mb + line.Cb
-				if totalBranches > 0 {
-					if totalBranches > maxJacocoCounterExpansion-expandedBranches {
+				if line.Mb > 0 || line.Cb > 0 {
+					if !jacocoExpansionFits(line.Cb, line.Mb, maxJacocoCounterExpansion-expandedBranches) {
 						// Use aggregate entries to prevent memory exhaustion from
 						// crafted XML with enormous counter values
 						if line.Cb > 0 {
@@ -128,7 +131,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 							detail.Branches[strconv.Itoa(line.Nr)+":missed"] = 0
 						}
 					} else {
-						expandedBranches += totalBranches
+						expandedBranches += line.Mb + line.Cb
 						for i := int64(0); i < line.Cb; i++ {
 							detail.Branches[strconv.Itoa(line.Nr)+":"+strconv.FormatInt(i, 10)] = 1
 						}
@@ -145,8 +148,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 					return nil, err
 				}
 				if c.Type == "METHOD" {
-					totalMethods := c.Covered + c.Missed
-					if totalMethods > maxJacocoCounterExpansion {
+					if !jacocoExpansionFits(c.Covered, c.Missed, maxJacocoCounterExpansion) {
 						// Use aggregate entries to prevent memory exhaustion
 						if c.Covered > 0 {
 							detail.Functions[filePath+":method:covered"] = 1

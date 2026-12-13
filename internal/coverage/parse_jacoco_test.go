@@ -392,3 +392,40 @@ func TestParseJacocoCapsBranchExpansionPerSourceFile(t *testing.T) {
 		t.Errorf("aggregate entry for line 50 = %d, want 4000", got)
 	}
 }
+
+func TestParseJacocoMethodCounterOverflowDoesNotBypassCap(t *testing.T) {
+	data := []byte(`<report><counter type="LINE" missed="0" covered="1"/><package name="com/example"><sourcefile name="A.java"><line nr="1" mi="0" ci="1" mb="0" cb="0"/><counter type="METHOD" missed="1" covered="9223372036854775807"/></sourcefile></package></report>`)
+
+	result, err := parseJacoco(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	detail := result.FileDetails["com/example/A.java"]
+	if detail == nil {
+		t.Fatal("expected file details for A.java")
+	}
+	if len(detail.Functions) != 2 {
+		t.Errorf("got %d function entries, want the two aggregate entries", len(detail.Functions))
+	}
+}
+
+func TestParseJacocoAggregatesLineWhoseBranchCountsOverflow(t *testing.T) {
+	data := []byte(`<report><counter type="LINE" missed="0" covered="1"/><package name="com/example"><sourcefile name="A.java"><line nr="3" mi="0" ci="1" mb="1" cb="9223372036854775807"/></sourcefile></package></report>`)
+
+	result, err := parseJacoco(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	detail := result.FileDetails["com/example/A.java"]
+	if detail == nil {
+		t.Fatal("expected file details for A.java")
+	}
+	if len(detail.Branches) != 2 {
+		t.Fatalf("got %d branch entries, want the two aggregate entries", len(detail.Branches))
+	}
+	if got := detail.Branches["3:covered"]; got != 9223372036854775807 {
+		t.Errorf("aggregate covered entry = %d, want 9223372036854775807", got)
+	}
+}
