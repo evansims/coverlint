@@ -20,6 +20,14 @@ go vet ./...
 
 CI also runs [golangci-lint](https://golangci-lint.run) and, for workflow changes, [actionlint](https://github.com/rhysd/actionlint).
 
+Each parser has a fuzz target, and the Fuzz workflow runs all five weekly. To run one yourself:
+
+```bash
+go test ./internal/coverage -run '^$' -fuzz '^FuzzParseLcov$' -fuzztime 60s
+```
+
+When a target fails, Go writes the input to `internal/coverage/testdata/fuzz`. Commit it with the fix, and it runs with the ordinary tests from then on.
+
 ### Layout
 
 - `cmd/coverlint` is the entry point the action runs.
