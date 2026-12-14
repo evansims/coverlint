@@ -208,8 +208,8 @@ func TestMatchRootFileBesideDeeperFileAbsolute(t *testing.T) {
 
 func TestMatchTieWithoutRootEntryStaysAmbiguous(t *testing.T) {
 	assertAmbiguousInEveryOrder(t, "util.go", []FileCoverage{
-		{Path: "/r/a/util.go", Lines: map[int]int64{1: 1}},
-		{Path: "/r/b/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/home/r/a/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/app/b/util.go", Lines: map[int]int64{1: 1}},
 	})
 }
 
@@ -276,7 +276,7 @@ func TestMatchTwoReportsTie(t *testing.T) {
 	diff := []FileDiff{{Path: "lib/a.go", Added: []int{1}}}
 	files := []FileCoverage{
 		{Path: "x/lib/a.go", Lines: map[int]int64{1: 1}},
-		{Path: "y/lib/a.go", Lines: map[int]int64{1: 1}},
+		{Path: "/y/lib/a.go", Lines: map[int]int64{1: 1}},
 	}
 	got := Compute(diff, files, ".")
 	if len(got.Files) != 0 || !reflect.DeepEqual(got.Ambiguous, []string{"lib/a.go"}) {
@@ -314,5 +314,71 @@ func TestMatchLowerClaimantIgnored(t *testing.T) {
 	got := Compute(diff, files, ".")
 	if len(got.Files) != 1 || got.Files[0].Path != "other/lib/util.go" || len(got.Ambiguous) != 0 {
 		t.Fatalf("got %+v, want only other/lib/util.go matched", got)
+	}
+}
+
+func goEntry(path string) FileCoverage {
+	return FileCoverage{Path: path, Blocks: []Block{{1, 1, 1}}}
+}
+
+func lineEntry(path string) FileCoverage {
+	return FileCoverage{Path: path, Lines: map[int]int64{1: 1}}
+}
+
+func TestMatchLongerReportPathNeedsCommonRoot(t *testing.T) {
+	goReport := []FileCoverage{goEntry("github.com/o/r/cmd/coverlint/main.go"), goEntry("github.com/o/r/internal/md/md.go")}
+	absReport := []FileCoverage{lineEntry("/home/runner/work/r/r/src/a.ts"), lineEntry("/home/runner/work/r/r/lib/b.ts")}
+	winReport := []FileCoverage{lineEntry(`D:\a\r\r\src\a.ts`), lineEntry(`D:\a\r\r\lib\b.ts`)}
+	tests := []struct {
+		name    string
+		changed string
+		workDir string
+		files   []FileCoverage
+		want    string
+	}{
+		{"relative deeper file", "main.go", ".", []FileCoverage{lineEntry("cmd/coverlint/main.go"), lineEntry("internal/md/md.go")}, ""},
+		{"go deeper file", "main.go", ".", goReport, ""},
+		{"go under module root", "internal/md/md.go", ".", goReport, "github.com/o/r/internal/md/md.go"},
+		{"absolute under checkout", "src/a.ts", ".", absReport, "/home/runner/work/r/r/src/a.ts"},
+		{"absolute deeper file", "a.ts", ".", absReport, ""},
+		{"kinds kept apart", "pkg/a.go", ".", []FileCoverage{
+			goEntry("github.com/o/r/pkg/a.go"), goEntry("github.com/o/r/cmd/x/main.go"),
+			lineEntry("web/src/b.ts"), lineEntry("web/lib/c.ts"),
+		}, "github.com/o/r/pkg/a.go"},
+		{"module path without dot", "pkg/a.go", ".", []FileCoverage{
+			goEntry("myapp/pkg/a.go"), goEntry("myapp/cmd/x/main.go"),
+			lineEntry("web/src/b.ts"), lineEntry("web/lib/c.ts"),
+		}, "myapp/pkg/a.go"},
+		{"checkout in subdirectory", "src/a.ts", ".", []FileCoverage{lineEntry("app/src/a.ts"), lineEntry("app/lib/b.ts")}, "app/src/a.ts"},
+		{"absolute without common root", "src/a.ts", ".", []FileCoverage{lineEntry("/home/runner/work/r/r/src/a.ts"), lineEntry("/app/lib/b.ts")}, "/home/runner/work/r/r/src/a.ts"},
+		{"every file in one directory", "a.ts", ".", []FileCoverage{lineEntry("src/a.ts"), lineEntry("src/b.ts")}, "src/a.ts"},
+		{"windows under checkout", "src/a.ts", ".", winReport, `D:\a\r\r\src\a.ts`},
+		{"windows deeper file", "a.ts", ".", winReport, ""},
+		{"work dir full path", "web/src/a.ts", "web", []FileCoverage{lineEntry("src/a.ts"), lineEntry("lib/b.ts")}, "src/a.ts"},
+		{"work dir deeper file", "a.ts", "web", []FileCoverage{lineEntry("src/a.ts"), lineEntry("lib/b.ts")}, ""},
+		{"go work dir full path", "svc/myapp/pkg/a.go", "svc", []FileCoverage{goEntry("myapp/pkg/a.go"), goEntry("myapp/cmd/x/main.go")}, "myapp/pkg/a.go"},
+		{"go work dir deeper file", "main.go", "svc", []FileCoverage{goEntry("myapp/pkg/a.go"), goEntry("myapp/cmd/x/main.go")}, ""},
+		{"absolute deeper files once tied", "util.go", ".", []FileCoverage{lineEntry("/r/a/util.go"), lineEntry("/r/b/util.go")}, ""},
+		{"relative deeper files once tied", "lib/a.go", ".", []FileCoverage{lineEntry("x/lib/a.go"), lineEntry("y/lib/a.go")}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			diff := []FileDiff{{Path: tt.changed, Added: []int{1}}}
+			for _, order := range permutations(tt.files) {
+				got := Compute(diff, order, tt.workDir)
+				if len(got.Ambiguous) != 0 {
+					t.Fatalf("reports %v: ambiguous %v", reportPaths(order), got.Ambiguous)
+				}
+				if tt.want == "" {
+					if len(got.Files) != 0 {
+						t.Fatalf("reports %v: %s matched to %s, want unmatched", reportPaths(order), tt.changed, got.Files[0].ReportPath)
+					}
+					continue
+				}
+				if len(got.Files) != 1 || got.Files[0].ReportPath != tt.want {
+					t.Fatalf("reports %v: got %+v, want %s matched to %s", reportPaths(order), got.Files, tt.changed, tt.want)
+				}
+			}
+		})
 	}
 }
