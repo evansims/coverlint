@@ -153,6 +153,8 @@ func TestBuildRecordMergesDuplicatePaths(t *testing.T) {
 			{Path: "c.go"},
 			{Path: "c.go", Line: &Metric{Hit: 0, Total: 1}},
 			{Path: "d.go"},
+			{Path: "e.go", Line: &Metric{Hit: 2, Total: 3}},
+			{Path: "e.go"},
 		},
 	}
 
@@ -166,6 +168,7 @@ func TestBuildRecordMergesDuplicatePaths(t *testing.T) {
 		{Path: "b.go", Line: &record.Metric{Hit: 2, Total: 5}},
 		{Path: "c.go", Line: &record.Metric{Hit: 0, Total: 1}},
 		{Path: "d.go"},
+		{Path: "e.go", Line: &record.Metric{Hit: 2, Total: 3}},
 	}
 	if !reflect.DeepEqual(rec.Files, want) {
 		t.Errorf("record files = %+v, want %+v", rec.Files, want)
