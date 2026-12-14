@@ -1024,3 +1024,31 @@ func TestParseInputsMinPatch(t *testing.T) {
 		}
 	})
 }
+
+func TestParseInputsRecord(t *testing.T) {
+	t.Run("set", func(t *testing.T) {
+		setInputEnv(t, map[string]string{
+			"INPUT_RECORD":           "true",
+			"COVERLINT_RECORD_DIR":   "/tmp/records",
+			"COVERLINT_TOOL_VERSION": "v1.5.0",
+		})
+		inp, err := ParseInputs()
+		if err != nil {
+			t.Fatalf("ParseInputs() error = %v", err)
+		}
+		if !inp.Record || inp.RecordDir != "/tmp/records" || inp.ToolVersion != "v1.5.0" {
+			t.Errorf("Record = %v, RecordDir = %q, ToolVersion = %q, want true, /tmp/records and v1.5.0", inp.Record, inp.RecordDir, inp.ToolVersion)
+		}
+	})
+
+	t.Run("unset", func(t *testing.T) {
+		setInputEnv(t, nil)
+		inp, err := ParseInputs()
+		if err != nil {
+			t.Fatalf("ParseInputs() error = %v", err)
+		}
+		if inp.Record || inp.RecordDir != "" || inp.ToolVersion != "dev" {
+			t.Errorf("Record = %v, RecordDir = %q, ToolVersion = %q, want false, empty and dev", inp.Record, inp.RecordDir, inp.ToolVersion)
+		}
+	})
+}
