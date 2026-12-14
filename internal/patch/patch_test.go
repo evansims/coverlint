@@ -221,6 +221,31 @@ func TestMatchTieBetweenIdenticalEntriesStaysAmbiguous(t *testing.T) {
 	})
 }
 
+func TestMatchRootEntryWinsTieWithoutCommonRoot(t *testing.T) {
+	assertMatchedInEveryOrder(t, "util.go", []FileCoverage{
+		{Path: "/r/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r/a/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/x/y.go", Lines: map[int]int64{1: 1}},
+	}, "/r/util.go")
+}
+
+func TestMatchRelativeEntryWinsTieOverAbsolute(t *testing.T) {
+	assertMatchedInEveryOrder(t, "util.go", []FileCoverage{
+		{Path: "util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r/a/x.go", Lines: map[int]int64{1: 1}},
+	}, "util.go")
+}
+
+func TestMatchTwoRootEntriesStayAmbiguous(t *testing.T) {
+	assertAmbiguousInEveryOrder(t, "util.go", []FileCoverage{
+		{Path: "/r/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r//util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r/a/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/x/y.go", Lines: map[int]int64{1: 1}},
+	})
+}
+
 func TestMatchWorkDir(t *testing.T) {
 	diff := []FileDiff{
 		{Path: "pkg-a/src/index.ts", Added: []int{1}},
