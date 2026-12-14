@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+
+COVERLINT_MARKER='<!-- coverlint -->'
+COVERLINT_BOT='github-actions[bot]'
+COVERLINT_BOT_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+COVERLINT_ATTEMPTS=5
+
+annotate() {
+  local text=$2
+  text=${text//[%]/%25}
+  text=${text//$'\r'/%0D}
+  text=${text//$'\n'/%0A}
+  printf '::%s::%s\n' "$1" "$text" >&2
+}
+
+output_value() {
+  awk -v name="$1" 'found { print; exit } index($0, name "<<") == 1 { found = 1 }' "$2"
+}
+
+select_record_artifact() {
+  local attempt=$1 name found="" count=0
+  if [[ ! $attempt =~ ^[1-9][0-9]*$ ]]; then
+    annotate error "The run attempt '${attempt}' is not a positive integer"
+    return 1
+  fi
+  while IFS= read -r name || [[ -n $name ]]; do
+    if [[ $name == "coverlint-record-${attempt}-"* ]]; then
+      count=$((count + 1))
+      found=$name
+    fi
+  done
+  if [[ $count -gt 1 ]]; then
+    annotate error "Found ${count} coverage records for this run. Coverlint publishes one record per run: merge the reports and run Coverlint once, or set record: true on a single step."
+    return 1
+  fi
+  if [[ $count -eq 1 ]]; then
+    printf '%s\n' "$found"
+  fi
+  return 0
+}
+
+data_fetch() {
+  local dir=$1 branch=$2
+  git -C "$dir" fetch -q --no-tags --depth=1 origin "+refs/heads/${branch}:refs/remotes/origin/${branch}" || return 1
+  git -C "$dir" reset -q --hard "refs/remotes/origin/${branch}" || return 1
+  git -C "$dir" clean -q -fdx || return 1
+}
+
+data_checkout() {
+  local dir=$1 branch=${COVERLINT_DATA_BRANCH:-} header status=0
+  if ! git check-ref-format "refs/heads/${branch}"; then
+    annotate error "The branch input '${branch}' is not a valid branch name"
+    return 1
+  fi
+  if [[ -z ${COVERLINT_REMOTE:-} ]]; then
+    annotate error "COVERLINT_REMOTE is not set"
+    return 1
+  fi
+  git -C "$dir" init -q || return 1
+  git -C "$dir" symbolic-ref HEAD "refs/heads/${branch}" || return 1
+  git -C "$dir" remote add origin "$COVERLINT_REMOTE" || return 1
+  if [[ -n ${COVERLINT_TOKEN:-} ]]; then
+    if [[ -z ${GITHUB_SERVER_URL:-} ]]; then
+      annotate error "GITHUB_SERVER_URL is not set"
+      return 1
+    fi
+    header=$(printf 'x-access-token:%s' "$COVERLINT_TOKEN" | base64 | tr -d '\n') || return 1
+    echo "::add-mask::${header}"
+    git -C "$dir" config --local "http.${GITHUB_SERVER_URL}/.extraheader" "AUTHORIZATION: basic ${header}" || return 1
+  fi
+  git -C "$dir" ls-remote --exit-code origin "refs/heads/${branch}" > /dev/null || status=$?
+  case $status in
+    0) data_fetch "$dir" "$branch" ;;
+    2) return 0 ;;
+    *)
+      annotate error "Could not read the '${branch}' branch of this repository"
+      return 1
+      ;;
+  esac
+}
+
+data_head() {
+  git -C "$1" rev-parse --verify -q HEAD || true
+}
+
+data_publish() {
+  local dir=$1 branch=${COVERLINT_DATA_BRANCH:-} attempt=0 output changed log
+  log="${COVERLINT_OUT_DIR}/push.log"
+  while [[ $attempt -lt $COVERLINT_ATTEMPTS ]]; do
+    attempt=$((attempt + 1))
+    output="${COVERLINT_OUT_DIR}/data-output-${attempt}"
+    : > "$output" || return 1
+    GITHUB_OUTPUT="$output" COVERLINT_DATA_DIR="$dir" "$COVERLINT_BINARY" publish data >&2 || return 1
+    changed=$(output_value changed "$output")
+    if [[ $changed == false ]]; then
+      data_head "$dir"
+      return 0
+    fi
+    if [[ $changed != true ]]; then
+      annotate error "coverlint publish data did not report whether the data changed"
+      return 1
+    fi
+    git -C "$dir" add -A || return 1
+    git -C "$dir" -c "user.name=${COVERLINT_BOT}" -c "user.email=${COVERLINT_BOT_EMAIL}" commit -q -F "${COVERLINT_OUT_DIR}/commit-message.txt" || return 1
+    if git -C "$dir" push --porcelain origin "HEAD:refs/heads/${branch}" > "$log" 2>&1; then
+      cat "$log" >&2
+      data_head "$dir"
+      return 0
+    fi
+    cat "$log" >&2
+    if ! grep -q '^!.*\[rejected\]' "$log"; then
+      annotate error "Could not push to the '${branch}' branch. If a ruleset or branch protection covers it, allow GitHub Actions to push or exclude this branch."
+      return 1
+    fi
+    if [[ $attempt -lt $COVERLINT_ATTEMPTS ]]; then
+      data_fetch "$dir" "$branch" || return 1
+      sleep "${COVERLINT_TEST_RETRY_PAUSE:-$((RANDOM % 3 + 1))}"
+    fi
+  done
+  annotate error "Could not push to the '${branch}' branch: other runs moved it ${COVERLINT_ATTEMPTS} times in a row. Re-run this workflow to publish."
+  return 1
+}
+
+branch_exists() {
+  local path=$1 name response not_found='^HTTP/[0-9.]+ 404( |$)'
+  if [[ -n ${COVERLINT_TEST_FIXTURE:-} ]]; then
+    [[ -f "$COVERLINT_TEST_FIXTURE/branches" ]] || return 0
+    while IFS= read -r name || [[ -n $name ]]; do
+      if [[ "heads/${name}" == "$path" ]]; then
+        return 0
+      fi
+    done < "$COVERLINT_TEST_FIXTURE/branches"
+    return 1
+  fi
+  if response=$(gh api --include "repos/${GITHUB_REPOSITORY}/git/ref/${path//:/%3A}" 2>&1); then
+    return 0
+  fi
+  if [[ ${response%%$'\n'*} =~ $not_found ]]; then
+    return 1
+  fi
+  printf '%s\n' "$response" >&2
+  annotate error "Could not check whether the pushed ref is a branch of this repository"
+  return 2
+}
+
+find_pull_request() {
+  local owner=$1 branch=$2 sha=$3 matches line number base sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
+  if [[ ! $sha =~ $sha_pattern ]]; then
+    annotate error "The tested commit is not a 40 or 64 character hex SHA"
+    return 1
+  fi
+  if [[ -n ${COVERLINT_TEST_FIXTURE:-} ]]; then
+    if [[ -f "$COVERLINT_TEST_FIXTURE/pr" ]]; then
+      IFS= read -r line < "$COVERLINT_TEST_FIXTURE/pr" || [[ -n $line ]] || return 1
+      printf '%s\n' "$line"
+    fi
+    return 0
+  fi
+  matches=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/pulls" -f state=open -f "head=${owner}:${branch}" -f per_page=100 --paginate \
+    --jq '.[] | select(.head.sha == "'"$sha"'") | "\(.number) \(.base.ref)"') || return 1
+  line=${matches%%$'\n'*}
+  [[ -n $line ]] || return 0
+  number=${line%% *}
+  base=${line#* }
+  if [[ ! $number =~ ^[1-9][0-9]*$ || -z $base || $base == "$line" ]]; then
+    annotate error "GitHub returned a pull request without a number or base branch"
+    return 1
+  fi
+  printf '%s %s\n' "$number" "$base"
+}
+
+list_open_prs() {
+  local file=$1 partial
+  partial=$(mktemp "${file}.XXXXXX") || return 1
+  if [[ -n ${COVERLINT_TEST_FIXTURE:-} ]]; then
+    if [[ ! -f "$COVERLINT_TEST_FIXTURE/open-prs" ]] || ! cp "$COVERLINT_TEST_FIXTURE/open-prs" "$partial"; then
+      rm -f "$partial"
+      return 1
+    fi
+  elif ! gh api --method GET "repos/${GITHUB_REPOSITORY}/pulls" -f state=open -f per_page=100 --paginate --jq '.[].number' > "$partial"; then
+    rm -f "$partial"
+    return 1
+  fi
+  if grep -qvE '^[1-9][0-9]*$' "$partial" || ! mv "$partial" "$file"; then
+    rm -f "$partial"
+    return 1
+  fi
+}
+
+upsert_comment() {
+  local pr=$1 file=$2 filter ids id request
+  if [[ ! $pr =~ ^[1-9][0-9]*$ ]]; then
+    annotate error "The pull request number '${pr}' is not a positive integer"
+    return 1
+  fi
+  if [[ ! -f $file ]]; then
+    annotate error "The comment file ${file} does not exist"
+    return 1
+  fi
+  if [[ -n ${COVERLINT_TEST_FIXTURE:-} ]]; then
+    echo "Test fixture run: the comment in ${file} was not posted"
+    return 0
+  fi
+  filter='.[] | select((.body // "") | startswith("'"$COVERLINT_MARKER"'"))'
+  if [[ ${COVERLINT_TOKEN_IS_DEFAULT:-} != false ]]; then
+    filter="${filter} | select(.user.login == \"${COVERLINT_BOT}\")"
+  fi
+  ids=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -f per_page=100 --paginate --jq "${filter} | .id") || return 1
+  id=${ids%%$'\n'*}
+  request=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/coverlint-comment.XXXXXX") || return 1
+  if ! jq -n --rawfile body "$file" '{body: $body}' > "$request"; then
+    rm -f "$request"
+    return 1
+  fi
+  if [[ $id =~ ^[1-9][0-9]*$ ]] && gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" --input "$request" > /dev/null; then
+    rm -f "$request"
+    return 0
+  fi
+  if ! gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" --input "$request" > /dev/null; then
+    rm -f "$request"
+    return 1
+  fi
+  rm -f "$request"
+}

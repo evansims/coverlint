@@ -175,3 +175,78 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           [[ "$PASSED" == "true" ]] || fail "expected passed=true from the released binary, got '${PASSED}'"
           [[ "$MISMATCH_OUTCOME" == "failure" ]] || fail "expected the install to fail on a digest mismatch, got '${MISMATCH_OUTCOME}'"
+
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build coverlint and a bare remote
+        run: |
+          binary="${RUNNER_TEMP}/coverlint-test/coverlint"
+          remote="${RUNNER_TEMP}/coverlint-remote.git"
+          go build -o "$binary" ./cmd/coverlint
+          git init -q --bare "$remote"
+          echo "COVERLINT_TEST_BINARY=${binary}" >> "$GITHUB_ENV"
+          echo "COVERLINT_TEST_REMOTE=${remote}" >> "$GITHUB_ENV"
+
+      - name: Publish a push to the default branch
+        uses: ./publish
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ github.workspace }}/publish/testdata/push
+
+      - name: Assert the push was recorded
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          lines=$(git --git-dir="$COVERLINT_TEST_REMOTE" show refs/heads/coverlint:branches/main/history.jsonl | grep -c '') || fail "the data branch has no history for main"
+          [[ "$lines" == 1 ]] || fail "expected one history line after the push, got ${lines}"
+          git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e refs/heads/coverlint:coverage.svg || fail "the push did not write coverage.svg"
+
+      - name: Publish a later push to the default branch
+        uses: ./publish
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ github.workspace }}/publish/testdata/push-later
+
+      - name: Publish a pull request
+        id: pull-request
+        uses: ./publish
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ github.workspace }}/publish/testdata/pull-request
+
+      - name: Assert the pull request chart and comment
+        id: after-pull-request
+        env:
+          DATA_SHA: ${{ steps.pull-request.outputs.data-sha }}
+          COMMENT_FILE: ${{ steps.pull-request.outputs.comment-file }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e refs/heads/coverlint:pulls/39/trend-light.svg || fail "the pull request did not write pulls/39/trend-light.svg"
+          [[ -n "$DATA_SHA" ]] || fail "the pull request run has no data-sha output"
+          [[ -f "$COMMENT_FILE" ]] || fail "the pull request run has no comment file"
+          [[ "$(head -n 1 "$COMMENT_FILE")" == "<!-- coverlint -->" ]] || fail "the comment does not start with the marker"
+          grep -qF "$DATA_SHA" "$COMMENT_FILE" || fail "the comment does not reference the data commit ${DATA_SHA}"
+          echo "head=$(git --git-dir="$COVERLINT_TEST_REMOTE" rev-parse refs/heads/coverlint)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish a tag push
+        uses: ./publish
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ github.workspace }}/publish/testdata/tag-push
+
+      - name: Assert the tag push changed nothing
+        env:
+          BEFORE: ${{ steps.after-pull-request.outputs.head }}
+        run: |
+          after=$(git --git-dir="$COVERLINT_TEST_REMOTE" rev-parse refs/heads/coverlint)
+          if [[ "$after" != "$BEFORE" ]]; then
+            echo "::error::the tag push moved the data branch from ${BEFORE} to ${after}"
+            exit 1
+          fi
