@@ -129,8 +129,8 @@ runs:
         source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
         export COVERLINT_REMOTE="${COVERLINT_TEST_REMOTE:-${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git}"
         dir=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-data.XXXXXX")
-        data_checkout "$dir"
         echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+        data_checkout "$dir"
 
     - name: Find the pull request
       id: pr
@@ -218,3 +218,12 @@ runs:
       env:
         SUMMARY_FILE: ${{ steps.publish.outputs.summary-file }}
       run: cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Remove the data branch credentials
+      if: always() && steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != ''
+      shell: bash
+      env:
+        DATA_DIR: ${{ steps.data.outputs.dir }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        data_forget_token "$DATA_DIR"
