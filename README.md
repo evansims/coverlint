@@ -68,14 +68,14 @@ The same step can also:
 
 Codecov and Coveralls are hosted services. Coverlint is an alternative for teams that want a coverage gate without one.
 
-|                                | Coverlint                                                                                      | Hosted service                                                             |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Account with a third party     | None                                                                                           | Required                                                                   |
-| Where the coverage report goes | Stays on the runner                                                                            | Uploaded to the service                                                    |
-| Credentials                    | None                                                                                           | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
-| History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push          | Hosted dashboards and trend charts                                         |
-| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights) | Posted by the service's app or bot                                         |
-| Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                           | A service feature, such as Codecov's patch coverage                        |
+|                                | Coverlint                                                                                                                       | Hosted service                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Account with a third party     | None                                                                                                                            | Required                                                                   |
+| Where the coverage report goes | Stays on the runner                                                                                                             | Uploaded to the service                                                    |
+| Credentials                    | None for the check. The workflow's `GITHUB_TOKEN` for [`min-patch`](#changed-lines) and [Coverage Insights](#coverage-insights) | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
+| History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push                                           | Hosted dashboards and trend charts                                         |
+| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service's app or bot                                         |
+| Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                                                            | A service feature, such as Codecov's patch coverage                        |
 
 A hosted service is the better choice when you want a browsable coverage UI or one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, and a pull request comment without adding a vendor to your pipeline.
 
@@ -307,7 +307,7 @@ When the changed lines fall short, the step fails:
 coverage: changed lines 65.5% < 80.0% required (30 of 87 not covered)
 ```
 
-The job summary gains a Changed lines section with the uncovered ranges of each file, and up to 10 of those ranges are annotated, within the `annotations` setting, so they show in the pull request's Files changed tab. The `patch` output carries the result as JSON.
+Whenever the action reads the diff, which it does on pull requests when `min-patch` is set or `record` is `true`, the job summary gains a Changed lines section with the uncovered ranges of each file, and up to 10 of those ranges are annotated as warnings, within the `annotations` setting, so they show in the pull request's Files changed tab. The `patch` output carries the result as JSON.
 
 The action reads the pull request's diff from the GitHub API with the `token` input, which defaults to the job's `GITHUB_TOKEN`. The permissions it needs depend on the commit you check out:
 
@@ -405,7 +405,7 @@ When a pull request fails a check, leaves changed lines uncovered, or lowers the
 Passes the 90.0% minimum. `main` was 97.7% at `7622c8c`.
 ```
 
-It goes on with a trend chart of the last 30 recorded commits on the base branch and the pull request's score, a table of changed files with links to their uncovered lines, and every file's coverage in a collapsed block. The chart appears once the base branch has at least two recorded pushes. A pull request that passes, covers every changed line, and keeps the score gets a one-line comment.
+It goes on with a trend chart of the last 30 recorded pushes to the base branch and the pull request's score, a table of changed files with links to their uncovered lines, and every file's coverage in a collapsed block. The chart appears once the base branch has at least two recorded pushes. A pull request that passes, covers every changed line, and keeps the score gets a short comment: one result line, every file's coverage in a collapsed block, and a footer that links to the workflow run.
 
 Charts are on by default. `charts: false` gives a text-only comment and stores no images. `comment: false` posts no comment. Either way, the publish job's summary shows the same content as the comment.
 
@@ -426,6 +426,14 @@ Charts are on by default. `charts: false` gives a text-only comment and stores n
 | `charts`  | Show trend charts in the pull request comment: `true` or `false` (default: `true`)                                                                                                                                  |
 | `comment` | Post or update the pull request comment (default: `true`)                                                                                                                                                           |
 | `token`   | Token that reads the triggering run's artifacts, pushes the data branch, and writes the pull request comment. Needs `actions: read`, `contents: write`, and `pull-requests: write` (default: `${{ github.token }}`) |
+
+### Publish Outputs
+
+| Output         | Description                                                                             |
+| -------------- | --------------------------------------------------------------------------------------- |
+| `data-sha`     | Commit on the data branch that holds this run's files, empty when nothing was published |
+| `comment-file` | Path to the pull request comment Markdown, set on pull request runs                     |
+| `summary-file` | Path to the job summary Markdown                                                        |
 
 ## Monorepo
 
@@ -579,7 +587,7 @@ Results are capped at 500 by default. For large codebases, lower the cap to stay
 
 ## PR Comments
 
-[Coverage Insights](#coverage-insights) posts a fuller comment that also works on pull requests from forks and Dependabot, and the recipe below posts a one-line comment from your test workflow.
+[Coverage Insights](#coverage-insights) posts a fuller comment that also works on pull requests from forks and Dependabot, and the recipe below posts a one-line comment from your test workflow. Use one or the other: both comment as `github-actions[bot]`, and the recipe edits that account's last comment, which can be the Coverage Insights comment.
 
 Give reviewers coverage context without leaving the PR. Use the `results` output to post a summary comment:
 
