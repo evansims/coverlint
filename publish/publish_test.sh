@@ -241,7 +241,7 @@ dir=$(new_checkout "$protected")
 use_fixture push
 run data_publish "$dir"
 assert "a push refused by the remote fails" [ "$rc" = 1 ]
-assert "a push refused by the remote names rulesets" contains "$err" "::error::Could not push to the 'coverlint' branch. If a ruleset or branch protection covers it, allow GitHub Actions to push or exclude this branch."
+assert "a push refused by the remote names the permission and rulesets" contains "$err" "::error::Could not push to the 'coverlint' branch. Check that the job has contents: write. If a ruleset or branch protection covers the branch, allow GitHub Actions to push or exclude it."
 assert "a push refused by the remote is tried once" [ "$(grep -c '' "$attempts")" = 1 ]
 
 moved=$(new_remote)
@@ -279,7 +279,7 @@ dir=$(new_checkout "$vanished")
 use_fixture push-later
 run data_publish "$dir"
 assert "a push whose remote cannot be read afterwards fails" [ "$rc" = 1 ]
-assert "a push whose remote cannot be read afterwards names rulesets" contains "$err" "If a ruleset or branch protection covers it"
+assert "a push whose remote cannot be read afterwards names the permission" contains "$err" "Check that the job has contents: write."
 
 signing=$(new_remote)
 dir=$(new_checkout "$signing")
@@ -404,6 +404,17 @@ run find_pull_request evansims main "$(printf '%040d' 0 | tr 0 e)"
 assert "no pull request at the tested commit prints nothing" [ "$rc:$out" = "0:" ]
 
 fake_gh
+reply GET repos/evansims/coverlint/actions/runs/7/artifacts 200 '{"artifacts":[{"name":"coverlint-record-2-old","expired":true},{"name":"coverlint-record-1-abc","expired":false},{"name":"other","expired":false}]}'
+run find_record_artifact 7 1
+assert "the triggering run's record artifact is found" [ "$rc:$out" = "0:coverlint-record-1-abc" ]
+run find_record_artifact 7 2
+assert "an expired record artifact is not found" [ "$rc:$out" = "0:" ]
+reply GET repos/evansims/coverlint/actions/runs/7/artifacts 403 '{"message":"Resource not accessible by integration"}'
+run find_record_artifact 7 1
+assert "a failed artifact listing fails" [ "$rc" = 1 ]
+assert "a failed artifact listing names the permission" contains "$err" "::error::Could not list the artifacts of the triggering run. Check that the job has actions: read."
+
+fake_gh
 reply GET repos/evansims/coverlint/pulls 200 '[{"number":39},{"number":41}]'
 prs="$work/prs/open-prs"
 mkdir -p "$work/prs"
@@ -443,6 +454,21 @@ reply GET repos/evansims/coverlint/issues/39/comments 200 "$comments"
 reply PATCH repos/evansims/coverlint/issues/comments/2 404
 COVERLINT_TOKEN_IS_DEFAULT=true run upsert_comment 39 "$comment"
 assert "a failed update posts a new comment" sent_body_is "$(sent POST repos/evansims/coverlint/issues/39/comments)" "$comment"
+
+fake_gh
+reply GET repos/evansims/coverlint/issues/39/comments 200 "$comments"
+reply PATCH repos/evansims/coverlint/issues/comments/2 403
+reply POST repos/evansims/coverlint/issues/39/comments 403
+COVERLINT_TOKEN_IS_DEFAULT=true run upsert_comment 39 "$comment"
+assert "a comment that can be neither updated nor created fails" [ "$rc" = 1 ]
+assert "a comment that can be neither updated nor created names the permission" contains "$err" "::error::Could not write the pull request comment. Check that the job has pull-requests: write."
+
+fake_gh
+reply GET repos/evansims/coverlint/issues/39/comments 403
+COVERLINT_TOKEN_IS_DEFAULT=true run upsert_comment 39 "$comment"
+assert "a comment listing that fails returns 1" [ "$rc" = 1 ]
+assert "a comment listing that fails names the permission" contains "$err" "::error::Could not write the pull request comment. Check that the job has pull-requests: write."
+assert "a comment listing that fails posts nothing" [ ! -f "$(sent POST repos/evansims/coverlint/issues/39/comments)" ]
 
 fake_gh
 COVERLINT_TEST_FIXTURE="$here/testdata/tag-push" run branch_exists heads/v1.4.3

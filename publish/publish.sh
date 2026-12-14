@@ -39,6 +39,16 @@ select_record_artifact() {
   return 0
 }
 
+find_record_artifact() {
+  local run_id=$1 attempt=$2 names
+  if ! names=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts" -f per_page=100 --paginate \
+    --jq '.artifacts[] | select(.expired | not) | .name'); then
+    annotate error "Could not list the artifacts of the triggering run. Check that the job has actions: read."
+    return 1
+  fi
+  select_record_artifact "$attempt" <<< "$names"
+}
+
 data_fetch() {
   local dir=$1 branch=$2
   git -C "$dir" fetch -q --no-tags --depth=1 origin "+refs/heads/${branch}:refs/remotes/origin/${branch}" || return 1
@@ -137,7 +147,7 @@ data_push() {
     fi
     cat "$log" >&2
     if ! data_moved "$dir" "$branch"; then
-      annotate error "Could not push to the '${branch}' branch. If a ruleset or branch protection covers it, allow GitHub Actions to push or exclude this branch."
+      annotate error "Could not push to the '${branch}' branch. Check that the job has contents: write. If a ruleset or branch protection covers the branch, allow GitHub Actions to push or exclude it."
       return 1
     fi
     if [[ $attempt -lt $COVERLINT_ATTEMPTS ]]; then
@@ -216,7 +226,7 @@ list_open_prs() {
 }
 
 upsert_comment() {
-  local pr=$1 file=$2 filter ids id
+  local pr=$1 file=$2 filter ids id denied="Could not write the pull request comment. Check that the job has pull-requests: write."
   if [[ ! $pr =~ ^[1-9][0-9]*$ ]]; then
     annotate error "The pull request number '${pr}' is not a positive integer"
     return 1
@@ -233,10 +243,17 @@ upsert_comment() {
   if [[ ${COVERLINT_TOKEN_IS_DEFAULT:-} != false ]]; then
     filter="${filter} | select(.user.login == \"${COVERLINT_BOT}\")"
   fi
-  ids=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -f per_page=100 --paginate --jq "${filter} | .id") || return 1
+  if ! ids=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -f per_page=100 --paginate --jq "${filter} | .id"); then
+    annotate error "$denied"
+    return 1
+  fi
   id=${ids%%$'\n'*}
   if [[ $id =~ ^[1-9][0-9]*$ ]] && gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F "body=@${file}" > /dev/null; then
     return 0
   fi
-  gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -F "body=@${file}" > /dev/null
+  if gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -F "body=@${file}" > /dev/null; then
+    return 0
+  fi
+  annotate error "$denied"
+  return 1
 }
