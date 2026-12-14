@@ -82,10 +82,11 @@ func TestAltText(t *testing.T) {
 
 func goldenCases() map[string]Spec {
 	return map[string]Spec{
-		"full":       {Branch: "main", Points: series(fullValues()...), PR: 96.7, Min: minimum(90)},
-		"no-min":     {Branch: "main", Points: series(fullValues()...), PR: 96.7},
-		"two-points": {Branch: "main", Points: series(80.2, 83.5), PR: 84.0},
-		"low":        {Branch: "main", Points: series(lowValues()...), PR: 60, Min: minimum(50)},
+		"full":        {Branch: "main", Points: series(fullValues()...), PR: 96.7, Min: minimum(90)},
+		"no-min":      {Branch: "main", Points: series(fullValues()...), PR: 96.7},
+		"two-points":  {Branch: "main", Points: series(80.2, 83.5), PR: 84.0},
+		"low":         {Branch: "main", Points: series(lowValues()...), PR: 60, Min: minimum(50)},
+		"long-branch": {Branch: "release/<2026-12>&hotfix-for-coverage-ui", Points: series(fullValues()...), PR: 100.0, Min: minimum(90)},
 	}
 }
 
@@ -152,6 +153,40 @@ func TestRenderLongBranch(t *testing.T) {
 	want := ">Coverage on " + strings.Repeat("a", 40) + "… and in this PR</text>"
 	if !strings.Contains(got, want) {
 		t.Errorf("title %q missing from output:\n%s", want, got)
+	}
+}
+
+func TestAltTextWithoutPoints(t *testing.T) {
+	want := "Coverage on main. This pull request: 96.7%."
+	if got := AltText(Spec{Branch: "main", PR: 96.7}); got != want {
+		t.Errorf("AltText = %q, want %q", got, want)
+	}
+}
+
+func TestRenderKeyCentresMatchAcrossArchitectures(t *testing.T) {
+	got := string(Render(Spec{Branch: "main", Points: series(92.4, 92.4), PR: 92.6}, Light))
+	for _, want := range []string{`cy="166.7" r="4"`, `cy="140.7" r="4"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("key centre %s missing from output:\n%s", want, got)
+		}
+	}
+}
+
+func TestKeyName(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"main", "main"},
+		{"develop", "develop"},
+		{"feature1", "feature1"},
+		{"feature12", "feature…"},
+		{"ブランチ名前です", "ブランチ名前です"},
+		{"ブランチ名前ですよ", "ブランチ名前で…"},
+	}
+	for _, tt := range tests {
+		if got := keyName(tt.in); got != tt.want {
+			t.Errorf("keyName(%q) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }
 
