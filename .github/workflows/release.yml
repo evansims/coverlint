@@ -10,7 +10,7 @@
 #      because the build runs outside the caller's control. Uploads to
 #      the draft release, which is not yet immutable.
 #   3. package: Fails unless every SLSA-built binary matches the SHA-256
-#      that release.sh pinned in action.yml. Creates tar.gz/zip archives,
+#      that release.sh pinned in scripts/install.sh. Creates tar.gz/zip archives,
 #      checksums, and SBOMs from the SLSA-built binaries. Signs checksums.txt with cosign keyless
 #      signing (Sigstore Fulcio). Uploads everything to the draft release.
 #   4. release.sh: Appends SHA pinning guidance to the release body,
@@ -106,7 +106,7 @@ jobs:
           rm -f dist/*.intoto.jsonl
           ls -la dist/
 
-      - name: Verify binaries match the digests pinned in action.yml
+      - name: Verify binaries match the digests pinned in scripts/install.sh
         run: |
           cd dist
           count=0
@@ -116,10 +116,10 @@ jobs:
             esac
             name="${bin%.exe}"
             key="COVERLINT_SHA256_$(echo "${name#coverlint_}" | tr '[:lower:]' '[:upper:]')"
-            expected=$(grep -o "${key}: \"[0-9a-f]*\"" ../action.yml | cut -d'"' -f2 || true)
+            expected=$(grep -o "${key}=\"[0-9a-f]*\"" ../scripts/install.sh | cut -d'"' -f2 || true)
             actual=$(sha256sum "$bin" | cut -d' ' -f1)
             if [[ -z "$expected" || "$actual" != "$expected" ]]; then
-              echo "::error::${bin} was built as ${actual} but action.yml pins ${expected:-nothing}"
+              echo "::error::${bin} was built as ${actual} but scripts/install.sh pins ${expected:-nothing}"
               exit 1
             fi
             echo "${bin}: ${actual}"

@@ -15,7 +15,7 @@ updates:
           - "*"
 
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/", "/publish"]
     schedule:
       interval: weekly
     commit-message:
