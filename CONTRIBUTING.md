@@ -20,21 +20,29 @@ go vet ./...
 
 CI also runs [golangci-lint](https://golangci-lint.run) and, for workflow changes, [actionlint](https://github.com/rhysd/actionlint).
 
-Each parser has a fuzz target, and the Fuzz workflow runs all five weekly. To run one yourself:
+The five coverage parsers, the diff parser, and the record decoder each have a fuzz target, and the Fuzz workflow runs all seven weekly. To run one yourself:
 
 ```bash
 go test ./internal/coverage -run '^$' -fuzz '^FuzzParseLcov$' -fuzztime 60s
+go test ./internal/patch -run '^$' -fuzz '^FuzzParseDiff$' -fuzztime 60s
 ```
 
-When a target fails, Go writes the input to `internal/coverage/testdata/fuzz`. Commit it with the fix, and it runs with the ordinary tests from then on.
+When a target fails, Go writes the input to the package's `testdata/fuzz` directory, such as `internal/coverage/testdata/fuzz`. Commit it with the fix, and it runs with the ordinary tests from then on.
 
 ### Layout
 
-- `cmd/coverlint` is the entry point the action runs.
-- `internal/coverage` holds the parsers (`parse_<format>.go`), threshold logic, and the summary, annotation, badge, baseline, and SARIF output.
+- `cmd/coverlint` is the entry point both actions run. The publish action runs it as `coverlint publish`.
+- `internal/coverage` holds the parsers (`parse_<format>.go`), threshold logic, the `min-patch` gate, and the summary, annotation, badge, baseline, SARIF, and record output.
+- `internal/patch` parses unified diffs and computes the coverage of the lines they change.
+- `internal/record` defines the run record and its strict decoder.
+- `internal/publish` reads the `workflow_run` event, updates the data branch, and renders the pull request comment and job summary.
+- `internal/chart` renders the coverage trend chart as SVG and its text-only alternative.
+- `internal/md` writes text as a Markdown code span that is safe in a table cell.
 - `testdata/<format>` holds sample reports for the parser tests.
 - `testdata/projects` holds small real projects. The Integration Tests workflow generates coverage from each with its own toolchain and checks the result.
-- `action.yml` is the composite action. It downloads the release binary, verifies its SHA-256, and runs it.
+- `action.yml` is the composite action. It installs the release binary, fetches the pull request diff when `min-patch` or `record` needs it, runs the binary, and uploads the record.
+- `scripts/install.sh` downloads the release binary for the runner and verifies it against the SHA-256 digests pinned in the script. Both actions run it.
+- `publish/` holds the publish action: its `action.yml`, the shell functions it uses (`publish.sh`), and their tests (`publish_test.sh`), which CI runs.
 
 ### Trying a Change
 
@@ -56,7 +64,7 @@ To run the action itself against a local build, set `COVERLINT_TEST_BINARY` to t
 
 ## Releases
 
-Maintainers cut releases with `release.sh`. Release binaries are reproducible, and their SHA-256 digests are pinned in `action.yml` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
+Maintainers cut releases with `release.sh`. Release binaries are reproducible, and their SHA-256 digests are pinned in `scripts/install.sh` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
 
 ## License
 
