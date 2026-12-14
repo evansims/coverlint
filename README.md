@@ -74,7 +74,7 @@ Codecov and Coveralls are hosted services. Coverlint is an alternative for teams
 | Where the coverage report goes | Stays on the runner                                                                                                             | Uploaded to the service                                                    |
 | Credentials                    | None for the check. The workflow's `GITHUB_TOKEN` for [`min-patch`](#changed-lines) and [Coverage Insights](#coverage-insights) | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
 | History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push                                           | Hosted dashboards and trend charts                                         |
-| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service's app or bot                                         |
+| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service                                                      |
 | Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                                                            | A service feature, such as Codecov's patch coverage                        |
 
 A hosted service is the better choice when you want a browsable coverage UI or one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, and a pull request comment without adding a vendor to your pipeline.
@@ -297,7 +297,7 @@ Set `min-patch` to require a minimum percentage of the lines a pull request chan
 `min-patch` is checked on `pull_request` events only. On other events it is ignored.
 
 - **Changed lines** are the lines the pull request adds or modifies. Deleted lines and unchanged context do not count.
-- **Matching files.** A file in the diff matches a report entry when one path ends with the other, compared by whole path segments, after `\` separators are read as `/`. A relative report path is also tried with `working-directory` in front of it. The longest match wins. A file that cannot be matched to a single entry is left out and named in the job summary. A changed file with no report entry, such as documentation, is ignored.
+- **Matching files.** A file in the diff matches a report entry when one path ends with the other, compared by whole path segments, after `\` separators are read as `/`. A relative report path is also tried with `working-directory` in front of it. The longest match wins. A file that cannot be matched to a single entry is left out and named in the job summary. A changed file with no report entry, such as documentation, is ignored. Because matching compares only path endings, a changed file the report does not list can still match the entry for a different file when one path ends with the other and no other changed file matches that entry as closely. This is most likely for a file at the repository root that shares its name with a measured file in a subdirectory, such as a new `main.go` at the root and a measured `cmd/app/main.go`.
 - **Covered lines.** For LCOV, Cobertura, Clover, and JaCoCo, a changed line with a hit count above zero is covered, a line with a count of zero is not, and a line the report does not list is not executable and does not count. For Go cover profiles, a changed line is covered when any block spanning it ran, not covered when every block spanning it has a count of zero, and does not count when no block spans it.
 - A pull request with no measurable changed lines passes.
 
@@ -334,6 +334,8 @@ In your test workflow, set `record: true` on the Coverlint step:
 
 The step uploads a record of the run as a workflow artifact, whether its checks pass or fail. The test job needs only `contents: read`, plus `pull-requests: read` if you check out the pull request's head commit (see [Changed Lines](#changed-lines)).
 
+Your test workflow must also run on pushes to your base branch. The comparison, the chart, and the baseline come from push runs, not from pull request runs.
+
 Then add a workflow that runs when your test workflow completes. Set `workflows` to your test workflow's `name`:
 
 ```yaml
@@ -346,6 +348,7 @@ permissions: {}
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
@@ -365,9 +368,9 @@ The publish job needs three permissions:
 | `contents: write`      | Push the data branch                                         |
 | `pull-requests: write` | Post or update the pull request comment                      |
 
-The concurrency group stops two publish runs from pushing the data branch at the same time or out of order, and `queue: max` keeps waiting runs instead of cancelling them.
+The concurrency group stops two publish runs from pushing the data branch at the same time or out of order, and `queue: max` keeps waiting runs instead of cancelling them. `timeout-minutes: 5` ends a stuck run, which would otherwise hold the queue and every publish run waiting in it.
 
-If your organization allows only selected actions, allow `actions/upload-artifact` (used by `record`) and `actions/download-artifact` (used by the publish action).
+If your organization allows only selected actions, every job that uses Coverlint needs `actions/upload-artifact` to be allowed, whether or not you set `record`. Coverlint is a composite action with an `actions/upload-artifact` step, and the runner fetches every action a composite action uses when the job starts, whatever that step's `if:` says. The publish action also needs `actions/download-artifact`.
 
 ### What Gets Published
 
