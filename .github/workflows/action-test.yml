@@ -21,6 +21,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
     defaults:
       run:
@@ -78,11 +79,27 @@ jobs:
           record: true
 
       - name: Download the coverage records
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: coverlint-record-${{ github.run_attempt }}-*
-          merge-multiple: false
-          path: coverlint-records
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          LEG_MIN_COVERAGE: ${{ strategy.job-index }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          tries=10
+          found=""
+          for (( try = 1; try <= tries; try++ )); do
+            dir="coverlint-records.${try}"
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "coverlint-record-${RUN_ATTEMPT}-*" --dir "$dir" || true
+            for record in "$dir"/coverlint-record.json "$dir"/*/coverlint-record.json; do
+              if [[ -f "$record" ]] && jq -e --argjson leg "$LEG_MIN_COVERAGE" '.thresholds.min_coverage == $leg' "$record" >/dev/null; then
+                found="$dir"
+                break 2
+              fi
+            done
+            if (( try < tries )); then sleep 3; fi
+          done
+          [[ -n "$found" ]] || fail "this leg's coverage record (min_coverage ${LEG_MIN_COVERAGE}) was not among the run's artifacts after ${tries} tries"
+          mv "$found" coverlint-records
 
       - name: Assert outcomes and outputs
         env:
