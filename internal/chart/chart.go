@@ -30,19 +30,20 @@ type Spec struct {
 
 const (
 	maxPoints    = 30
-	branchRunes  = 40
+	titleRunes   = 40
+	keyRunes     = 8
 	sparkBlocks  = "▁▂▃▄▅▆▇█"
 	fontFamily   = "-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif"
 	plotLeft     = 40.0
-	plotRight    = 654.0
-	lastBranchX  = 630.6
+	plotRight    = 630.0
+	lastBranchX  = 606.6
 	plotTop      = 50.0
 	plotBottom   = 188.2
 	areaBase     = 202.0
 	gridLabelX   = 32.0
 	minLabelX    = 46.0
-	keyDotX      = 674.0
-	keyLabelX    = 683.0
+	keyDotX      = 650.0
+	keyLabelX    = 659.0
 	keySpacing   = 26.0
 	dateY        = 219.0
 	titleY       = 13.0
@@ -86,6 +87,9 @@ func Sparkline(values []float64, floor float64) string {
 
 func AltText(s Spec) string {
 	values := branchValues(s)
+	if len(values) == 0 {
+		return fmt.Sprintf("Coverage on %s. This pull request: %s.", s.Branch, percent(s.PR))
+	}
 	return fmt.Sprintf("Coverage on %s: %s now %s. This pull request: %s.",
 		s.Branch, Sparkline(values, specFloor(s)), percent(values[len(values)-1]), percent(s.PR))
 }
@@ -98,9 +102,9 @@ func Render(s Spec, t Theme) []byte {
 	p := t.palette()
 	floor := specFloor(s)
 	y := func(v float64) float64 {
-		return plotTop + (100-v)/(100-floor)*(plotBottom-plotTop)
+		return plotTop + float64((100-v)/(100-floor)*(plotBottom-plotTop))
 	}
-	branch := escape(shorten(s.Branch))
+	branch := escape(titleName(s.Branch))
 
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="766" height="226" viewBox="0 0 766 226" role="img" font-family="%s">`, fontFamily)
@@ -121,7 +125,7 @@ func Render(s Spec, t Theme) []byte {
 	xs := make([]float64, n)
 	var line strings.Builder
 	for i, pt := range s.Points {
-		xs[i] = plotLeft + float64(i)*(lastBranchX-plotLeft)/float64(n-1)
+		xs[i] = plotLeft + float64(float64(i)*(lastBranchX-plotLeft)/float64(n-1))
 		if i == 0 {
 			line.WriteString("M")
 		} else {
@@ -138,7 +142,7 @@ func Render(s Spec, t Theme) []byte {
 
 	branchKey, prKey := keyCentres(lastY, prY)
 	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="4" fill="%s"/>`, num(keyDotX), num(branchKey), p.branch)
-	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12" fill="%s">%s <tspan font-weight="600">%s</tspan></text>`, num(keyLabelX), num(branchKey+textBaseline), p.text, branch, percent(s.Points[n-1].Value))
+	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12" fill="%s">%s <tspan font-weight="600">%s</tspan></text>`, num(keyLabelX), num(branchKey+textBaseline), p.text, escape(keyName(s.Branch)), percent(s.Points[n-1].Value))
 	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="4" fill="%s"/>`, num(keyDotX), num(prKey), p.pr)
 	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12" fill="%s">this PR <tspan font-weight="600">%s</tspan></text>`, num(keyLabelX), num(prKey+textBaseline), p.text, percent(s.PR))
 
@@ -183,12 +187,20 @@ func specFloor(s Spec) float64 {
 	return Floor(values...)
 }
 
-func shorten(branch string) string {
-	runes := []rune(branch)
-	if len(runes) <= branchRunes {
-		return branch
+func titleName(branch string) string {
+	return cut(branch, titleRunes, titleRunes)
+}
+
+func keyName(branch string) string {
+	return cut(branch, keyRunes, keyRunes-1)
+}
+
+func cut(s string, limit, keep int) string {
+	runes := []rune(s)
+	if len(runes) <= limit {
+		return s
 	}
-	return string(runes[:branchRunes]) + "…"
+	return string(runes[:keep]) + "…"
 }
 
 func escape(s string) string {
