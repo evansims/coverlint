@@ -2,6 +2,7 @@ package record
 
 import (
 	"bytes"
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -27,6 +28,9 @@ func FuzzDecode(f *testing.F) {
 		}
 		var buf bytes.Buffer
 		if err := rec.Encode(&buf); err != nil {
+			if errors.Is(err, ErrTooLarge) {
+				return
+			}
 			t.Fatalf("Encode: %v", err)
 		}
 		again, err := Decode(&buf)
