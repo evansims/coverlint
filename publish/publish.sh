@@ -57,6 +57,7 @@ data_checkout() {
     return 1
   fi
   git -C "$dir" init -q || return 1
+  git -C "$dir" config --local core.autocrlf false || return 1
   git -C "$dir" symbolic-ref HEAD "refs/heads/${branch}" || return 1
   git -C "$dir" remote add origin "$COVERLINT_REMOTE" || return 1
   if [[ -n ${COVERLINT_TOKEN:-} ]]; then
@@ -90,6 +91,7 @@ data_moved() {
 data_forget_token() {
   local status=0
   [[ -n ${GITHUB_SERVER_URL:-} ]] || return 0
+  [[ -d "$1/.git" ]] || return 0
   git -C "$1" config --local --unset-all "http.${GITHUB_SERVER_URL}/.extraheader" || status=$?
   [[ $status -eq 0 || $status -eq 5 ]]
 }
@@ -123,7 +125,11 @@ data_push() {
       return 1
     fi
     git -C "$dir" add -A || return 1
-    git -C "$dir" -c commit.gpgsign=false -c "user.name=${COVERLINT_BOT}" -c "user.email=${COVERLINT_BOT_EMAIL}" commit -q -F "${COVERLINT_OUT_DIR}/commit-message.txt" || return 1
+    if git -C "$dir" diff --cached --quiet; then
+      data_head "$dir"
+      return 0
+    fi
+    git -C "$dir" -c commit.gpgsign=false -c "user.name=${COVERLINT_BOT}" -c "user.email=${COVERLINT_BOT_EMAIL}" commit -q -F "${COVERLINT_OUT_DIR}/commit-message.txt" >&2 || return 1
     if git -C "$dir" push --porcelain origin "HEAD:refs/heads/${branch}" > "$log" 2>&1; then
       cat "$log" >&2
       data_head "$dir"

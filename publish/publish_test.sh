@@ -214,6 +214,17 @@ assert "a repeated publish succeeds" [ "$rc" = 0 ]
 assert "a repeated publish makes no new commit" [ "$(remote_head "$remote")" = "$after" ]
 assert "a repeated publish prints the branch head" [ "$out" = "$after" ]
 
+crlf_config="$work/crlf-gitconfig"
+printf '[core]\n\tautocrlf = true\n' > "$crlf_config"
+dir=$(GIT_CONFIG_GLOBAL=$crlf_config new_checkout "$remote")
+assert "a checkout on a runner that converts line endings keeps them as committed" [ -z "$(grep -l $'\r' "$dir/README.md")" ]
+dir=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=true new_checkout "$remote")
+use_fixture pull-request
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=true run data_publish "$dir"
+assert "a repeated publish that converts line endings succeeds" [ "$rc" = 0 ]
+assert "a repeated publish that converts line endings makes no new commit" [ "$(remote_head "$remote")" = "$after" ]
+assert "a repeated publish that converts line endings prints the branch head" [ "$out" = "$after" ]
+
 empty=$(new_remote)
 dir=$(new_checkout "$empty")
 use_fixture pull-request
@@ -258,10 +269,14 @@ assert "the retry after a lost creation keeps the competing file" remote_has "$c
 assert "the retry after a lost creation records the run" [ "$(history_count "$created")" = 1 ]
 
 vanished=$(new_remote)
+dir=$(new_checkout "$vanished")
+use_fixture push
+run data_publish "$dir"
+assert "the remote that will vanish has a data branch" [ -n "$(remote_head "$vanished")" ]
 printf '#!/bin/sh\nmv "%s" "%s.gone"\nexit 1\n' "$vanished" "$vanished" > "$vanished/hooks/pre-receive"
 chmod +x "$vanished/hooks/pre-receive"
 dir=$(new_checkout "$vanished")
-use_fixture push
+use_fixture push-later
 run data_publish "$dir"
 assert "a push whose remote cannot be read afterwards fails" [ "$rc" = 1 ]
 assert "a push whose remote cannot be read afterwards names rulesets" contains "$err" "If a ruleset or branch protection covers it"
@@ -287,6 +302,10 @@ use_fixture push
 GITHUB_SERVER_URL=https://github.example run data_publish "$dir"
 assert "a failed publish with a token fails" [ "$rc" = 1 ]
 assert "a failed publish removes the auth header" lacks_header "$dir"
+
+dir=$(mktemp -d "$work/data.XXXXXX")
+GITHUB_SERVER_URL=https://github.example run data_forget_token "$dir"
+assert "removing the auth header from a directory that is not a repository succeeds" [ "$rc" = 0 ]
 
 dir=$(mktemp -d "$work/data.XXXXXX")
 header=$(printf 'x-access-token:%s' test-token | base64 | tr -d '\n')
