@@ -13,7 +13,8 @@ usage() {
   echo "Release steps:"
   echo "  1. Validate the version and check prerequisites"
   echo "  2. Build the release binaries, stamp COVERLINT_VERSION and their SHA-256"
-  echo "     digests in scripts/install.sh, and commit"
+  echo "     digests in scripts/install.sh, move CHANGELOG.md's Unreleased entries"
+  echo "     under the new version, and commit"
   echo "  3. Create and push a git tag"
   echo "  4. Wait for the SLSA release workflow to build a draft GitHub release"
   echo "     (it fails if its binaries differ from the pinned digests)"
@@ -158,6 +159,10 @@ if git rev-parse "$tag" &>/dev/null; then
   exit 1
 fi
 
+if ! scripts/changelog.sh check "$version"; then
+  exit 1
+fi
+
 # Confirm
 echo "Release plan:"
 echo "  Tag:           ${tag}"
@@ -190,7 +195,13 @@ if [[ "$pinned" -ne 6 ]]; then
   exit 1
 fi
 
-git add scripts/install.sh
+# Move CHANGELOG.md's Unreleased entries under the new version in the release commit
+if ! scripts/changelog.sh roll "$version" "$(date +%F)"; then
+  git checkout -- scripts/install.sh
+  exit 1
+fi
+
+git add scripts/install.sh CHANGELOG.md
 if ! git diff --cached --quiet; then
   git commit -m "release: ${tag}"
   git push origin "${branch}"
