@@ -215,9 +215,17 @@ func TestRenderFractionalMinimum(t *testing.T) {
 }
 
 func TestRenderNeedsTwoToThirtyPoints(t *testing.T) {
-	for _, n := range []int{0, 1, 31} {
+	if MaxPoints != 30 {
+		t.Errorf("MaxPoints = %d, want 30", MaxPoints)
+	}
+	for _, n := range []int{0, 1, MaxPoints + 1} {
 		if got := Render(Spec{Branch: "main", Points: series(make([]float64, n)...), PR: 90}, Light); got != nil {
 			t.Errorf("Render with %d points = %d bytes, want nil", n, len(got))
+		}
+	}
+	for _, n := range []int{2, MaxPoints} {
+		if got := Render(Spec{Branch: "main", Points: series(make([]float64, n)...), PR: 90}, Light); got == nil {
+			t.Errorf("Render with %d points = nil", n)
 		}
 	}
 }

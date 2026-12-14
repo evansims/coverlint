@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -382,6 +383,19 @@ func TestReadHistoryRejectsInvalidLines(t *testing.T) {
 		"score low":     strings.Replace(valid, `"score":91`, `"score":-0.1`, 1),
 		"no at":         strings.Replace(valid, `"at":"2026-12-12T17:00:11Z",`, "", 1),
 		"bad at":        strings.Replace(valid, "2026-12-12T17:00:11Z", "2026-12-12 17:00:11", 1),
+		"three counts":  strings.Replace(valid, `"line":null`, `"line":[1,2,3]`, 1),
+		"one count":     strings.Replace(valid, `"line":null`, `"line":[5]`, 1),
+		"empty counts":  strings.Replace(valid, `"line":null`, `"line":[]`, 1),
+		"null count":    strings.Replace(valid, `"line":null`, `"line":[1,null]`, 1),
+		"float count":   strings.Replace(valid, `"line":null`, `"line":[1.5,2]`, 1),
+		"negative hit":  strings.Replace(valid, `"line":null`, `"line":[-1,2]`, 1),
+		"hit over":      strings.Replace(valid, `"branch":null`, `"branch":[3,2]`, 1),
+		"short func":    strings.Replace(valid, `"function":null`, `"function":[1]`, 1),
+		"object counts": strings.Replace(valid, `"function":null`, `"function":{"hit":1}`, 1),
+		"short sha":     strings.Replace(valid, shaA, "abc", 1),
+		"upper sha":     strings.Replace(valid, shaA, strings.Repeat("A", 40), 1),
+		"no sha":        strings.Replace(valid, `"sha":"`+shaA+`",`, "", 1),
+		"41 char sha":   strings.Replace(valid, shaA, shaA+"a", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -396,7 +410,9 @@ func TestReadHistoryRejectsInvalidLines(t *testing.T) {
 
 func TestReadHistoryAcceptsBoundsAndCRLF(t *testing.T) {
 	dir := t.TempDir()
-	writeData(t, dir, mainHistory, historyJSON(shaA, at(17, 0), 0)+"\r\n"+historyJSON(shaB, at(18, 0), 100))
+	first := strings.Replace(historyJSON(shaA, at(17, 0), 0), `"line":null,"branch":null,"function":null`, `"line":[0,0],"branch":[3,3],"function":[0,7]`, 1)
+	second := strings.Replace(historyJSON(shaB, at(18, 0), 100), shaB, strings.Repeat("b", 64), 1)
+	writeData(t, dir, mainHistory, first+"\r\n"+second)
 	lines, malformed, err := ReadHistory(dir, "main")
 	if err != nil || len(lines) != 2 || len(malformed) != 0 || lines[1].Score != 100 {
 		t.Errorf("ReadHistory = %+v, %v, %v", lines, malformed, err)
@@ -490,6 +506,8 @@ func TestAssess(t *testing.T) {
 		{"uncovered changed lines", testRecord(t, func(r *record.Record) { r.Passed = true }), nil, Warning},
 		{"rounded score below base", testRecord(t, passing(97.64)), base(97.74), Warning},
 		{"rounded scores equal", testRecord(t, passing(97.66)), base(97.74), Clean},
+		{"tie printed equal", testRecord(t, passing(97.2)), base(97.25), Clean},
+		{"tie printed below", testRecord(t, passing(97.25)), base(97.3), Warning},
 		{"above base", testRecord(t, passing(98)), base(97.74), Clean},
 		{"no base", testRecord(t, passing(10)), nil, Clean},
 		{"base without record", testRecord(t, passing(10)), &Latest{SHA: shaA}, Clean},
@@ -501,6 +519,16 @@ func TestAssess(t *testing.T) {
 	for _, tt := range tests {
 		if got := Assess(tt.rec, tt.base); got != tt.want {
 			t.Errorf("%s: Assess = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestTenthsMatchesDisplay(t *testing.T) {
+	for _, v := range []float64{0, 0.05, 0.25, 96.65, 97.25, 97.35, 99.95, 100, float64(389) / 400 * 100} {
+		want := fmt.Sprintf("%.1f", v)
+		got := tenths(v)
+		if fmt.Sprintf("%d.%d", got/10, got%10) != want {
+			t.Errorf("tenths(%v) = %d, want %s", v, got, want)
 		}
 	}
 }
