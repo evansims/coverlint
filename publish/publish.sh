@@ -79,11 +79,33 @@ data_checkout() {
   esac
 }
 
+data_moved() {
+  local dir=$1 branch=$2 remote tracked
+  remote=$(git -C "$dir" ls-remote origin "refs/heads/${branch}") || return 1
+  remote=${remote%%[[:space:]]*}
+  tracked=$(git -C "$dir" rev-parse --verify -q "refs/remotes/origin/${branch}") || tracked=""
+  [[ $remote != "$tracked" ]]
+}
+
+data_forget_token() {
+  local status=0
+  [[ -n ${GITHUB_SERVER_URL:-} ]] || return 0
+  git -C "$1" config --local --unset-all "http.${GITHUB_SERVER_URL}/.extraheader" || status=$?
+  [[ $status -eq 0 || $status -eq 5 ]]
+}
+
 data_head() {
   git -C "$1" rev-parse --verify -q HEAD || true
 }
 
 data_publish() {
+  local status=0
+  data_push "$1" || status=$?
+  data_forget_token "$1" || status=1
+  return "$status"
+}
+
+data_push() {
   local dir=$1 branch=${COVERLINT_DATA_BRANCH:-} attempt=0 output changed log
   log="${COVERLINT_OUT_DIR}/push.log"
   while [[ $attempt -lt $COVERLINT_ATTEMPTS ]]; do
@@ -101,14 +123,14 @@ data_publish() {
       return 1
     fi
     git -C "$dir" add -A || return 1
-    git -C "$dir" -c "user.name=${COVERLINT_BOT}" -c "user.email=${COVERLINT_BOT_EMAIL}" commit -q -F "${COVERLINT_OUT_DIR}/commit-message.txt" || return 1
+    git -C "$dir" -c commit.gpgsign=false -c "user.name=${COVERLINT_BOT}" -c "user.email=${COVERLINT_BOT_EMAIL}" commit -q -F "${COVERLINT_OUT_DIR}/commit-message.txt" || return 1
     if git -C "$dir" push --porcelain origin "HEAD:refs/heads/${branch}" > "$log" 2>&1; then
       cat "$log" >&2
       data_head "$dir"
       return 0
     fi
     cat "$log" >&2
-    if ! grep -q '^!.*\[rejected\]' "$log"; then
+    if ! data_moved "$dir" "$branch"; then
       annotate error "Could not push to the '${branch}' branch. If a ruleset or branch protection covers it, allow GitHub Actions to push or exclude this branch."
       return 1
     fi
@@ -188,7 +210,7 @@ list_open_prs() {
 }
 
 upsert_comment() {
-  local pr=$1 file=$2 filter ids id request
+  local pr=$1 file=$2 filter ids id
   if [[ ! $pr =~ ^[1-9][0-9]*$ ]]; then
     annotate error "The pull request number '${pr}' is not a positive integer"
     return 1
@@ -207,18 +229,8 @@ upsert_comment() {
   fi
   ids=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -f per_page=100 --paginate --jq "${filter} | .id") || return 1
   id=${ids%%$'\n'*}
-  request=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/coverlint-comment.XXXXXX") || return 1
-  if ! jq -n --rawfile body "$file" '{body: $body}' > "$request"; then
-    rm -f "$request"
-    return 1
-  fi
-  if [[ $id =~ ^[1-9][0-9]*$ ]] && gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" --input "$request" > /dev/null; then
-    rm -f "$request"
+  if [[ $id =~ ^[1-9][0-9]*$ ]] && gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F "body=@${file}" > /dev/null; then
     return 0
   fi
-  if ! gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" --input "$request" > /dev/null; then
-    rm -f "$request"
-    return 1
-  fi
-  rm -f "$request"
+  gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" -F "body=@${file}" > /dev/null
 }

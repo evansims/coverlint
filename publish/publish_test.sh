@@ -46,14 +46,14 @@ run() {
 new_remote() {
   local remote
   remote=$(mktemp -d "$work/remote.XXXXXX")
-  git init -q --bare "$remote"
+  git init -q --bare "$remote" || return 1
   printf '%s\n' "$remote"
 }
 
 new_checkout() {
   local dir
   dir=$(mktemp -d "$work/data.XXXXXX")
-  COVERLINT_REMOTE=$1 data_checkout "$dir" > /dev/null
+  COVERLINT_REMOTE=$1 data_checkout "$dir" > /dev/null || return 1
   printf '%s\n' "$dir"
 }
 
@@ -96,6 +96,40 @@ use_fixture() {
   COVERLINT_RECORD="$fixture/coverlint-record.json"
   COVERLINT_OUT_DIR=$(mktemp -d "$work/out.XXXXXX")
   export COVERLINT_KIND COVERLINT_SHA COVERLINT_AT COVERLINT_DEFAULT_BRANCH COVERLINT_CHARTS COVERLINT_BRANCH COVERLINT_PR COVERLINT_RECORD COVERLINT_OUT_DIR
+}
+
+stage_competitor() {
+  local remote=$1 clone
+  clone=$(mktemp -d "$work/clone.XXXXXX") || return 1
+  if [[ -n $(remote_head "$remote") ]]; then
+    git clone -q --branch coverlint "$remote" "$clone" || return 1
+  else
+    git init -q "$clone" || return 1
+  fi
+  git -C "$clone" config user.name "Competing Run"
+  git -C "$clone" config user.email competitor@example.com
+  echo competing > "$clone/competitor.txt"
+  git -C "$clone" add competitor.txt || return 1
+  git -C "$clone" commit -q -m "Competing commit" || return 1
+  git -C "$clone" push -q "$remote" HEAD:refs/heads/competitor || return 1
+  cat > "$remote/hooks/update" <<HOOK
+#!/bin/sh
+if [ "\$1" = refs/heads/coverlint ] && [ ! -f "$remote/moved" ]; then
+  touch "$remote/moved"
+  unset GIT_QUARANTINE_PATH
+  git update-ref refs/heads/coverlint refs/heads/competitor || exit 1
+fi
+exit 0
+HOOK
+  chmod +x "$remote/hooks/update"
+}
+
+has_header() {
+  git -C "$1" config --local --get http.https://github.example/.extraheader > /dev/null
+}
+
+lacks_header() {
+  ! has_header "$1"
 }
 
 only_pull_39() {
@@ -199,6 +233,61 @@ assert "a push refused by the remote fails" [ "$rc" = 1 ]
 assert "a push refused by the remote names rulesets" contains "$err" "::error::Could not push to the 'coverlint' branch. If a ruleset or branch protection covers it, allow GitHub Actions to push or exclude this branch."
 assert "a push refused by the remote is tried once" [ "$(grep -c '' "$attempts")" = 1 ]
 
+moved=$(new_remote)
+dir=$(new_checkout "$moved")
+use_fixture push
+run data_publish "$dir"
+stage_competitor "$moved"
+dir=$(new_checkout "$moved")
+use_fixture push-later
+run data_publish "$dir"
+assert "a branch moved on the server during the push is retried" [ "$rc" = 0 ]
+assert "the server refused the first push" contains "$err" "[remote rejected]"
+assert "the retry after a server-side move keeps the competing file" remote_has "$moved" competitor.txt
+assert "the retry after a server-side move records both runs" [ "$(history_count "$moved")" = 2 ]
+assert "the retry after a server-side move prints the new tip" [ "$out" = "$(remote_head "$moved")" ]
+
+created=$(new_remote)
+stage_competitor "$created"
+dir=$(new_checkout "$created")
+use_fixture push
+run data_publish "$dir"
+assert "a branch created on the server during the first push is retried" [ "$rc" = 0 ]
+assert "the server refused the first creation" contains "$err" "[remote rejected]"
+assert "the retry after a lost creation keeps the competing file" remote_has "$created" competitor.txt
+assert "the retry after a lost creation records the run" [ "$(history_count "$created")" = 1 ]
+
+vanished=$(new_remote)
+printf '#!/bin/sh\nmv "%s" "%s.gone"\nexit 1\n' "$vanished" "$vanished" > "$vanished/hooks/pre-receive"
+chmod +x "$vanished/hooks/pre-receive"
+dir=$(new_checkout "$vanished")
+use_fixture push
+run data_publish "$dir"
+assert "a push whose remote cannot be read afterwards fails" [ "$rc" = 1 ]
+assert "a push whose remote cannot be read afterwards names rulesets" contains "$err" "If a ruleset or branch protection covers it"
+
+signing=$(new_remote)
+dir=$(new_checkout "$signing")
+use_fixture push
+GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true GIT_CONFIG_KEY_1=gpg.program GIT_CONFIG_VALUE_1=false run data_publish "$dir"
+assert "a runner that signs commits by default still publishes" [ "$rc" = 0 ]
+assert "a runner that signs commits by default gets an unsigned bot commit" [ -z "$(git --git-dir="$signing" cat-file commit refs/heads/coverlint 2> /dev/null | grep '^gpgsig')" ]
+
+tokened=$(new_remote)
+dir=$(mktemp -d "$work/data.XXXXXX")
+COVERLINT_REMOTE=$tokened COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example data_checkout "$dir" > /dev/null
+use_fixture push
+GITHUB_SERVER_URL=https://github.example run data_publish "$dir"
+assert "a successful publish with a token succeeds" [ "$rc" = 0 ]
+assert "a successful publish removes the auth header" lacks_header "$dir"
+
+dir=$(mktemp -d "$work/data.XXXXXX")
+COVERLINT_REMOTE=$protected COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example data_checkout "$dir" > /dev/null
+use_fixture push
+GITHUB_SERVER_URL=https://github.example run data_publish "$dir"
+assert "a failed publish with a token fails" [ "$rc" = 1 ]
+assert "a failed publish removes the auth header" lacks_header "$dir"
+
 dir=$(mktemp -d "$work/data.XXXXXX")
 header=$(printf 'x-access-token:%s' test-token | base64 | tr -d '\n')
 COVERLINT_REMOTE=$remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example run data_checkout "$dir"
@@ -220,7 +309,10 @@ while (( $# > 0 )); do
   case $1 in
     --method) method=$2; shift 2 ;;
     --jq) filter=$2; shift 2 ;;
-    --input) input=$2; shift 2 ;;
+    -F)
+      if [[ $2 == body=@* ]]; then input=${2#body=@}; fi
+      shift 2
+      ;;
     -f) shift 2 ;;
     --paginate) shift ;;
     --include) include=true; shift ;;
@@ -266,7 +358,7 @@ sent() {
 }
 
 sent_body_is() {
-  [[ -f $1 ]] && cmp -s <(jq -j .body "$1") "$2"
+  [[ -f $1 ]] && cmp -s "$1" "$2"
 }
 
 fake_gh
