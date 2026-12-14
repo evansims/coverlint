@@ -246,6 +246,42 @@ func TestMatchTwoRootEntriesStayAmbiguous(t *testing.T) {
 	})
 }
 
+func TestMatchRepeatedDirectoryDoesNotWinTie(t *testing.T) {
+	tests := []struct {
+		changed string
+		files   []FileCoverage
+		want    string
+	}{
+		{"src/a.ts", []FileCoverage{lineEntry("src/a.ts"), lineEntry("src/src/a.ts")}, "src/a.ts"},
+		{"a/b/c.go", []FileCoverage{lineEntry("a/b/c.go"), lineEntry("a/a/b/c.go")}, "a/b/c.go"},
+		{"internal/a.go", []FileCoverage{goEntry("github.com/o/r/internal/a.go"), goEntry("github.com/o/r/internal/internal/a.go")}, "github.com/o/r/internal/a.go"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.changed, func(t *testing.T) {
+			assertMatchedInEveryOrder(t, tt.changed, tt.files, tt.want)
+		})
+	}
+}
+
+func TestMatchRepeatedDirectoryBothChanged(t *testing.T) {
+	diff := []FileDiff{{Path: "src/a.ts", Added: []int{1}}, {Path: "src/src/a.ts", Added: []int{1}}}
+	files := []FileCoverage{
+		{Path: "src/a.ts", Lines: map[int]int64{1: 1}},
+		{Path: "src/src/a.ts", Lines: map[int]int64{1: 1}},
+	}
+	for _, order := range permutations(files) {
+		got := Compute(diff, order, ".")
+		var pairs [][2]string
+		for _, f := range got.Files {
+			pairs = append(pairs, [2]string{f.Path, f.ReportPath})
+		}
+		want := [][2]string{{"src/a.ts", "src/a.ts"}, {"src/src/a.ts", "src/src/a.ts"}}
+		if !reflect.DeepEqual(pairs, want) || len(got.Ambiguous) != 0 {
+			t.Fatalf("reports %v: got %v ambiguous %v, want each changed file matched to its own entry", reportPaths(order), pairs, got.Ambiguous)
+		}
+	}
+}
+
 func TestMatchWorkDir(t *testing.T) {
 	diff := []FileDiff{
 		{Path: "pkg-a/src/index.ts", Added: []int{1}},
