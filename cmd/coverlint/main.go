@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"os"
 
 	"github.com/evansims/coverlint/internal/coverage"
@@ -10,12 +9,12 @@ import (
 )
 
 func main() {
-	if len(os.Args) > 1 {
-		if os.Args[1] == "publish" {
-			os.Exit(publish.Main(os.Args[2:]))
-		}
-		coverage.EmitAnnotation("error", fmt.Sprintf("unknown command %q", os.Args[1]))
-		os.Exit(2)
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	if len(args) > 0 && args[0] == "publish" {
+		return publish.Main(args[1:])
 	}
 
 	if err := coverage.Run(); err != nil {
@@ -23,8 +22,9 @@ func main() {
 
 		var thresholdErr *coverage.ThresholdError
 		if errors.As(err, &thresholdErr) {
-			os.Exit(1)
+			return 1
 		}
-		os.Exit(2)
+		return 2
 	}
+	return 0
 }
