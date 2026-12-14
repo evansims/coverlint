@@ -5,6 +5,9 @@ import "strings"
 var cellSafe = strings.NewReplacer("|", "\\|", "\r", " ", "\n", " ")
 
 func Code(s string) string {
+	if s == "" {
+		return "` `"
+	}
 	s = cellSafe.Replace(s)
 	longest, run := 0, 0
 	for _, r := range s {
