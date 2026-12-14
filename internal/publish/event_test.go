@@ -117,6 +117,10 @@ func TestReadEventAcceptsLimits(t *testing.T) {
 			run["head_repository"].(map[string]any)["owner"] = map[string]any{"login": "renovate[bot]"}
 		},
 		"non-ASCII branch": func(_, run map[string]any) { run["head_branch"] = "feat/caf\u00e9" },
+		"managed-user owner": func(_, run map[string]any) {
+			run["head_repository"].(map[string]any)["owner"] = map[string]any{"login": "octo_corp"}
+		},
+		"dotted branch segment": func(_, run map[string]any) { run["head_branch"] = "release/v1.2/.hidden..x" },
 	}
 	for name, change := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -125,6 +129,30 @@ func TestReadEventAcceptsLimits(t *testing.T) {
 				t.Fatalf("ReadEvent = %+v, %v", ev, err)
 			}
 		})
+	}
+}
+
+func TestReadEventManagedUserNamespace(t *testing.T) {
+	data := mutated(t, "push", func(payload, run map[string]any) {
+		payload["repository"].(map[string]any)["full_name"] = "octo_corp/coverlint"
+		run["head_repository"] = map[string]any{"full_name": "octo_corp/coverlint", "owner": map[string]any{"login": "octo_corp"}}
+	})
+	ev, err := ReadEvent(bytes.NewReader(data), "octo_corp/coverlint")
+	if err != nil || !ev.Proceed || ev.HeadOwner != "octo_corp" {
+		t.Fatalf("ReadEvent = %+v, %v", ev, err)
+	}
+}
+
+func TestReadEventUnsupportedTriggerReasonIsFixed(t *testing.T) {
+	for _, event := range []string{"schedule", "x\n::error::injected"} {
+		data := mutated(t, "push", func(_, run map[string]any) { run["event"] = event })
+		ev, err := ReadEvent(bytes.NewReader(data), testRepo)
+		if err != nil {
+			t.Fatalf("ReadEvent(%q): %v", event, err)
+		}
+		if ev.Proceed || ev.Reason != "only push and pull_request runs are published, nothing to publish for this trigger" {
+			t.Errorf("event %q: got %+v", event, ev)
+		}
 	}
 }
 
@@ -152,6 +180,16 @@ func TestReadEventRejects(t *testing.T) {
 		"escape in branch":     func(_, run map[string]any) { run["head_branch"] = "main\x1b[31m" },
 		"delete in branch":     func(_, run map[string]any) { run["head_branch"] = "main\x7f" },
 		"C1 control in branch": func(_, run map[string]any) { run["head_branch"] = "main\u0085" },
+		"empty segment":        func(_, run map[string]any) { run["head_branch"] = "a//b" },
+		"leading slash":        func(_, run map[string]any) { run["head_branch"] = "/a" },
+		"trailing slash":       func(_, run map[string]any) { run["head_branch"] = "a/" },
+		"dot branch":           func(_, run map[string]any) { run["head_branch"] = "." },
+		"dot-dot branch":       func(_, run map[string]any) { run["head_branch"] = ".." },
+		"dot-dot segment":      func(_, run map[string]any) { run["head_branch"] = "a/../b" },
+		"dot segment":          func(_, run map[string]any) { run["head_branch"] = "a/./b" },
+		"dot-dot default branch": func(payload, _ map[string]any) {
+			payload["repository"].(map[string]any)["default_branch"] = "../main"
+		},
 		"owner with slash":     owner("evil/owner"),
 		"owner with space":     owner("evil owner"),
 		"empty owner":          owner(""),
