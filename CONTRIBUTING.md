@@ -42,6 +42,7 @@ When a target fails, Go writes the input to the package's `testdata/fuzz` direct
 - `testdata/projects` holds small real projects. The Integration Tests workflow generates coverage from each with its own toolchain and checks the result.
 - `action.yml` is the composite action. It installs the release binary, fetches the pull request diff when `min-patch` or `record` needs it, runs the binary, and uploads the record.
 - `scripts/install.sh` downloads the release binary for the runner and verifies it against the SHA-256 digests pinned in the script. Both actions run it.
+- `scripts/changelog.sh` checks the structure of `CHANGELOG.md` and moves its Unreleased entries under a new version. `release.sh` runs it, and CI runs its tests (`scripts/changelog_test.sh`).
 - `publish/` holds the publish action: its `action.yml`, the shell functions it uses (`publish.sh`), and their tests (`publish_test.sh`), which CI runs.
 
 ### Trying a Change
@@ -59,12 +60,13 @@ To run the action itself against a local build, set `COVERLINT_TEST_BINARY` to t
 
 - Add or update tests with the change. A parser fix should come with the report that exposed it, trimmed to the smallest input that fails.
 - Update `README.md` when inputs, outputs, or behavior change.
-- Write commit subjects as [Conventional Commits](https://www.conventionalcommits.org), for example `fix: handle empty LCOV records`. Pull requests are rebase-merged, and release notes are built from the commit subjects.
+- Add an entry under `[Unreleased]` in `CHANGELOG.md` when a user of the action would notice the change.
+- Write commit subjects as [Conventional Commits](https://www.conventionalcommits.org), for example `fix: handle empty LCOV records`. Pull requests are rebase-merged. The GitHub release notes are built from the commit subjects, and `CHANGELOG.md` is written by hand.
 - All checks must pass before merge.
 
 ## Releases
 
-Maintainers cut releases with `release.sh`. Release binaries are reproducible, and their SHA-256 digests are pinned in `scripts/install.sh` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
+Maintainers cut releases with `release.sh`. It moves the entries under `[Unreleased]` in `CHANGELOG.md` under the new version in the release commit, and it refuses to release when there are none. Release binaries are reproducible, and their SHA-256 digests are pinned in `scripts/install.sh` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
 
 ## License
 
