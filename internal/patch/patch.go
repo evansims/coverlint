@@ -46,6 +46,11 @@ type claim struct {
 	score int
 }
 
+type scored struct {
+	file      int
+	candidate []string
+}
+
 func Compute(diff []FileDiff, files []FileCoverage, workDir string) Result {
 	matches, ambiguous := match(diff, files, workDir)
 	result := Result{Files: []FileResult{}, Ambiguous: ambiguous}
@@ -142,21 +147,24 @@ func match(diff []FileDiff, files []FileCoverage, workDir string) (map[int]int, 
 		if len(changed) == 0 {
 			continue
 		}
-		best, bestFile, tied := 0, -1, false
+		best := 0
+		var top []scored
 		for _, f := range byName[changed[len(changed)-1]] {
-			score := entryScore(changed, candidates[f])
+			score, candidate := entryScore(changed, candidates[f])
 			switch {
 			case score > best:
-				best, bestFile, tied = score, f, false
+				best, top = score, []scored{{file: f, candidate: candidate}}
 			case score == best && score > 0:
-				tied = true
+				top = append(top, scored{file: f, candidate: candidate})
 			}
 		}
-		switch {
-		case tied:
+		if len(top) == 0 {
+			continue
+		}
+		if f, ok := breakTie(changed, top); ok {
+			claims[f] = append(claims[f], claim{diff: i, score: best})
+		} else {
 			ambiguous[i] = true
-		case bestFile >= 0:
-			claims[bestFile] = append(claims[bestFile], claim{diff: i, score: best})
 		}
 	}
 
@@ -186,12 +194,42 @@ func match(diff []FileDiff, files []FileCoverage, workDir string) (map[int]int, 
 	return matches, slices.Compact(paths)
 }
 
-func entryScore(changed []string, candidates [][]string) int {
-	best := 0
+func entryScore(changed []string, candidates [][]string) (int, []string) {
+	best, bestCandidate := 0, []string(nil)
 	for _, candidate := range candidates {
-		best = max(best, suffixScore(changed, candidate))
+		if score := suffixScore(changed, candidate); score > best {
+			best, bestCandidate = score, candidate
+		}
 	}
-	return best
+	return best, bestCandidate
+}
+
+func breakTie(changed []string, tied []scored) (int, bool) {
+	if len(tied) == 1 {
+		return tied[0].file, true
+	}
+	common := len(tied[0].candidate)
+	for _, t := range tied[1:] {
+		common = min(common, commonPrefix(tied[0].candidate, t.candidate))
+	}
+	winner := -1
+	for _, t := range tied {
+		if slices.Equal(t.candidate[common:], changed) {
+			if winner >= 0 {
+				return 0, false
+			}
+			winner = t.file
+		}
+	}
+	return winner, winner >= 0
+}
+
+func commonPrefix(a, b []string) int {
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+	return n
 }
 
 func suffixScore(a, b []string) int {

@@ -2,6 +2,7 @@ package patch
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -133,16 +134,91 @@ func TestMatchExactBeatsPartial(t *testing.T) {
 	}
 }
 
+func permutations(files []FileCoverage) [][]FileCoverage {
+	if len(files) <= 1 {
+		return [][]FileCoverage{slices.Clone(files)}
+	}
+	var out [][]FileCoverage
+	for i := range files {
+		rest := slices.Concat(files[:i], files[i+1:])
+		for _, tail := range permutations(rest) {
+			out = append(out, append([]FileCoverage{files[i]}, tail...))
+		}
+	}
+	return out
+}
+
+func reportPaths(files []FileCoverage) []string {
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, f.Path)
+	}
+	return paths
+}
+
+func assertMatchedInEveryOrder(t *testing.T, changed string, files []FileCoverage, wantReport string) {
+	t.Helper()
+	diff := []FileDiff{{Path: changed, Added: []int{1}}}
+	for _, order := range permutations(files) {
+		got := Compute(diff, order, ".")
+		if len(got.Files) != 1 || got.Files[0].ReportPath != wantReport || len(got.Ambiguous) != 0 {
+			t.Fatalf("reports %v: got %+v, want %s matched to %s", reportPaths(order), got, changed, wantReport)
+		}
+	}
+}
+
+func assertAmbiguousInEveryOrder(t *testing.T, changed string, files []FileCoverage) {
+	t.Helper()
+	diff := []FileDiff{{Path: changed, Added: []int{1}}}
+	for _, order := range permutations(files) {
+		got := Compute(diff, order, ".")
+		if len(got.Files) != 0 || !reflect.DeepEqual(got.Ambiguous, []string{changed}) {
+			t.Fatalf("reports %v: got %+v, want %s ambiguous", reportPaths(order), got, changed)
+		}
+	}
+}
+
 func TestMatchLongerSuffixWins(t *testing.T) {
-	diff := []FileDiff{{Path: "internal/b/util.go", Added: []int{1}}}
-	files := []FileCoverage{
-		{Path: "/repo/util.go", Lines: map[int]int64{1: 0}},
+	assertMatchedInEveryOrder(t, "internal/b/util.go", []FileCoverage{
+		{Path: "util.go", Lines: map[int]int64{1: 0}},
+		{Path: "b/util.go", Lines: map[int]int64{1: 0}},
 		{Path: "/repo/internal/b/util.go", Lines: map[int]int64{1: 1}},
-	}
-	got := Compute(diff, files, ".")
-	if len(got.Files) != 1 || got.Files[0].ReportPath != "/repo/internal/b/util.go" || len(got.Ambiguous) != 0 {
-		t.Fatalf("got %+v, want /repo/internal/b/util.go matched", got)
-	}
+	}, "/repo/internal/b/util.go")
+	assertMatchedInEveryOrder(t, "internal/b/util.go", []FileCoverage{
+		{Path: "util.go", Lines: map[int]int64{1: 0}},
+		{Path: "./util.go", Lines: map[int]int64{1: 0}},
+		{Path: "/repo/internal/b/util.go", Lines: map[int]int64{1: 1}},
+	}, "/repo/internal/b/util.go")
+}
+
+func TestMatchRootFileBesideDeeperFile(t *testing.T) {
+	assertMatchedInEveryOrder(t, "main.go", []FileCoverage{
+		{Path: "github.com/example/main.go", Lines: map[int]int64{1: 1}},
+		{Path: "github.com/example/pkg/main.go", Lines: map[int]int64{1: 1}},
+		{Path: "github.com/example/cmd/x/main.go", Lines: map[int]int64{1: 1}},
+	}, "github.com/example/main.go")
+}
+
+func TestMatchRootFileBesideDeeperFileAbsolute(t *testing.T) {
+	assertMatchedInEveryOrder(t, "index.ts", []FileCoverage{
+		{Path: "/home/runner/work/r/r/index.ts", Lines: map[int]int64{1: 1}},
+		{Path: "/home/runner/work/r/r/src/index.ts", Lines: map[int]int64{1: 1}},
+	}, "/home/runner/work/r/r/index.ts")
+}
+
+func TestMatchTieWithoutRootEntryStaysAmbiguous(t *testing.T) {
+	assertAmbiguousInEveryOrder(t, "util.go", []FileCoverage{
+		{Path: "/r/a/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r/b/util.go", Lines: map[int]int64{1: 1}},
+	})
+}
+
+func TestMatchTieBetweenIdenticalEntriesStaysAmbiguous(t *testing.T) {
+	assertAmbiguousInEveryOrder(t, "util.go", []FileCoverage{
+		{Path: "/r/util.go", Lines: map[int]int64{1: 1}},
+		{Path: "/r/util.go", Lines: map[int]int64{1: 0}},
+		{Path: "/r/a/util.go", Lines: map[int]int64{1: 1}},
+	})
 }
 
 func TestMatchWorkDir(t *testing.T) {
