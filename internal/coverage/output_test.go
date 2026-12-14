@@ -919,3 +919,76 @@ func TestWriteJobSummaryTotalWithAllMetrics(t *testing.T) {
 		t.Error("total row should contain bold function percentage")
 	}
 }
+
+func TestFormatViolationPatch(t *testing.T) {
+	v := Violation{Entry: "coverage", Metric: "patch", Actual: 65.5172, Required: 80, Detail: "30 of 87 not covered"}
+	want := "coverage: changed lines 65.5% < 80.0% required (30 of 87 not covered)"
+	if got := FormatViolation(v); got != want {
+		t.Errorf("FormatViolation() = %q, want %q", got, want)
+	}
+}
+
+func TestWriteJobSummarySections(t *testing.T) {
+	summaryFile := filepath.Join(t.TempDir(), "summary.md")
+	if err := os.WriteFile(summaryFile, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GITHUB_STEP_SUMMARY", summaryFile)
+
+	line := 60.0
+	results := []EntryResult{{Name: "test", Line: &line, Passed: true}}
+	suggestions := []Suggestion{{Path: "big.go", UncoveredLines: 50, TotalLines: 100, LinePct: 50.0}}
+
+	if err := WriteJobSummary(results, false, suggestions, "### One\n\n", "### Two\n\n"); err != nil {
+		t.Fatalf("WriteJobSummary() error: %v", err)
+	}
+
+	data, err := os.ReadFile(summaryFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "| Pass |\n\n### One\n\n### Two\n\n### Top Opportunities"
+	if !strings.Contains(string(data), want) {
+		t.Errorf("summary = %q, want it to contain %q", data, want)
+	}
+}
+
+func TestWriteOutput(t *testing.T) {
+	t.Run("no output file", func(t *testing.T) {
+		t.Setenv("GITHUB_OUTPUT", "")
+		if err := WriteOutput("patch", "{}"); err != nil {
+			t.Errorf("WriteOutput() error = %v", err)
+		}
+	})
+
+	t.Run("appends a multiline output", func(t *testing.T) {
+		outputFile := filepath.Join(t.TempDir(), "output")
+		if err := os.WriteFile(outputFile, []byte("passed=true\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GITHUB_OUTPUT", outputFile)
+
+		if err := WriteOutput("patch", "line one\nline two"); err != nil {
+			t.Fatalf("WriteOutput() error = %v", err)
+		}
+
+		data, err := os.ReadFile(outputFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content := string(data)
+		if !strings.HasPrefix(content, "passed=true\npatch<<COVERLINT_") {
+			t.Errorf("output = %q, want the patch output appended", content)
+		}
+		if got := outputValue(t, content, "patch"); got != "line one\nline two" {
+			t.Errorf("patch = %q, want %q", got, "line one\nline two")
+		}
+	})
+
+	t.Run("unwritable output file", func(t *testing.T) {
+		t.Setenv("GITHUB_OUTPUT", t.TempDir())
+		if err := WriteOutput("patch", "{}"); err == nil {
+			t.Error("WriteOutput() error = nil, want an error")
+		}
+	})
+}

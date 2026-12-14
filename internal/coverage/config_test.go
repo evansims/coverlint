@@ -990,3 +990,37 @@ func TestFormatOrderAndParsersInSync(t *testing.T) {
 	}
 }
 
+
+func TestParseInputsMinPatch(t *testing.T) {
+	t.Run("set", func(t *testing.T) {
+		setInputEnv(t, map[string]string{"INPUT_MIN-PATCH": "75.5", "COVERLINT_DIFF": "/tmp/pr.diff"})
+		inp, err := ParseInputs()
+		if err != nil {
+			t.Fatalf("ParseInputs() error = %v", err)
+		}
+		if inp.MinPatch == nil || *inp.MinPatch != 75.5 {
+			t.Errorf("MinPatch = %v, want 75.5", inp.MinPatch)
+		}
+		if inp.DiffPath != "/tmp/pr.diff" {
+			t.Errorf("DiffPath = %q, want /tmp/pr.diff", inp.DiffPath)
+		}
+	})
+
+	t.Run("unset", func(t *testing.T) {
+		setInputEnv(t, nil)
+		inp, err := ParseInputs()
+		if err != nil {
+			t.Fatalf("ParseInputs() error = %v", err)
+		}
+		if inp.MinPatch != nil || inp.DiffPath != "" {
+			t.Errorf("MinPatch = %v, DiffPath = %q, want nil and empty", inp.MinPatch, inp.DiffPath)
+		}
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		setInputEnv(t, map[string]string{"INPUT_MIN-PATCH": "101"})
+		if _, err := ParseInputs(); err == nil || !strings.Contains(err.Error(), "min-patch") {
+			t.Errorf("ParseInputs() error = %v, want a min-patch error", err)
+		}
+	})
+}
