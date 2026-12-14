@@ -137,7 +137,11 @@ func writeUncoveredTable(sb *strings.Builder, files []patch.FileResult) {
 	}
 	sb.WriteString("\n")
 	if more := len(rows) - maxPatchRows; more > 0 {
-		fmt.Fprintf(sb, "…and %d more files\n\n", more)
+		if more == 1 {
+			sb.WriteString("…and 1 more file\n\n")
+		} else {
+			fmt.Fprintf(sb, "…and %d more files\n\n", more)
+		}
 	}
 }
 

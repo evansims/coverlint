@@ -138,6 +138,8 @@ func (c *comment) cleanLine() string {
 	case rec.Patch == nil:
 	case rec.Patch.Total == 0:
 		segments = append(segments, "no measurable changed lines")
+	case rec.Patch.Total == 1:
+		segments = append(segments, "1 changed line covered")
 	default:
 		segments = append(segments, fmt.Sprintf("all %d changed lines covered", rec.Patch.Total))
 	}
@@ -150,9 +152,27 @@ func (c *comment) alert(state State) string {
 	case state == Failing:
 		return failingAlert(rec)
 	case rec.Patch != nil && rec.Patch.Covered < rec.Patch.Total:
-		return fmt.Sprintf("> [!WARNING]\n> %d of %d changed lines are not covered by tests.", rec.Patch.Total-rec.Patch.Covered, rec.Patch.Total)
+		return "> [!WARNING]\n> " + uncoveredSentence(rec.Patch)
 	}
 	return "> [!WARNING]\n> Coverage is down " + tenthsText(tenths(c.base.Score)-tenths(rec.Score)) + " from " + md.Code(c.in.BaseBranch) + "."
+}
+
+func uncoveredSentence(p *record.Patch) string {
+	missing := p.Total - p.Covered
+	switch {
+	case p.Total == 1:
+		return "The changed line is not covered by tests."
+	case missing == 1:
+		return fmt.Sprintf("1 of %d changed lines is not covered by tests.", p.Total)
+	}
+	return fmt.Sprintf("%d of %d changed lines are not covered by tests.", missing, p.Total)
+}
+
+func moreFilesText(n int) string {
+	if n == 1 {
+		return "1 more file"
+	}
+	return strconv.Itoa(n) + " more files"
 }
 
 func failingAlert(rec *record.Record) string {
@@ -261,7 +281,7 @@ func (c *comment) changedFiles() []string {
 		blocks = append(blocks, strings.Join(lines, "\n"))
 	}
 	if more := len(rows) - len(shown); more > 0 {
-		blocks = append(blocks, fmt.Sprintf("…and %d more files", more))
+		blocks = append(blocks, "…and "+moreFilesText(more))
 	}
 	return blocks
 }
@@ -299,7 +319,11 @@ func (c *comment) details() string {
 	slices.SortFunc(files, func(a, b record.File) int { return strings.Compare(a.Path, b.Path) })
 	prefix := commonDirectory(files)
 	var base map[string]*float64
-	lines := []string{fmt.Sprintf("<details><summary>All %d files</summary>", len(files)), ""}
+	summary := "1 file"
+	if len(files) > 1 {
+		summary = fmt.Sprintf("All %d files", len(files))
+	}
+	lines := []string{"<details><summary>" + summary + "</summary>", ""}
 	header := "| File | Coverage |\n| --- | ---: |"
 	if c.base != nil {
 		base = fileCoverage(c.base.Files)
@@ -319,7 +343,7 @@ func (c *comment) details() string {
 		lines = append(lines, "")
 	}
 	if more := len(files) - len(shown); more > 0 {
-		lines = append(lines, fmt.Sprintf("…and %d more files not shown", more), "")
+		lines = append(lines, "…and "+moreFilesText(more)+" not shown", "")
 	}
 	return strings.Join(append(lines, "</details>"), "\n")
 }

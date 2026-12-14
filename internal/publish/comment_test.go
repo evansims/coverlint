@@ -443,12 +443,67 @@ func TestDetailsStripCommonDirectory(t *testing.T) {
 		t.Errorf("details paths:\n%s", got)
 	}
 	in.Record.Files = in.Record.Files[:1]
-	if got := RenderComment(in); !strings.Contains(got, "<details><summary>All 1 files</summary>\n\n| File | Coverage | Change |\n| --- | ---: | ---: |\n| `github.com/evansims/coverlint/internal/coverage/validate.go` | 100.0% | new file |\n") {
+	if got := RenderComment(in); !strings.Contains(got, "<details><summary>1 file</summary>\n\n| File | Coverage | Change |\n| --- | ---: | ---: |\n| `github.com/evansims/coverlint/internal/coverage/validate.go` | 100.0% | new file |\n") {
 		t.Errorf("single file details:\n%s", got)
 	}
 	in.Record.Files = nil
 	if got := RenderComment(in); strings.Contains(got, "<details>") {
 		t.Errorf("details without files:\n%s", got)
+	}
+}
+
+func onePatchFile(covered bool) *record.Patch {
+	f := record.PatchFile{Path: "only.go", ReportPath: "only.go", Total: 1, Covered: 1}
+	if !covered {
+		f.Covered, f.Uncovered = 0, [][2]int{{5, 5}}
+	}
+	return &record.Patch{Covered: f.Covered, Total: 1, Files: []record.PatchFile{f}}
+}
+
+func patchFiles(n int) *record.Patch {
+	p := &record.Patch{}
+	for i := range n {
+		name := fmt.Sprintf("f%03d.go", i)
+		p.Files = append(p.Files, record.PatchFile{Path: name, ReportPath: name, Covered: 1, Total: 2, Uncovered: [][2]int{{1, 1}}})
+		p.Covered++
+		p.Total += 2
+	}
+	return p
+}
+
+func reportFiles(n int) []record.File {
+	files := make([]record.File, n)
+	for i := range files {
+		files[i] = record.File{Path: fmt.Sprintf("f%03d.go", i), Line: &record.Metric{Hit: 1, Total: 1}}
+	}
+	return files
+}
+
+func TestSingularWording(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(r *record.Record)
+		want   string
+	}{
+		{"one changed line covered", func(r *record.Record) { r.Patch = onePatchFile(true) }, " · 1 changed line covered · "},
+		{"one of many changed lines not covered", func(r *record.Record) { r.Patch.Covered = r.Patch.Total - 1 }, "> [!WARNING]\n> 1 of 87 changed lines is not covered by tests.\n"},
+		{"two of many changed lines not covered", func(r *record.Record) { r.Patch.Covered = r.Patch.Total - 2 }, "> [!WARNING]\n> 2 of 87 changed lines are not covered by tests.\n"},
+		{"the only changed line not covered", func(r *record.Record) { r.Patch = onePatchFile(false) }, "> [!WARNING]\n> The changed line is not covered by tests.\n"},
+		{"one more changed file", func(r *record.Record) { r.Patch = patchFiles(maxTableRows + 1) }, "\n\n…and 1 more file\n\n"},
+		{"two more changed files", func(r *record.Record) { r.Patch = patchFiles(maxTableRows + 2) }, "\n\n…and 2 more files\n\n"},
+		{"one file", func(r *record.Record) { r.Files = r.Files[:1] }, "<details><summary>1 file</summary>\n"},
+		{"two files", func(r *record.Record) { r.Files = r.Files[:2] }, "<details><summary>All 2 files</summary>\n"},
+		{"one more file not shown", func(r *record.Record) { r.Files = reportFiles(maxDetailRows + 1) }, "\n…and 1 more file not shown\n"},
+		{"two more files not shown", func(r *record.Record) { r.Files = reportFiles(maxDetailRows + 2) }, "\n…and 2 more files not shown\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := commentInput(t, cleanRecord)
+			tt.change(in.Record)
+			if got := RenderComment(in); !strings.Contains(got, tt.want) {
+				t.Errorf("comment lacks %q:\n%s", tt.want, got)
+			}
+		})
 	}
 }
 

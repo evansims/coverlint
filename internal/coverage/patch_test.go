@@ -343,6 +343,25 @@ func TestPatchSummaryLimits(t *testing.T) {
 	}
 }
 
+func TestPatchSummaryMoreFiles(t *testing.T) {
+	tests := []struct {
+		files int
+		want  string
+	}{
+		{maxPatchRows + 1, "\n\n…and 1 more file\n\n"},
+		{maxPatchRows + 2, "\n\n…and 2 more files\n\n"},
+	}
+	for _, tt := range tests {
+		result := &patch.Result{Total: tt.files}
+		for i := range tt.files {
+			result.Files = append(result.Files, patch.FileResult{Path: fmt.Sprintf("f%02d.go", i), Total: 1, Uncovered: [][2]int{{1, 1}}})
+		}
+		if got := patchSummary(result, nil); !strings.HasSuffix(got, tt.want) {
+			t.Errorf("%d files: summary ends %q, want %q", tt.files, got[max(0, len(got)-40):], tt.want)
+		}
+	}
+}
+
 func TestPatchSummaryNothingMeasurable(t *testing.T) {
 	got := patchSummary(&patch.Result{Percent: 100, Files: []patch.FileResult{}}, floatPtr(90))
 	if want := "### Changed lines\n\nNo measurable changed lines.\n\n"; got != want {
