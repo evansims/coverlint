@@ -72,7 +72,11 @@ type Record struct {
 	Patch      *Patch     `json:"patch"`
 }
 
+var ErrTooLarge = fmt.Errorf("record: larger than %d bytes", MaxBytes)
+
 var toolPattern = regexp.MustCompile(`^(dev|v\d+\.\d+\.\d+)$`)
+
+var fieldPattern = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
 
 func (r *Record) Validate() error {
 	if err := r.validate(); err != nil {
@@ -90,7 +94,7 @@ func (r *Record) Encode(w io.Writer) error {
 		return fmt.Errorf("record: %w", err)
 	}
 	if buf.Len() > MaxBytes {
-		return fmt.Errorf("record: larger than %d bytes once encoded", MaxBytes)
+		return fmt.Errorf("%w once encoded", ErrTooLarge)
 	}
 	_, err := buf.WriteTo(w)
 	return err
@@ -102,21 +106,66 @@ func Decode(r io.Reader) (*Record, error) {
 		return nil, fmt.Errorf("record: %w", err)
 	}
 	if len(data) > MaxBytes {
-		return nil, fmt.Errorf("record: larger than %d bytes", MaxBytes)
+		return nil, ErrTooLarge
+	}
+	if !utf8.Valid(data) {
+		return nil, errors.New("record: not valid UTF-8")
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	var rec Record
 	if err := dec.Decode(&rec); err != nil {
-		return nil, fmt.Errorf("record: %w", err)
+		return nil, decodeError(err)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return nil, errors.New("record: trailing data after the object")
+	}
+	if err := checkPairs(data); err != nil {
+		return nil, err
 	}
 	if err := rec.Validate(); err != nil {
 		return nil, err
 	}
 	return &rec, nil
+}
+
+func decodeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &typeErr):
+		field := "a value"
+		if len(typeErr.Field) <= 100 && fieldPattern.MatchString(strings.ToLower(typeErr.Field)) {
+			field = strings.ToLower(typeErr.Field)
+		}
+		return fmt.Errorf("record: %s has the wrong type", field)
+	case strings.HasPrefix(err.Error(), "json: unknown field"):
+		return errors.New("record: unknown field")
+	}
+	return errors.New("record: not valid JSON")
+}
+
+func checkPairs(data []byte) error {
+	var shape struct {
+		Patch *struct {
+			Files []struct {
+				Uncovered [][]json.RawMessage `json:"uncovered"`
+			} `json:"files"`
+		} `json:"patch"`
+	}
+	if err := json.Unmarshal(data, &shape); err != nil {
+		return decodeError(err)
+	}
+	if shape.Patch == nil {
+		return nil
+	}
+	for i, f := range shape.Patch.Files {
+		for j, pair := range f.Uncovered {
+			if len(pair) != 2 {
+				return fmt.Errorf("record: patch.files[%d]: uncovered[%d] is not a pair of line numbers", i, j)
+			}
+		}
+	}
+	return nil
 }
 
 func (r *Record) validate() error {

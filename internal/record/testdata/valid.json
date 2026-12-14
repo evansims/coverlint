@@ -27,7 +27,7 @@
     {"path": "github.com/evansims/coverlint/internal/coverage/parser.go", "line": {"hit": 40, "total": 40}},
     {"path": "github.com/evansims/coverlint/internal/coverage/patch.go", "line": {"hit": 40, "total": 40}},
     {"path": "github.com/evansims/coverlint/internal/coverage/sarif.go", "line": {"hit": 40, "total": 40}},
-    {"path": "github.com/evansims/coverlint/internal/coverage/suggestions.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/suggestions.go", "line": {"hit": 69, "total": 88}},
     {"path": "github.com/evansims/coverlint/internal/coverage/threshold.go", "line": {"hit": 40, "total": 40}},
     {"path": "github.com/evansims/coverlint/internal/coverage/types.go", "line": {"hit": 40, "total": 40}}
   ],
