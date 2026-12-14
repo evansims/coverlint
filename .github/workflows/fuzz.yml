@@ -29,6 +29,8 @@ jobs:
             pkg: ./internal/coverage
           - target: FuzzParseDiff
             pkg: ./internal/patch
+          - target: FuzzDecode
+            pkg: ./internal/record
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
