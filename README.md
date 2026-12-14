@@ -581,7 +581,7 @@ jobs:
           SARIF: ${{ needs.test.outputs.sarif }}
         run: printf '%s' "$SARIF" > coverage.sarif
 
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: coverage.sarif
 ```
@@ -806,8 +806,8 @@ This distinction helps you tell apart "coverage is too low" from "something is b
 The examples in this README use `@v1` for brevity. To pin the current release:
 
 ```yaml
-- uses: evansims/coverlint@a4ca0bfc82b6032da044c55c19a9db4ce20b492b # v1.4.3
-- uses: evansims/coverlint/publish@a4ca0bfc82b6032da044c55c19a9db4ce20b492b # v1.4.3
+- uses: evansims/coverlint@77bf360b1e0e5d7b99d774caf7bea557e04926f1 # v1.5.0
+- uses: evansims/coverlint/publish@77bf360b1e0e5d7b99d774caf7bea557e04926f1 # v1.5.0
 ```
 
 A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
