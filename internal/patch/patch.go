@@ -1,0 +1,227 @@
+package patch
+
+import (
+	"math"
+	"slices"
+	"strings"
+)
+
+type Block struct {
+	Start, End int
+	Count      int64
+}
+
+type FileCoverage struct {
+	Path   string
+	Lines  map[int]int64
+	Blocks []Block
+}
+
+type FileResult struct {
+	Path       string   `json:"path"`
+	ReportPath string   `json:"report_path"`
+	Covered    int      `json:"covered"`
+	Total      int      `json:"total"`
+	Uncovered  [][2]int `json:"uncovered"`
+}
+
+type Result struct {
+	Covered   int          `json:"covered"`
+	Total     int          `json:"total"`
+	Percent   float64      `json:"percent"`
+	Files     []FileResult `json:"files"`
+	Ambiguous []string     `json:"ambiguous,omitempty"`
+}
+
+type lineState int8
+
+const (
+	noData lineState = iota
+	notCovered
+	covered
+)
+
+type claim struct {
+	diff  int
+	score int
+}
+
+func Compute(diff []FileDiff, files []FileCoverage, workDir string) Result {
+	matches, ambiguous := match(diff, files, workDir)
+	result := Result{Files: []FileResult{}, Ambiguous: ambiguous}
+	for i, d := range diff {
+		f, ok := matches[i]
+		if !ok {
+			continue
+		}
+		file := classify(d, &files[f])
+		if file.Total == 0 {
+			continue
+		}
+		result.Covered += file.Covered
+		result.Total += file.Total
+		result.Files = append(result.Files, file)
+	}
+	slices.SortFunc(result.Files, func(a, b FileResult) int { return strings.Compare(a.Path, b.Path) })
+	result.Percent = percent(result.Covered, result.Total)
+	return result
+}
+
+func percent(covered, total int) float64 {
+	if total == 0 {
+		return 100
+	}
+	return math.Round(float64(covered)*1000/float64(total)) / 10
+}
+
+func classify(d FileDiff, file *FileCoverage) FileResult {
+	lines := slices.Compact(slices.Sorted(slices.Values(d.Added)))
+	states := make([]lineState, len(lines))
+	for i, n := range lines {
+		if count, ok := file.Lines[n]; ok {
+			states[i] = notCovered
+			if count > 0 {
+				states[i] = covered
+			}
+		}
+	}
+	for _, b := range file.Blocks {
+		i, _ := slices.BinarySearch(lines, b.Start)
+		for ; i < len(lines) && lines[i] <= b.End; i++ {
+			if b.Count > 0 {
+				states[i] = covered
+			} else if states[i] == noData {
+				states[i] = notCovered
+			}
+		}
+	}
+	result := FileResult{Path: d.Path, ReportPath: file.Path, Uncovered: [][2]int{}}
+	for i, state := range states {
+		switch state {
+		case covered:
+			result.Covered++
+		case notCovered:
+			result.Uncovered = appendToRuns(result.Uncovered, lines[i])
+		}
+		if state != noData {
+			result.Total++
+		}
+	}
+	return result
+}
+
+func appendToRuns(runs [][2]int, n int) [][2]int {
+	if last := len(runs) - 1; last >= 0 && runs[last][1]+1 == n {
+		runs[last][1] = n
+		return runs
+	}
+	return append(runs, [2]int{n, n})
+}
+
+func match(diff []FileDiff, files []FileCoverage, workDir string) (map[int]int, []string) {
+	base := segments(workDir)
+	candidates := make([][][]string, len(files))
+	byName := make(map[string][]int)
+	for i, f := range files {
+		own := segments(f.Path)
+		if len(own) == 0 {
+			continue
+		}
+		candidates[i] = [][]string{own}
+		if len(base) > 0 && !isAbsolute(f.Path) {
+			candidates[i] = append(candidates[i], append(slices.Clip(base), own...))
+		}
+		name := own[len(own)-1]
+		byName[name] = append(byName[name], i)
+	}
+
+	ambiguous := make(map[int]bool)
+	claims := make(map[int][]claim)
+	for i, d := range diff {
+		changed := segments(d.Path)
+		if len(changed) == 0 {
+			continue
+		}
+		best, bestFile, tied := 0, -1, false
+		for _, f := range byName[changed[len(changed)-1]] {
+			score := entryScore(changed, candidates[f])
+			switch {
+			case score > best:
+				best, bestFile, tied = score, f, false
+			case score == best && score > 0:
+				tied = true
+			}
+		}
+		switch {
+		case tied:
+			ambiguous[i] = true
+		case bestFile >= 0:
+			claims[bestFile] = append(claims[bestFile], claim{diff: i, score: best})
+		}
+	}
+
+	matches := make(map[int]int)
+	for f, fileClaims := range claims {
+		top := slices.MaxFunc(fileClaims, func(a, b claim) int { return a.score - b.score }).score
+		var winners []int
+		for _, c := range fileClaims {
+			if c.score == top {
+				winners = append(winners, c.diff)
+			}
+		}
+		if len(winners) == 1 {
+			matches[winners[0]] = f
+			continue
+		}
+		for _, i := range winners {
+			ambiguous[i] = true
+		}
+	}
+
+	var paths []string
+	for i := range ambiguous {
+		paths = append(paths, diff[i].Path)
+	}
+	slices.Sort(paths)
+	return matches, slices.Compact(paths)
+}
+
+func entryScore(changed []string, candidates [][]string) int {
+	best := 0
+	for _, candidate := range candidates {
+		best = max(best, suffixScore(changed, candidate))
+	}
+	return best
+}
+
+func suffixScore(a, b []string) int {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	if slices.Equal(a, b[len(b)-len(a):]) {
+		return len(a)
+	}
+	return 0
+}
+
+func segments(path string) []string {
+	path = strings.TrimPrefix(strings.ReplaceAll(path, `\`, "/"), driveLetter(path))
+	var out []string
+	for _, segment := range strings.Split(path, "/") {
+		if segment != "" && segment != "." {
+			out = append(out, segment)
+		}
+	}
+	return out
+}
+
+func isAbsolute(path string) bool {
+	return driveLetter(path) != "" || strings.HasPrefix(path, "/") || strings.HasPrefix(path, `\`)
+}
+
+func driveLetter(path string) string {
+	if len(path) >= 2 && path[1] == ':' && ('a' <= path[0]|0x20 && path[0]|0x20 <= 'z') {
+		return path[:2]
+	}
+	return ""
+}
