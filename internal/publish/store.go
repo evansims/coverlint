@@ -360,17 +360,32 @@ func (s *store) charts() (light, dark []byte, err error) {
 		return nil, nil, err
 	}
 	s.warnMalformed(h)
-	points := h.points(chart.MaxPoints)
-	if len(points) < 2 {
+	spec := trendSpec(s.in.Branch, h.lines(), s.in.Record)
+	if len(spec.Points) < 2 {
 		return nil, nil, nil
 	}
-	spec := chart.Spec{
-		Branch: s.in.Branch,
-		Points: points,
-		PR:     s.in.Record.Score,
-		Min:    s.in.Record.Thresholds.MinCoverage,
-	}
 	return chart.Render(spec, chart.Light), chart.Render(spec, chart.Dark), nil
+}
+
+func trendSpec(branch string, lines []HistoryLine, rec *record.Record) chart.Spec {
+	return chart.Spec{
+		Branch: branch,
+		Points: trendPoints(lines),
+		PR:     rec.Score,
+		Min:    rec.Thresholds.MinCoverage,
+	}
+}
+
+func trendPoints(lines []HistoryLine) []chart.Point {
+	var points []chart.Point
+	for _, l := range lines {
+		at, err := time.Parse(time.RFC3339, l.At)
+		if err != nil {
+			continue
+		}
+		points = append(points, chart.Point{At: at, Value: l.Score})
+	}
+	return points[max(0, len(points)-chart.MaxPoints):]
 }
 
 func (s *store) removeCharts(dir string) error {
@@ -615,16 +630,6 @@ func (h history) malformed() []int {
 	return lines
 }
 
-func (h history) points(limit int) []chart.Point {
-	var points []chart.Point
-	for _, e := range h {
-		if e.line != nil {
-			points = append(points, chart.Point{At: e.at, Value: e.line.Score})
-		}
-	}
-	return points[max(0, len(points)-limit):]
-}
-
 func readLatest(root *os.Root, branchDir string) (*Latest, error) {
 	f, err := root.Open(filepath.Join(branchDir, latestFile))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -672,6 +677,11 @@ func decodeLatest(data []byte) (*Latest, error) {
 }
 
 func parsePRNumber(s string) (int, bool) {
+	n, ok := parsePositive(s, strconv.IntSize)
+	return int(n), ok
+}
+
+func parsePositive(s string, bits int) (int64, bool) {
 	if s == "" || s[0] < '1' || s[0] > '9' {
 		return 0, false
 	}
@@ -680,6 +690,9 @@ func parsePRNumber(s string) (int, bool) {
 			return 0, false
 		}
 	}
-	n, err := strconv.Atoi(s)
-	return n, err == nil
+	n, err := strconv.ParseInt(s, 10, bits)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
 }

@@ -8,10 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/evansims/coverlint/internal/chart"
-	"github.com/evansims/coverlint/internal/coverage"
 	"github.com/evansims/coverlint/internal/md"
 	"github.com/evansims/coverlint/internal/record"
 )
@@ -59,7 +57,7 @@ func pullRequestSummary(in CommentInput, charts bool) string {
 func RenderPushSummary(in PushSummaryInput) string {
 	rec := in.Record
 	head := "### Coverage on " + md.Code(in.Branch) + ": " + percentText(rec.Score)
-	if points := historyPoints(in.History); len(points) >= 2 {
+	if points := trendPoints(in.History); len(points) >= 2 {
 		values := make([]float64, len(points))
 		for i, p := range points {
 			values[i] = p.Value
@@ -197,30 +195,18 @@ func (c *comment) status() string {
 
 func (c *comment) picture() string {
 	in := c.in
-	if !in.Charts || in.DataSHA == "" || len(in.History) < 2 {
+	if !in.Charts || in.DataSHA == "" {
 		return ""
 	}
-	spec := chart.Spec{
-		Branch: in.BaseBranch,
-		Points: historyPoints(in.History),
-		PR:     in.Record.Score,
-		Min:    in.Record.Thresholds.MinCoverage,
+	spec := trendSpec(in.BaseBranch, in.History, in.Record)
+	if len(spec.Points) < 2 {
+		return ""
 	}
 	images := in.ServerURL + "/" + in.Repo + "/blob/" + in.DataSHA + "/pulls/" + strconv.Itoa(in.PR) + "/"
 	return "<picture>\n" +
 		"  <source media=\"(prefers-color-scheme: dark)\" srcset=\"" + html.EscapeString(images+darkChart) + "?raw=true\">\n" +
 		"  <img alt=\"" + html.EscapeString(chart.AltText(spec)) + "\" src=\"" + html.EscapeString(images+lightChart) + "?raw=true\">\n" +
 		"</picture>"
-}
-
-func historyPoints(lines []HistoryLine) []chart.Point {
-	lines = lines[max(0, len(lines)-chart.MaxPoints):]
-	points := make([]chart.Point, len(lines))
-	for i, l := range lines {
-		at, _ := time.Parse(time.RFC3339, l.At)
-		points[i] = chart.Point{At: at, Value: l.Score}
-	}
-	return points
 }
 
 type changedRow struct {
@@ -323,7 +309,7 @@ func (c *comment) details() string {
 	if len(shown) > 0 {
 		lines = append(lines, header)
 		for _, f := range shown {
-			pct := lineCoverage(f.Line)
+			pct := percent(f.Line)
 			cells := []string{md.Code(strings.TrimPrefix(f.Path, prefix)), coverageText(pct)}
 			if c.base != nil {
 				cells = append(cells, changeCell(pct, base, f.Path))
@@ -374,17 +360,9 @@ func (c *comment) footer() string {
 func fileCoverage(files []record.File) map[string]*float64 {
 	byPath := make(map[string]*float64, len(files))
 	for _, f := range files {
-		byPath[f.Path] = lineCoverage(f.Line)
+		byPath[f.Path] = percent(f.Line)
 	}
 	return byPath
-}
-
-func lineCoverage(m *record.Metric) *float64 {
-	if m == nil {
-		return nil
-	}
-	pct := (&coverage.Metric{Hit: m.Hit, Total: m.Total}).Pct()
-	return &pct
 }
 
 func coverageText(v *float64) string {

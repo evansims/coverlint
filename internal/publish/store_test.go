@@ -533,6 +533,34 @@ func TestTenthsMatchesDisplay(t *testing.T) {
 	}
 }
 
+func TestParsePositive(t *testing.T) {
+	tests := []struct {
+		in   string
+		bits int
+		want int64
+		ok   bool
+	}{
+		{"39", 64, 39, true},
+		{"49150539234", 64, 49150539234, true},
+		{"49150539234", 32, 0, false},
+		{"2147483647", 32, 2147483647, true},
+		{"9223372036854775807", 64, 9223372036854775807, true},
+		{"9223372036854775808", 64, 0, false},
+		{"", 64, 0, false},
+		{"0", 64, 0, false},
+		{"039", 64, 0, false},
+		{"+39", 64, 0, false},
+		{"-39", 64, 0, false},
+		{"3 9", 64, 0, false},
+		{"٣", 64, 0, false},
+	}
+	for _, tt := range tests {
+		if got, ok := parsePositive(tt.in, tt.bits); got != tt.want || ok != tt.ok {
+			t.Errorf("parsePositive(%q, %d) = %d, %v, want %d, %v", tt.in, tt.bits, got, ok, tt.want, tt.ok)
+		}
+	}
+}
+
 func baseHistory(t *testing.T, dir string, scores ...float64) {
 	t.Helper()
 	for i, score := range scores {

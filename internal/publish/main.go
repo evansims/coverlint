@@ -221,7 +221,7 @@ func commentInputFromEnv(data DataInput) (CommentInput, error) {
 	if in.DataSHA != "" && !shaPattern.MatchString(in.DataSHA) {
 		return in, errors.New("COVERLINT_DATA_SHA is not a 40 or 64 character hex SHA")
 	}
-	runID, ok := parseRunID(os.Getenv("COVERLINT_RUN_ID"))
+	runID, ok := parsePositive(os.Getenv("COVERLINT_RUN_ID"), 64)
 	if !ok {
 		return in, errors.New("COVERLINT_RUN_ID is not a workflow run id")
 	}
@@ -234,19 +234,6 @@ func commentInputFromEnv(data DataInput) (CommentInput, error) {
 		return in, errors.New("GITHUB_SERVER_URL is not an https URL with only a host")
 	}
 	return in, nil
-}
-
-func parseRunID(s string) (int64, bool) {
-	if s == "" || s[0] < '1' || s[0] > '9' {
-		return 0, false
-	}
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return 0, false
-		}
-	}
-	n, err := strconv.ParseInt(s, 10, 64)
-	return n, err == nil
 }
 
 func validRepo(repo string) bool {
