@@ -21,6 +21,7 @@ func setInputEnv(t *testing.T, env map[string]string) {
 		"INPUT_SUGGESTIONS", "INPUT_ANNOTATIONS",
 		"INPUT_BASELINE", "INPUT_MIN-DELTA", "INPUT_SARIF",
 		"INPUT_MIN-PATCH", "COVERLINT_DIFF",
+		"INPUT_RECORD", "COVERLINT_RECORD_DIR", "COVERLINT_TOOL_VERSION",
 	} {
 		t.Setenv(key, "")
 	}

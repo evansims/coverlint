@@ -1,0 +1,220 @@
+package coverage
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/evansims/coverlint/internal/record"
+)
+
+var recordIDPattern = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+func runRecord(t *testing.T, env map[string]string) (patchRun, string) {
+	t.Helper()
+	dir := t.TempDir()
+	all := map[string]string{
+		"COVERLINT_DIFF":       "",
+		"INPUT_RECORD":         "true",
+		"COVERLINT_RECORD_DIR": dir,
+	}
+	maps.Copy(all, env)
+	return runWithPatch(t, all), dir
+}
+
+func readRecord(t *testing.T, path string) *record.Record {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	rec, err := record.Decode(f)
+	if err != nil {
+		t.Fatalf("record.Decode() error = %v", err)
+	}
+	return rec
+}
+
+func TestRunRecordWritten(t *testing.T) {
+	r, dir := runRecord(t, map[string]string{"INPUT_MIN-COVERAGE": "50", "COVERLINT_TOOL_VERSION": "v1.5.0"})
+
+	if r.err != nil {
+		t.Fatalf("Run() error = %v", r.err)
+	}
+	path := filepath.Join(dir, record.FileName)
+	if got := outputValue(t, r.output, "record"); got != path {
+		t.Errorf("record output = %q, want %q", got, path)
+	}
+	if id := outputValue(t, r.output, "record-id"); !recordIDPattern.MatchString(id) {
+		t.Errorf("record-id output = %q, want 12 lowercase hex characters", id)
+	}
+	want := &record.Record{
+		Schema:     record.Schema,
+		Tool:       "v1.5.0",
+		Passed:     true,
+		Score:      72.5,
+		Line:       &record.Metric{Hit: 3, Total: 4},
+		Branch:     &record.Metric{Hit: 1, Total: 2},
+		Function:   &record.Metric{Hit: 1, Total: 1},
+		Thresholds: record.Thresholds{MinCoverage: floatPtr(50)},
+		Violations: []string{},
+		Files:      []record.File{{Path: "/src/main.ts", Line: &record.Metric{Hit: 3, Total: 4}}},
+	}
+	if got := readRecord(t, path); !reflect.DeepEqual(got, want) {
+		t.Errorf("record = %+v, want %+v", got, want)
+	}
+}
+
+func TestRunRecordDefaultDir(t *testing.T) {
+	temp := t.TempDir()
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, temp)
+	}
+	r, _ := runRecord(t, map[string]string{"COVERLINT_RECORD_DIR": ""})
+
+	if r.err != nil {
+		t.Fatalf("Run() error = %v", r.err)
+	}
+	path := outputValue(t, r.output, "record")
+	if filepath.Base(path) != record.FileName || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "coverlint-record-") {
+		t.Errorf("record output = %q, want %s in a new coverlint-record- directory", path, record.FileName)
+	}
+	if rel, err := filepath.Rel(temp, path); err != nil || strings.HasPrefix(rel, "..") {
+		t.Errorf("record output = %q, want it under %q", path, temp)
+	}
+	readRecord(t, path)
+}
+
+func TestRunRecordOnFailure(t *testing.T) {
+	r, dir := runRecord(t, map[string]string{"INPUT_MIN-LINE": "100"})
+
+	var thresholdErr *ThresholdError
+	if !errors.As(r.err, &thresholdErr) {
+		t.Fatalf("Run() error = %v, want a *ThresholdError", r.err)
+	}
+	rec := readRecord(t, filepath.Join(dir, record.FileName))
+	if rec.Passed {
+		t.Error("record passed = true, want false")
+	}
+	if want := []string{"coverage: line coverage 75.0% < 100.0% required"}; !reflect.DeepEqual(rec.Violations, want) {
+		t.Errorf("record violations = %q, want %q", rec.Violations, want)
+	}
+	if rec.Thresholds.MinLine == nil || *rec.Thresholds.MinLine != 100 {
+		t.Errorf("record min_line = %v, want 100", rec.Thresholds.MinLine)
+	}
+	if rec.Tool != "dev" {
+		t.Errorf("record tool = %q, want dev", rec.Tool)
+	}
+}
+
+func TestRunRecordIncludesPatch(t *testing.T) {
+	r, dir := runRecord(t, map[string]string{"COVERLINT_DIFF": diffFixture("main-ts.diff")})
+
+	if r.err != nil {
+		t.Fatalf("Run() error = %v", r.err)
+	}
+	want := &record.Patch{
+		Covered: 3,
+		Total:   4,
+		Files: []record.PatchFile{{
+			Path:       "src/main.ts",
+			ReportPath: "/src/main.ts",
+			Covered:    3,
+			Total:      4,
+			Uncovered:  [][2]int{{3, 3}},
+		}},
+	}
+	if got := readRecord(t, filepath.Join(dir, record.FileName)).Patch; !reflect.DeepEqual(got, want) {
+		t.Errorf("record patch = %+v, want %+v", got, want)
+	}
+}
+
+func TestRunRecordOff(t *testing.T) {
+	r, dir := runRecord(t, map[string]string{"INPUT_RECORD": "false", "INPUT_MIN-COVERAGE": "50"})
+
+	if r.err != nil {
+		t.Fatalf("Run() error = %v", r.err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("record directory has %d entries, want none", len(entries))
+	}
+	if strings.Contains(r.output, "record<<") || strings.Contains(r.output, "record-id<<") {
+		t.Errorf("output = %q, want no record outputs", r.output)
+	}
+}
+
+func TestRunRecordUnwritableDir(t *testing.T) {
+	notADir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(notADir, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, threshold := range map[string]map[string]string{
+		"passing": {"INPUT_MIN-COVERAGE": "50"},
+		"failing": {"INPUT_MIN-LINE": "100"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			with, _ := runRecord(t, mergeEnv(threshold, map[string]string{"COVERLINT_RECORD_DIR": notADir}))
+			without, _ := runRecord(t, mergeEnv(threshold, map[string]string{"INPUT_RECORD": "false"}))
+
+			assertRecordSkipped(t, with, without)
+		})
+	}
+}
+
+func TestRunRecordEncodeRefused(t *testing.T) {
+	for name, path := range map[string]string{
+		"over-long path":     "/src/" + strings.Repeat("a", record.MaxPathBytes) + ".ts",
+		"invalid UTF-8 path": "/src/\xff\xfe.ts",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			report := "TN:\nSF:" + path + "\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n"
+			if err := os.WriteFile(filepath.Join(dir, "lcov.info"), []byte(report), 0644); err != nil {
+				t.Fatal(err)
+			}
+			env := map[string]string{"INPUT_PATH": "lcov.info", "INPUT_WORKING-DIRECTORY": dir, "INPUT_MIN-LINE": "100"}
+			with, recordDir := runRecord(t, env)
+			without, _ := runRecord(t, mergeEnv(env, map[string]string{"INPUT_RECORD": "false"}))
+
+			assertRecordSkipped(t, with, without)
+			if strings.Contains(with.stdout, path[len("/src/"):]) {
+				t.Errorf("stdout = %q, want it not to echo the report path", with.stdout)
+			}
+			if entries, err := os.ReadDir(recordDir); err != nil || len(entries) != 0 {
+				t.Errorf("record directory entries = %d (%v), want none", len(entries), err)
+			}
+		})
+	}
+}
+
+func mergeEnv(base, extra map[string]string) map[string]string {
+	env := maps.Clone(base)
+	maps.Copy(env, extra)
+	return env
+}
+
+func assertRecordSkipped(t *testing.T, with, without patchRun) {
+	t.Helper()
+	if (with.err == nil) != (without.err == nil) || reflect.TypeOf(with.err) != reflect.TypeOf(without.err) {
+		t.Errorf("Run() error = %v, want %v as without record", with.err, without.err)
+	}
+	if !strings.Contains(with.stdout, "::warning::coverage record skipped: ") {
+		t.Errorf("stdout = %q, want a coverage record skipped warning", with.stdout)
+	}
+	if strings.Count(with.stdout, "::warning::") != strings.Count(without.stdout, "::warning::")+1 {
+		t.Errorf("stdout = %q, want exactly one warning more than %q", with.stdout, without.stdout)
+	}
+	if strings.Contains(with.output, "record<<") || strings.Contains(with.output, "record-id<<") {
+		t.Errorf("output = %q, want no record outputs", with.output)
+	}
+}

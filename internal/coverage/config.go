@@ -45,6 +45,9 @@ type Input struct {
 	SARIFMaxResults int // 0 = disabled, >0 = max SARIF results to emit
 	MinPatch    *float64
 	DiffPath    string
+	Record      bool
+	RecordDir   string
+	ToolVersion string
 }
 
 // ParseInputs reads action inputs from INPUT_* environment variables and validates them.
@@ -54,6 +57,12 @@ func ParseInputs() (*Input, error) {
 		WorkDir:     getInput("WORKING-DIRECTORY", "."),
 		FailOnError: getInput("FAIL-ON-ERROR", "true") == "true",
 		Suggestions: getInput("SUGGESTIONS", "true") == "true",
+		Record:      getInput("RECORD", "false") == "true",
+		RecordDir:   os.Getenv("COVERLINT_RECORD_DIR"),
+		ToolVersion: os.Getenv("COVERLINT_TOOL_VERSION"),
+	}
+	if inp.ToolVersion == "" {
+		inp.ToolVersion = "dev"
 	}
 
 	formats := splitList(getInput("FORMAT", ""))

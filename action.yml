@@ -64,6 +64,17 @@ inputs:
     description: 'Minimum allowed score change (can be negative to allow drops, e.g. -2.0)'
     required: false
     default: ''
+  min-patch:
+    description: 'Minimum percentage (0-100) of changed lines covered by tests. Checked on pull_request events only.'
+    required: false
+  record:
+    description: 'Upload a record of this run as a workflow artifact for publishing (default: false)'
+    required: false
+    default: 'false'
+  token:
+    description: 'Token used to fetch the pull request diff when min-patch is set or record is true. Needs contents: read, and pull-requests: read when the head commit is checked out.'
+    required: false
+    default: ${{ github.token }}
 
 outputs:
   results:
@@ -84,6 +95,9 @@ outputs:
   sarif:
     description: 'SARIF JSON for uploading to GitHub Code Scanning'
     value: ${{ steps.run.outputs.sarif }}
+  patch:
+    description: 'JSON string of changed-line coverage, set when the pull request diff was read'
+    value: ${{ steps.run.outputs.patch }}
 
 runs:
   using: "composite"
@@ -112,6 +126,7 @@ runs:
           fi
           echo "Using local binary ${COVERLINT_TEST_BINARY}"
           echo "binary=${COVERLINT_TEST_BINARY}" >> "$GITHUB_OUTPUT"
+          echo "version=dev" >> "$GITHUB_OUTPUT"
           exit 0
         fi
 
@@ -181,6 +196,41 @@ runs:
 
         chmod +x "$binary"
         echo "binary=${install_dir}/${binary}" >> "$GITHUB_OUTPUT"
+        echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+    - name: Fetch pull request diff
+      id: diff
+      if: ${{ inputs.min-patch != '' || inputs.record == 'true' }}
+      shell: bash
+      env:
+        COVERLINT_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        WORKDIR: ${{ inputs.working-directory }}
+      run: |
+        if [[ -n "${COVERLINT_TEST_DIFF:-}" ]]; then
+          echo "path=${COVERLINT_TEST_DIFF}" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] || exit 0
+        skip() { echo "::warning::changed-line coverage skipped: $1"; exit 0; }
+        head=$(git -C "$WORKDIR" rev-parse HEAD 2>/dev/null || true)
+        if [[ "$head" == "$GITHUB_SHA" ]]; then
+          url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}"
+        elif [[ -n "$head" && "$head" == "$PR_HEAD_SHA" ]]; then
+          url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}"
+        else
+          skip "the checked-out commit is neither this pull request's merge commit nor its head"
+        fi
+        temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+        file="$(mktemp -d "${temp_root//\\//}/coverlint-diff.XXXXXX")/pull.diff"
+        curl -fsSL --retry 2 --max-filesize 33554432 \
+          -H "Accept: application/vnd.github.diff" \
+          -H "Authorization: Bearer ${COVERLINT_TOKEN}" \
+          -H "X-GitHub-Api-Version: 2022-11-28" \
+          -o "$file" "$url" \
+          || skip "GitHub did not return the diff. It may be too large, or the token may lack contents: read (and pull-requests: read when the head commit is checked out)"
+        echo "path=${file}" >> "$GITHUB_OUTPUT"
 
     - name: Run coverage check
       id: run
@@ -203,4 +253,18 @@ runs:
         INPUT_BASELINE: ${{ inputs.baseline }}
         INPUT_MIN-DELTA: ${{ inputs.min-delta }}
         INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_MIN-PATCH: ${{ inputs.min-patch }}
+        INPUT_RECORD: ${{ inputs.record }}
+        COVERLINT_DIFF: ${{ steps.diff.outputs.path }}
+        COVERLINT_TOOL_VERSION: ${{ steps.install.outputs.version }}
       run: '"$COVERLINT_BINARY"'
+
+    - name: Upload coverage record
+      if: ${{ !cancelled() && steps.run.outputs.record != '' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: coverlint-record-${{ github.run_attempt }}-${{ steps.run.outputs.record-id }}
+        path: ${{ steps.run.outputs.record }}
+        if-no-files-found: error
+        retention-days: 7
