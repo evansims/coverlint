@@ -659,6 +659,40 @@ func TestRunMinDeltaWithoutBaseline(t *testing.T) {
 	}
 }
 
+func TestRunDeltaFailureMarksResultFailed(t *testing.T) {
+	outputFile, summaryFile := setupGitHubEnv(t)
+
+	fixtureDir := filepath.Join("..", "..", "testdata", "lcov")
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "basic.info",
+		"INPUT_FORMAT":            "lcov",
+		"INPUT_WORKING-DIRECTORY": fixtureDir,
+		"INPUT_BASELINE":          `{"score":99,"timestamp":"2026-01-01T00:00:00Z"}`,
+	})
+	t.Setenv("INPUT_MIN-DELTA", "0")
+
+	if err := Run(); err == nil {
+		t.Fatal("expected error when min-delta fails")
+	}
+
+	output, err := os.ReadFile(outputFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if results := outputValue(t, string(output), "results"); !strings.Contains(results, `"passed":false`) {
+		t.Errorf("results output should contain \"passed\":false, got %s", results)
+	}
+
+	summary, err := os.ReadFile(summaryFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(summary), "**Fail**") {
+		t.Errorf("summary should contain **Fail**, got:\n%s", summary)
+	}
+}
+
 func TestRunWithSARIF(t *testing.T) {
 	outputFile, _ := setupGitHubEnv(t)
 

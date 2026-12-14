@@ -136,18 +136,6 @@ func Run() error {
 		totalLabel = perFormat[0].Format
 	}
 	totalEntry := buildEntryResult(totalLabel, combined, inp.Threshold.Weights)
-	totalEntry.Passed = cr.Passed
-
-	// For single-format, the results list is just the total entry
-	// For multi-format, per-format rows are in entryResults and total is separate
-	var resultsForOutput []EntryResult
-	var totalForSummary *EntryResult
-	if multiFormat {
-		resultsForOutput = entryResults
-		totalForSummary = &totalEntry
-	} else {
-		resultsForOutput = []EntryResult{totalEntry}
-	}
 
 	// Collect actual format names for messages
 	var formatNames []string
@@ -201,7 +189,6 @@ func Run() error {
 			if len(deltaViolations) > 0 {
 				cr.Violations = append(cr.Violations, deltaViolations...)
 				cr.Passed = false
-				totalEntry.Passed = cr.Passed
 				for _, v := range deltaViolations {
 					level := "error"
 					if !inp.FailOnError {
@@ -213,6 +200,17 @@ func Run() error {
 		}
 	} else if inp.MinDelta != nil {
 		annotator.Emit("warning", "min-delta is set but no baseline provided — delta comparison skipped")
+	}
+
+	totalEntry.Passed = cr.Passed
+
+	var resultsForOutput []EntryResult
+	var totalForSummary *EntryResult
+	if multiFormat {
+		resultsForOutput = entryResults
+		totalForSummary = &totalEntry
+	} else {
+		resultsForOutput = []EntryResult{totalEntry}
 	}
 
 	// Compute suggestions if enabled
