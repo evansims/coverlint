@@ -4,13 +4,20 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/evansims/coverlint/internal/patch"
 	"github.com/evansims/coverlint/internal/record"
+)
+
+var (
+	errRecordTooLarge   = errors.New("coverage record skipped: the record would be larger than 4 MiB")
+	errRecordInvalid    = errors.New("coverage record skipped: the report has values a record cannot hold")
+	errRecordUnwritable = errors.New("coverage record skipped: the record file could not be written")
 )
 
 func buildRecord(inp *Input, cr CheckResult, combined *CoverageResult, p *patch.Result) *record.Record {
@@ -31,17 +38,32 @@ func buildRecord(inp *Input, cr CheckResult, combined *CoverageResult, p *patch.
 			MinDelta:    inp.MinDelta,
 		},
 		Violations: make([]string, 0, len(cr.Violations)),
-		Files:      make([]record.File, 0, len(combined.Files)),
+		Files:      recordFiles(combined.Files),
 		Patch:      recordPatch(p),
 	}
 	for _, v := range cr.Violations {
 		rec.Violations = append(rec.Violations, FormatViolation(v))
 	}
-	for _, f := range combined.Files {
-		rec.Files = append(rec.Files, record.File{Path: f.Path, Line: recordMetric(f.Line)})
-	}
-	slices.SortFunc(rec.Files, func(a, b record.File) int { return strings.Compare(a.Path, b.Path) })
 	return rec
+}
+
+func recordFiles(files []FileCoverage) []record.File {
+	byPath := make(map[string]*record.Metric, len(files))
+	for _, f := range files {
+		line, seen := byPath[f.Path]
+		switch {
+		case !seen || line == nil:
+			byPath[f.Path] = recordMetric(f.Line)
+		case f.Line != nil:
+			line.Hit += f.Line.Hit
+			line.Total += f.Line.Total
+		}
+	}
+	out := make([]record.File, 0, len(byPath))
+	for _, path := range slices.Sorted(maps.Keys(byPath)) {
+		out = append(out, record.File{Path: path, Line: byPath[path]})
+	}
+	return out
 }
 
 func recordMetric(m *Metric) *record.Metric {
@@ -70,23 +92,30 @@ func recordPatch(p *patch.Result) *record.Patch {
 
 func saveRecord(dir string, rec *record.Record) error {
 	var buf bytes.Buffer
-	if err := rec.Encode(&buf); err != nil {
-		return err
+	if err := rec.Encode(&buf); errors.Is(err, record.ErrTooLarge) {
+		return errRecordTooLarge
+	} else if err != nil {
+		return errRecordInvalid
 	}
-	if dir == "" {
-		var err error
-		if dir, err = os.MkdirTemp("", "coverlint-record-"); err != nil {
-			return err
-		}
-	}
-	path := filepath.Join(dir, record.FileName)
-	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-		return err
+	path, err := writeRecordFile(dir, buf.Bytes())
+	if err != nil {
+		return errRecordUnwritable
 	}
 	id := make([]byte, 6)
 	_, _ = rand.Read(id)
-	if err := WriteOutput("record-id", hex.EncodeToString(id)); err != nil {
-		return err
+	if WriteOutput("record-id", hex.EncodeToString(id)) != nil || WriteOutput("record", path) != nil {
+		return errRecordUnwritable
 	}
-	return WriteOutput("record", path)
+	return nil
+}
+
+func writeRecordFile(dir string, data []byte) (string, error) {
+	if dir == "" {
+		var err error
+		if dir, err = os.MkdirTemp(os.Getenv("RUNNER_TEMP"), "coverlint-record-"); err != nil {
+			return "", err
+		}
+	}
+	path := filepath.Join(dir, record.FileName)
+	return path, os.WriteFile(path, data, 0o644)
 }

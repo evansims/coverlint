@@ -73,14 +73,16 @@ jobs:
         with:
           path: testdata/lcov/basic.info
           format: lcov
+          min-coverage: ${{ strategy.job-index }}
           min-patch: 80
           record: true
 
-      - name: Download the coverage record
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download the coverage records
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: coverlint-record-*
-          merge-multiple: true
+          pattern: coverlint-record-${{ github.run_attempt }}-*
+          merge-multiple: false
+          path: coverlint-records
 
       - name: Assert outcomes and outputs
         env:
@@ -91,6 +93,7 @@ jobs:
           TOLERATED_PASSED: ${{ steps.tolerated.outputs.passed }}
           PATCH_OUTCOME: ${{ steps.patch.outcome }}
           PATCH_RESULT: ${{ steps.patch.outputs.patch }}
+          LEG_MIN_COVERAGE: ${{ strategy.job-index }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [[ "$MET_PASSED" == "true" ]] || fail "expected passed=true when thresholds are met, got '${MET_PASSED}'"
@@ -100,7 +103,8 @@ jobs:
           [[ "$TOLERATED_PASSED" == "false" ]] || fail "expected passed=false with fail-on-error=false, got '${TOLERATED_PASSED}'"
           [[ "$PATCH_OUTCOME" == "failure" ]] || fail "expected a failed step when changed lines are below the minimum, got '${PATCH_OUTCOME}'"
           jq -e '.covered == 3 and .total == 4' <<<"$PATCH_RESULT" >/dev/null || fail "patch output does not report 3 of 4 changed lines: ${PATCH_RESULT}"
-          jq -e '.schema == 1 and .passed == false and .patch.total == 4' coverlint-record.json >/dev/null || fail "the downloaded record does not describe the failed run"
+          leg_records=$(jq -s --argjson leg "$LEG_MIN_COVERAGE" '[.[] | select(.thresholds.min_coverage == $leg)]' coverlint-records/*/coverlint-record.json) || fail "could not read the downloaded records"
+          jq -e 'length == 1 and (.[0] | .schema == 1 and .passed == false and .patch.total == 4)' <<<"$leg_records" >/dev/null || fail "expected exactly one record from this leg (min_coverage ${LEG_MIN_COVERAGE}) describing the failed run, got: ${leg_records}"
 
   released-binary:
     strategy:
