@@ -29,7 +29,7 @@ type Spec struct {
 }
 
 const (
-	maxPoints    = 30
+	MaxPoints    = 30
 	titleRunes   = 40
 	keyRunes     = 8
 	sparkBlocks  = "▁▂▃▄▅▆▇█"
@@ -96,7 +96,7 @@ func AltText(s Spec) string {
 
 func Render(s Spec, t Theme) []byte {
 	n := len(s.Points)
-	if n < 2 || n > maxPoints {
+	if n < 2 || n > MaxPoints {
 		return nil
 	}
 	p := t.palette()
