@@ -20,9 +20,6 @@ jobs:
       contents: read
     env:
       MIN_COVERAGE: "90"
-    outputs:
-      badge-svg: ${{ steps.coverage.outputs.badge-svg }}
-      badge-json: ${{ steps.coverage.outputs.badge-json }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
@@ -38,13 +35,15 @@ jobs:
 
       - name: Run coverage check
         id: coverage
+        uses: ./
         env:
-          INPUT_PATH: cover.out
-          INPUT_FORMAT: gocover
-          INPUT_MIN-COVERAGE: ${{ env.MIN_COVERAGE }}
-          INPUT_WORKING-DIRECTORY: "."
-          INPUT_FAIL-ON-ERROR: "true"
-        run: ./coverlint-bin
+          COVERLINT_TEST_BINARY: ${{ github.workspace }}/coverlint-bin
+        with:
+          path: cover.out
+          format: gocover
+          min-coverage: ${{ env.MIN_COVERAGE }}
+          min-patch: 80
+          record: true
 
       - name: Build coverage report
         run: |
@@ -93,49 +92,6 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
-
-  update-badges:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    concurrency:
-      group: coverlint-update
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-
-      - name: Push coverage badges
-        env:
-          BADGE_SVG: ${{ needs.test.outputs.badge-svg }}
-          BADGE_JSON: ${{ needs.test.outputs.badge-json }}
-        run: |
-          # Save badge files to a temp location
-          tmpdir=$(mktemp -d)
-          printf '%s' "$BADGE_SVG" > "$tmpdir/coverage.svg"
-          printf '%s' "$BADGE_JSON" > "$tmpdir/coverage.json"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          # Switch to badges branch (create orphan if it doesn't exist)
-          if git ls-remote --exit-code origin badges &>/dev/null; then
-            git fetch origin badges
-            git checkout badges
-          else
-            git checkout --orphan badges
-            git rm -rf . 2>/dev/null || true
-          fi
-
-          # Copy badge files into the branch
-          cp "$tmpdir/coverage.svg" .
-          cp "$tmpdir/coverage.json" .
-
-          git add coverage.svg coverage.json
-          git diff --cached --quiet && echo "No badge changes" && exit 0
-          git commit -m "Update coverage badges"
-          git push origin badges
 
   publish-coverage:
     needs: test
