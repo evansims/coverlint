@@ -41,6 +41,12 @@ jobs:
         run: |
           cmp LICENSE-APACHE LICENSES/Apache-2.0.txt
           cmp LICENSE-MIT LICENSES/MIT.txt
+      - name: Check the release pins have one home
+        run: |
+          if grep -q 'COVERLINT_SHA256_' action.yml publish/action.yml 2>/dev/null || ! grep -q '^COVERLINT_SHA256_LINUX_AMD64="' scripts/install.sh; then
+            echo "::error::the release pins must live only in scripts/install.sh"
+            exit 1
+          fi
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

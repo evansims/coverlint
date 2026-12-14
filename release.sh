@@ -13,7 +13,7 @@ usage() {
   echo "Release steps:"
   echo "  1. Validate the version and check prerequisites"
   echo "  2. Build the release binaries, stamp COVERLINT_VERSION and their SHA-256"
-  echo "     digests in action.yml, and commit"
+  echo "     digests in scripts/install.sh, and commit"
   echo "  3. Create and push a git tag"
   echo "  4. Wait for the SLSA release workflow to build a draft GitHub release"
   echo "     (it fails if its binaries differ from the pinned digests)"
@@ -171,26 +171,26 @@ if [[ "$confirm" != [yY] ]]; then
   exit 0
 fi
 
-# Stamp COVERLINT_VERSION in action.yml so SHA-pinned usage can resolve the release tag
+# Stamp COVERLINT_VERSION in scripts/install.sh so SHA-pinned usage can resolve the release tag
 echo ""
-echo "Stamping COVERLINT_VERSION=${tag} in action.yml..."
-perl -pi -e "s{COVERLINT_VERSION: \"[^\"]*\"}{COVERLINT_VERSION: \"${tag}\"}g" action.yml
+echo "Stamping COVERLINT_VERSION=${tag} in scripts/install.sh..."
+perl -pi -e "s{COVERLINT_VERSION=\"[^\"]*\"}{COVERLINT_VERSION=\"${tag}\"}g" scripts/install.sh
 
 echo "Building release binaries to pin their digests..."
 build_dir=$(mktemp -d)
 trap 'rm -rf "$build_dir"' EXIT
 while read -r key digest; do
   echo "  ${key}=${digest}"
-  perl -pi -e "s{${key}: \"[^\"]*\"}{${key}: \"${digest}\"}g" action.yml
+  perl -pi -e "s{${key}=\"[^\"]*\"}{${key}=\"${digest}\"}g" scripts/install.sh
 done < <(build_digests "$build_dir")
-pinned=$(grep -cE 'COVERLINT_SHA256_[A-Z0-9_]+: "[0-9a-f]{64}"' action.yml || true)
+pinned=$(grep -cE 'COVERLINT_SHA256_[A-Z0-9_]+="[0-9a-f]{64}"' scripts/install.sh || true)
 if [[ "$pinned" -ne 6 ]]; then
-  echo "Error: expected 6 pinned digests in action.yml, found ${pinned}" >&2
-  git checkout -- action.yml
+  echo "Error: expected 6 pinned digests in scripts/install.sh, found ${pinned}" >&2
+  git checkout -- scripts/install.sh
   exit 1
 fi
 
-git add action.yml
+git add scripts/install.sh
 if ! git diff --cached --quiet; then
   git commit -m "release: ${tag}"
   git push origin "${branch}"
@@ -370,7 +370,7 @@ resolve_tag_sha() {
 
 # Update README.md usage examples with pinned SHA
 echo "Updating README.md with pinned SHA..."
-perl -pi -e "s{uses: evansims/coverlint\@[0-9a-f]{40}(\s+#\s*\S+)?}{uses: evansims/coverlint\@${commit_sha} # ${tag}}g" README.md
+perl -pi -e "s{uses: evansims/coverlint(/publish)?\@[0-9a-f]{40}(\s+#\s*\S+)?}{uses: evansims/coverlint\$1\@${commit_sha} # ${tag}}g" README.md
 
 # Update third-party action SHAs to their latest release commits
 echo "Resolving third-party action SHAs..."
@@ -390,10 +390,10 @@ perl -ne 'print "$1 $2\n" if m{uses:\s+(?!evansims/coverlint)(\S+?)\@\S+\s+#\s*(
 done
 
 # Reset COVERLINT_VERSION to dev placeholder for the working branch
-perl -pi -e "s{COVERLINT_VERSION: \"[^\"]*\"}{COVERLINT_VERSION: \"v0.0.0-dev\"}g" action.yml
-perl -pi -e 's{(COVERLINT_SHA256_[A-Z0-9_]+): "[^"]*"}{$1: ""}g' action.yml
+perl -pi -e "s{COVERLINT_VERSION=\"[^\"]*\"}{COVERLINT_VERSION=\"v0.0.0-dev\"}g" scripts/install.sh
+perl -pi -e 's{(COVERLINT_SHA256_[A-Z0-9_]+)="[^"]*"}{$1=""}g' scripts/install.sh
 
-git add README.md action.yml
+git add README.md scripts/install.sh
 if ! git diff --cached --quiet; then
   git commit -m "chore(release): post-release ${tag} SHA pins and version reset"
   git push origin "${branch}"
