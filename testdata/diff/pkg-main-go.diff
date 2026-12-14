@@ -1,0 +1,22 @@
+diff --git a/pkg/main.go b/pkg/main.go
+index 3f1c2a4..8d7e9b0 100644
+--- a/pkg/main.go
++++ b/pkg/main.go
+@@ -9,0 +10,17 @@ import "fmt"
++func Greet(name string) string {
++	return "hello " + name
++}
++
++func Shout(name string) string {
++	return fmt.Sprintf("HELLO %s", name)
++}
++
++func Sum(a, b, c int) int {
++	total := a
++	total += b
++	return total + c
++}
++
++func Unused() string {
++	return "unused"
++}

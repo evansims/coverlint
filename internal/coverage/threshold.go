@@ -74,6 +74,9 @@ func FormatViolation(v Violation) string {
 	if v.Metric == "delta" {
 		return fmt.Sprintf("%s: score changed by %.1f points, minimum allowed change is %.1f", v.Entry, v.Actual, v.Required)
 	}
+	if v.Metric == "patch" {
+		return fmt.Sprintf("%s: changed lines %.1f%% < %.1f%% required (%s)", v.Entry, v.Actual, v.Required, v.Detail)
+	}
 	return fmt.Sprintf("%s: %s coverage %.1f%% < %.1f%% required",
 		v.Entry, v.Metric, v.Actual, v.Required)
 }

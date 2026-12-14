@@ -106,6 +106,7 @@ type Violation struct {
 	Metric   string
 	Actual   float64
 	Required float64
+	Detail   string
 }
 
 // SkippedThreshold records a threshold that was configured but had no

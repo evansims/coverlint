@@ -43,6 +43,8 @@ type Input struct {
 	Baseline    string
 	MinDelta    *float64
 	SARIFMaxResults int // 0 = disabled, >0 = max SARIF results to emit
+	MinPatch    *float64
+	DiffPath    string
 }
 
 // ParseInputs reads action inputs from INPUT_* environment variables and validates them.
@@ -155,6 +157,13 @@ func ParseInputs() (*Input, error) {
 		}
 		inp.MinDelta = &v
 	}
+
+	minPatch, err := parseOptionalFloat(os.Getenv("INPUT_MIN-PATCH"))
+	if err != nil {
+		return nil, fmt.Errorf("input validation: min-patch: %w", err)
+	}
+	inp.MinPatch = minPatch
+	inp.DiffPath = os.Getenv("COVERLINT_DIFF")
 
 	return inp, nil
 }

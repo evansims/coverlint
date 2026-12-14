@@ -59,7 +59,7 @@ func randomDelimiter(prefix string) string {
 // WriteJobSummary writes a markdown coverage table to $GITHUB_STEP_SUMMARY.
 // When hasTotal is true, the last entry in results is rendered as a bold total
 // footer row separated from the per-format rows above it.
-func WriteJobSummary(results []EntryResult, hasTotal bool, suggestions []Suggestion) (err error) {
+func WriteJobSummary(results []EntryResult, hasTotal bool, suggestions []Suggestion, sections ...string) (err error) {
 	summaryPath := os.Getenv("GITHUB_STEP_SUMMARY")
 	if summaryPath == "" {
 		return nil // not running in GitHub Actions
@@ -152,6 +152,10 @@ func WriteJobSummary(results []EntryResult, hasTotal bool, suggestions []Suggest
 
 	sb.WriteString("\n")
 
+	for _, section := range sections {
+		sb.WriteString(section)
+	}
+
 	if suggestionsSection := FormatSuggestions(suggestions); suggestionsSection != "" {
 		sb.WriteString(suggestionsSection)
 	}
@@ -197,6 +201,29 @@ func WriteOutputs(passed bool, results []EntryResult, baseline *BaselineData, sa
 	}()
 
 	return writeOutputsTo(f, passed, results, baseline, sarifJSON)
+}
+
+func WriteOutput(name, value string) (err error) {
+	outputPath := os.Getenv("GITHUB_OUTPUT")
+	if outputPath == "" {
+		return nil
+	}
+
+	f, err := os.OpenFile(outputPath, os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return fmt.Errorf("opening output file: %w", err)
+	}
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = fmt.Errorf("closing output file: %w", cerr)
+		}
+	}()
+
+	delimiter := randomDelimiter("COVERLINT_OUTPUT")
+	if _, err = fmt.Fprintf(f, "%s<<%s\n%s\n%s\n", name, delimiter, value, delimiter); err != nil {
+		return fmt.Errorf("writing %s output: %w", name, err)
+	}
+	return nil
 }
 
 // writeOutputsTo writes action outputs to the given writer.

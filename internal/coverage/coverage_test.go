@@ -20,6 +20,7 @@ func setInputEnv(t *testing.T, env map[string]string) {
 		"INPUT_WEIGHT-LINE", "INPUT_WEIGHT-BRANCH", "INPUT_WEIGHT-FUNCTION",
 		"INPUT_SUGGESTIONS", "INPUT_ANNOTATIONS",
 		"INPUT_BASELINE", "INPUT_MIN-DELTA", "INPUT_SARIF",
+		"INPUT_MIN-PATCH", "COVERLINT_DIFF",
 	} {
 		t.Setenv(key, "")
 	}
@@ -41,6 +42,34 @@ func setupGitHubEnv(t *testing.T) (outputFile, summaryFile string) {
 	t.Setenv("GITHUB_OUTPUT", outputFile)
 	t.Setenv("GITHUB_STEP_SUMMARY", summaryFile)
 	return
+}
+
+func outputValue(t *testing.T, content, name string) string {
+	t.Helper()
+	prefix := name + "<<"
+	start := strings.Index("\n"+content, "\n"+prefix)
+	if start < 0 {
+		t.Fatalf("output %q not found", name)
+	}
+	rest := content[start+len(prefix):]
+	delimiter, body, ok := strings.Cut(rest, "\n")
+	if !ok {
+		t.Fatalf("output %q has no body", name)
+	}
+	value, _, ok := strings.Cut(body, "\n"+delimiter+"\n")
+	if !ok {
+		t.Fatalf("output %q has no closing delimiter", name)
+	}
+	return value
+}
+
+func captureStdout(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	previous := stdout
+	stdout = &buf
+	t.Cleanup(func() { stdout = previous })
+	return &buf
 }
 
 func TestRunIntegration(t *testing.T) {
@@ -766,25 +795,6 @@ func TestRunWithSARIFGocover(t *testing.T) {
 			t.Errorf("result %d region = %+v, want start line %d", i, region, want)
 		}
 	}
-}
-
-func outputValue(t *testing.T, content, name string) string {
-	t.Helper()
-	prefix := name + "<<"
-	start := strings.Index(content, prefix)
-	if start < 0 {
-		t.Fatalf("output %q not found", name)
-	}
-	rest := content[start+len(prefix):]
-	delimiter, body, ok := strings.Cut(rest, "\n")
-	if !ok {
-		t.Fatalf("output %q has no body", name)
-	}
-	value, _, ok := strings.Cut(body, "\n"+delimiter+"\n")
-	if !ok {
-		t.Fatalf("output %q has no closing delimiter", name)
-	}
-	return value
 }
 
 func TestRunPassedWithAllMetrics(t *testing.T) {

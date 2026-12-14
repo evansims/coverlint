@@ -150,11 +150,7 @@ func Run() error {
 
 	// Emit annotations
 	for _, v := range cr.Violations {
-		level := "error"
-		if !inp.FailOnError {
-			level = "warning"
-		}
-		annotator.Emit(level, FormatViolation(v))
+		annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
 	}
 
 	if cr.Passed {
@@ -190,16 +186,27 @@ func Run() error {
 				cr.Violations = append(cr.Violations, deltaViolations...)
 				cr.Passed = false
 				for _, v := range deltaViolations {
-					level := "error"
-					if !inp.FailOnError {
-						level = "warning"
-					}
-					annotator.Emit(level, FormatViolation(v))
+					annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
 				}
 			}
 		}
 	} else if inp.MinDelta != nil {
 		annotator.Emit("warning", "min-delta is set but no baseline provided — delta comparison skipped")
+	}
+
+	patchResult, patchErr := computePatch(inp, combined)
+	if patchErr != nil {
+		annotator.Emit("warning", fmt.Sprintf("changed-line coverage skipped: %v", patchErr))
+	}
+	var sections []string
+	if patchResult != nil {
+		if v, failed := patchViolation(patchResult, inp.MinPatch); failed {
+			cr.Violations = append(cr.Violations, v)
+			cr.Passed = false
+			annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
+		}
+		emitPatchAnnotations(annotator, patchResult)
+		sections = append(sections, patchSummary(patchResult, inp.MinPatch))
 	}
 
 	totalEntry.Passed = cr.Passed
@@ -239,7 +246,7 @@ func Run() error {
 		allResults = append(allResults, *totalForSummary)
 	}
 
-	if err := WriteJobSummary(allResults, totalForSummary != nil, suggestions); err != nil {
+	if err := WriteJobSummary(allResults, totalForSummary != nil, suggestions, sections...); err != nil {
 		annotator.Emit("warning", fmt.Sprintf("failed to write job summary: %v", err))
 	}
 
@@ -252,11 +259,28 @@ func Run() error {
 		annotator.Emit("warning", fmt.Sprintf("failed to write outputs: %v", err))
 	}
 
+	if patchResult != nil {
+		patchJSON, perr := json.Marshal(patchResult)
+		if perr == nil {
+			perr = WriteOutput("patch", string(patchJSON))
+		}
+		if perr != nil {
+			annotator.Emit("warning", fmt.Sprintf("failed to write patch output: %v", perr))
+		}
+	}
+
 	if !cr.Passed && inp.FailOnError {
 		return &ThresholdError{Message: "coverage below threshold"}
 	}
 
 	return nil
+}
+
+func violationLevel(failOnError bool) string {
+	if failOnError {
+		return "error"
+	}
+	return "warning"
 }
 
 // parseWithFormats tries each parser in order against each file and groups
