@@ -36,7 +36,7 @@ Passes the 90.0% minimum. `main` was 97.7% at `7622c8c`.
 | `parser.go` | 100.0% |  |
 | `patch.go` | 100.0% |  |
 | `sarif.go` | 100.0% |  |
-| `suggestions.go` | 78.4% |  |
+| `suggestions.go` | 78.4% | ▲ 11.4 |
 | `threshold.go` | 100.0% |  |
 | `types.go` | 100.0% |  |
 | `validate.go` | 78.6% | new file |

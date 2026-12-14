@@ -14,18 +14,18 @@
 | `errors.go` | 100.0% |  |
 | `merge.go` | 100.0% |  |
 | `output.go` | 100.0% |  |
-| `parse_clover.go` | 96.7% | ▼ 3.3 |
-| `parse_cobertura.go` | 98.4% | ▼ 1.6 |
-| `parse_gocover.go` | 95.7% | ▼ 4.3 |
-| `parse_jacoco.go` | 93.9% | ▼ 6.1 |
-| `parse_lcov.go` | 98.7% | ▼ 1.3 |
+| `parse_clover.go` | 100.0% |  |
+| `parse_cobertura.go` | 100.0% |  |
+| `parse_gocover.go` | 100.0% |  |
+| `parse_jacoco.go` | 100.0% |  |
+| `parse_lcov.go` | 100.0% |  |
 | `parser.go` | 100.0% |  |
 | `patch.go` | 100.0% |  |
 | `sarif.go` | 100.0% |  |
-| `suggestions.go` | 78.4% |  |
+| `suggestions.go` | 67.0% |  |
 | `threshold.go` | 100.0% |  |
 | `types.go` | 100.0% |  |
-| `validate.go` | 78.6% | new file |
+| `validate.go` | 100.0% | new file |
 
 </details>
 

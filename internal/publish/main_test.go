@@ -526,6 +526,41 @@ func TestMainCommentErrors(t *testing.T) {
 		"latest is directory":  func(t *testing.T) { t.Setenv("COVERLINT_BRANCH", "latest") },
 		"unwritable summary":   func(*testing.T) {},
 	}
+	wants := map[string]string{
+		"extra argument":       "coverlint publish comment takes no arguments",
+		"invalid record":       "record: schema 0 is not 1",
+		"bad sha":              "the commit is not a 40 or 64 character hex SHA",
+		"no pr":                "the pull request number is not a positive integer",
+		"no out dir":           "COVERLINT_OUT_DIR is not set",
+		"missing out dir":      "writing comment.md: ",
+		"missing data dir":     "reading the coverage history: ",
+		"short data sha":       "COVERLINT_DATA_SHA is not a 40 or 64 character hex SHA",
+		"upper data sha":       "COVERLINT_DATA_SHA is not a 40 or 64 character hex SHA",
+		"no run id":            "COVERLINT_RUN_ID is not a workflow run id",
+		"zero run id":          "COVERLINT_RUN_ID is not a workflow run id",
+		"signed run id":        "COVERLINT_RUN_ID is not a workflow run id",
+		"leading zero run id":  "COVERLINT_RUN_ID is not a workflow run id",
+		"huge run id":          "COVERLINT_RUN_ID is not a workflow run id",
+		"text run id":          "COVERLINT_RUN_ID is not a workflow run id",
+		"no repository":        "GITHUB_REPOSITORY is not an owner/name repository",
+		"repository path":      "GITHUB_REPOSITORY is not an owner/name repository",
+		"repository dot dot":   "GITHUB_REPOSITORY is not an owner/name repository",
+		"repository markdown":  "GITHUB_REPOSITORY is not an owner/name repository",
+		"no server url":        "GITHUB_SERVER_URL is not an https URL with only a host",
+		"http server url":      "GITHUB_SERVER_URL is not an https URL with only a host",
+		"server url user":      "GITHUB_SERVER_URL is not an https URL with only a host",
+		"server url path":      "GITHUB_SERVER_URL is not an https URL with only a host",
+		"server url query":     "GITHUB_SERVER_URL is not an https URL with only a host",
+		"server url fragment":  "GITHUB_SERVER_URL is not an https URL with only a host",
+		"server url no host":   "GITHUB_SERVER_URL is not an https URL with only a host",
+		"server url bad host":  "GITHUB_SERVER_URL is not an https URL with only a host",
+		"history is directory": "reading the coverage history: ",
+		"latest is directory":  "reading the latest record: ",
+		"unwritable summary":   "writing summary.md: ",
+	}
+	if len(wants) != len(tests) {
+		t.Fatalf("%d cases, %d wanted messages", len(tests), len(wants))
+	}
 	for name, setup := range tests {
 		t.Run(name, func(t *testing.T) {
 			dataDir, outDir := commentEnv(t, "pull_request")
@@ -550,14 +585,19 @@ func TestMainCommentErrors(t *testing.T) {
 			if code := Main(args); code != 2 {
 				t.Fatalf("Main = %d, want 2", code)
 			}
-			if !strings.HasPrefix(out.String(), "::error::") || strings.Count(out.String(), "\n") != 1 {
-				t.Errorf("stdout = %q, want one ::error:: line", out)
+			if !strings.HasPrefix(out.String(), "::error::"+wants[name]) || strings.Count(out.String(), "\n") != 1 {
+				t.Errorf("stdout = %q, want one ::error:: line starting %q", out, wants[name])
 			}
 		})
 	}
 }
 
 func TestMainCommentPushErrors(t *testing.T) {
+	wants := map[string]string{
+		"history is directory": "reading the coverage history: ",
+		"unwritable summary":   "writing summary.md: ",
+		"unwritable comment":   "writing comment.md: ",
+	}
 	tests := map[string]func(t *testing.T, outDir string){
 		"history is directory": func(t *testing.T, _ string) { t.Setenv("COVERLINT_BRANCH", "dir") },
 		"unwritable summary": func(t *testing.T, outDir string) {
@@ -584,8 +624,12 @@ func TestMainCommentPushErrors(t *testing.T) {
 			} else {
 				setup(t, outDir)
 			}
+			out := captureStdout(t)
 			if code := Main([]string{"comment"}); code != 2 {
 				t.Fatalf("Main = %d, want 2", code)
+			}
+			if !strings.HasPrefix(out.String(), "::error::"+wants[name]) {
+				t.Errorf("stdout = %q, want it to start %q", out, wants[name])
 			}
 		})
 	}

@@ -3,6 +3,7 @@ package publish
 import (
 	"flag"
 	"fmt"
+	"html"
 	"os"
 	"path"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evansims/coverlint/internal/chart"
 	"github.com/evansims/coverlint/internal/md"
 	"github.com/evansims/coverlint/internal/record"
 )
@@ -29,7 +31,14 @@ const (
 
 func commentBase(t *testing.T) *Latest {
 	t.Helper()
-	totals := map[string]int64{"parse_jacoco.go": 146, "parse_gocover.go": 84, "parse_clover.go": 112, "parse_cobertura.go": 120, "parse_lcov.go": 148}
+	lines := map[string]record.Metric{
+		"parse_jacoco.go":    {Hit: 148, Total: 148},
+		"parse_gocover.go":   {Hit: 86, Total: 86},
+		"parse_clover.go":    {Hit: 114, Total: 114},
+		"parse_cobertura.go": {Hit: 122, Total: 122},
+		"parse_lcov.go":      {Hit: 150, Total: 150},
+		"suggestions.go":     {Hit: 59, Total: 88},
+	}
 	rec := testRecord(t, func(r *record.Record) {
 		r.Passed = true
 		r.Score = 97.7
@@ -42,8 +51,8 @@ func commentBase(t *testing.T) *Latest {
 			if name == "validate.go" {
 				continue
 			}
-			if n, ok := totals[name]; ok {
-				f.Line = &record.Metric{Hit: n, Total: n}
+			if m, ok := lines[name]; ok {
+				f.Line = &m
 			}
 			files = append(files, f)
 		}
@@ -86,10 +95,24 @@ func commentInput(t *testing.T, change func(r *record.Record)) CommentInput {
 }
 
 func cleanRecord(r *record.Record) {
+	lines := map[string]record.Metric{
+		"validate.go":        {Hit: 21, Total: 21},
+		"parse_jacoco.go":    {Hit: 156, Total: 156},
+		"parse_gocover.go":   {Hit: 91, Total: 91},
+		"parse_clover.go":    {Hit: 119, Total: 119},
+		"parse_cobertura.go": {Hit: 127, Total: 127},
+		"parse_lcov.go":      {Hit: 153, Total: 153},
+		"suggestions.go":     {Hit: 59, Total: 88},
+	}
 	r.Passed = true
 	r.Score = 97.8
 	r.Line = &record.Metric{Hit: 1286, Total: 1315}
 	r.Violations = nil
+	for i, f := range r.Files {
+		if m, ok := lines[path.Base(f.Path)]; ok {
+			r.Files[i].Line = &m
+		}
+	}
 	r.Patch.Covered = r.Patch.Total
 	for i := range r.Patch.Files {
 		r.Patch.Files[i].Covered = r.Patch.Files[i].Total
@@ -416,11 +439,11 @@ func TestCleanLineDropsAbsentSegments(t *testing.T) {
 func TestDetailsStripCommonDirectory(t *testing.T) {
 	in := commentInput(t, cleanRecord)
 	got := RenderComment(in)
-	if !strings.Contains(got, "| `validate.go` | 78.6% | new file |\n") || strings.Contains(got, "`github.com/evansims") {
+	if !strings.Contains(got, "| `validate.go` | 100.0% | new file |\n") || strings.Contains(got, "`github.com/evansims") {
 		t.Errorf("details paths:\n%s", got)
 	}
 	in.Record.Files = in.Record.Files[:1]
-	if got := RenderComment(in); !strings.Contains(got, "<details><summary>All 1 files</summary>\n\n| File | Coverage | Change |\n| --- | ---: | ---: |\n| `github.com/evansims/coverlint/internal/coverage/validate.go` | 78.6% | new file |\n") {
+	if got := RenderComment(in); !strings.Contains(got, "<details><summary>All 1 files</summary>\n\n| File | Coverage | Change |\n| --- | ---: | ---: |\n| `github.com/evansims/coverlint/internal/coverage/validate.go` | 100.0% | new file |\n") {
 		t.Errorf("single file details:\n%s", got)
 	}
 	in.Record.Files = nil
@@ -496,5 +519,116 @@ func TestPushSummaryTrendNeedsTwoLines(t *testing.T) {
 	got := RenderPushSummary(PushSummaryInput{Record: testRecord(t, passing(97.7)), History: commentHistory()[:1], Branch: "main"})
 	if got != "### Coverage on `main`: 97.7%\n\nPasses the 90.0% minimum.\n" {
 		t.Errorf("push summary = %q", got)
+	}
+}
+
+func between(s, start, end string) string {
+	_, rest, _ := strings.Cut(s, start)
+	inner, _, _ := strings.Cut(rest, end)
+	return inner
+}
+
+func TestCommentAltTextMatchesStoreChart(t *testing.T) {
+	dir := t.TempDir()
+	branch := `feat/a&b<"c">`
+	encoded, err := EncodeBranch(branch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for i := range 35 {
+		b.WriteString(historyJSON(fmt.Sprintf("%040x", i+1), at(0, 0).Add(time.Duration(i)*time.Hour), 60+float64(i)) + "\n")
+		if i == 20 {
+			b.WriteString(`{"sha":"x","at":"2026-12-12T00:00:00Z","score":101}` + "\n")
+		}
+	}
+	writeData(t, dir, "branches/"+encoded+"/history.jsonl", b.String())
+	rec := testRecord(t, nil)
+	in := prInput(dir, rec)
+	in.Branch = branch
+	update(t, in)
+	history, _, err := ReadHistory(dir, branch)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := RenderComment(CommentInput{Record: rec, History: history, BaseBranch: branch, HeadSHA: shaD, PR: 39, Repo: commentRepo, ServerURL: commentServer, RunID: 1, DataSHA: shaD, Charts: true})
+
+	title := between(readData(t, dir, "pulls/39/trend-light.svg"), "<title>", "</title>")
+	alt := between(got, `alt="`, `"`)
+	if title == "" || html.UnescapeString(alt) != html.UnescapeString(title) {
+		t.Errorf("alt %q, chart title %q", alt, title)
+	}
+}
+
+func TestCommentFloorFitsLimit(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Violations = nil
+		for range record.MaxViolations {
+			r.Violations = append(r.Violations, strings.Repeat("`", record.MaxViolationBytes))
+		}
+		r.Files = nil
+		r.Patch = &record.Patch{}
+		for i := range record.MaxPatchFiles {
+			p := fmt.Sprintf("%04d", i) + strings.Repeat("`", record.MaxPathBytes-4)
+			r.Files = append(r.Files, record.File{Path: p, Line: &record.Metric{Hit: 1, Total: 2}})
+			r.Patch.Files = append(r.Patch.Files, record.PatchFile{Path: p, ReportPath: p, Total: 1, Uncovered: [][2]int{{1, 1}}})
+			r.Patch.Total++
+		}
+	})
+	in.BaseBranch = strings.Repeat("`", maxBranchBytes)
+	in.HeadSHA = strings.Repeat("e", 64)
+	in.DataSHA = strings.Repeat("d", 64)
+	floor := (&comment{in: in, base: in.Base.Record, anchors: lineAnchors}).render()
+	t.Logf("with both caps at 0 the comment is %d bytes", len(floor))
+	if len(floor) > MaxCommentBytes || !strings.Contains(floor, "\n\n…and 3000 more files\n\n<details><summary>All 3000 files</summary>\n\n…and 3000 more files not shown\n\n</details>\n\n") {
+		t.Errorf("floor is %d bytes, over %d:\n%s", len(floor), MaxCommentBytes, floor[max(0, len(floor)-2000):])
+	}
+	got := RenderComment(in)
+	if len(got) > MaxCommentBytes || !strings.HasSuffix(got, " · Coverlint</sub>\n") {
+		t.Errorf("comment is %d bytes and ends %q", len(got), got[max(0, len(got)-300):])
+	}
+}
+
+func TestTrendSpec(t *testing.T) {
+	lines := commentHistory()
+	lines = append(lines, HistoryLine{SHA: shaA, At: "yesterday", Score: 10})
+	minimum := ninety
+	rec := testRecord(t, nil)
+	spec := trendSpec("main", lines, rec)
+	if spec.Branch != "main" || spec.PR != 96.7 || spec.Min == nil || *spec.Min != minimum || len(spec.Points) != chart.MaxPoints {
+		t.Fatalf("spec = %+v", spec)
+	}
+	first, last := spec.Points[0], spec.Points[len(spec.Points)-1]
+	if first.Value != 93 || first.At != time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC) || last.Value != 97.7 {
+		t.Errorf("points run from %+v to %+v", first, last)
+	}
+}
+
+func TestCommentFixturesAddUp(t *testing.T) {
+	sum := func(files []record.File) record.Metric {
+		var m record.Metric
+		for _, f := range files {
+			m.Hit += f.Line.Hit
+			m.Total += f.Line.Total
+		}
+		return m
+	}
+	clean := testRecord(t, cleanRecord)
+	for name, rec := range map[string]*record.Record{"base": commentBase(t).Record, "clean": clean, "failing": testRecord(t, nil)} {
+		if got := sum(rec.Files); got != *rec.Line {
+			t.Errorf("%s files add up to %d of %d, line is %d of %d", name, got.Hit, got.Total, rec.Line.Hit, rec.Line.Total)
+		}
+	}
+	for _, f := range clean.Files {
+		for _, p := range clean.Patch.Files {
+			if p.ReportPath == f.Path && f.Line.Total < int64(p.Total) {
+				t.Errorf("%s has %d lines but %d changed lines", f.Path, f.Line.Total, p.Total)
+			}
+		}
+	}
+	got := RenderComment(commentInput(t, cleanRecord))
+	if strings.Contains(got, "▼") {
+		t.Errorf("a clean comment shows a file going down:\n%s", got)
 	}
 }
