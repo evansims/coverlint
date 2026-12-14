@@ -1,0 +1,17 @@
+diff --git a/src/main.ts b/src/main.ts
+new file mode 100644
+index 0000000..3b18e51
+--- /dev/null
++++ b/src/main.ts
+@@ -0,0 +1,11 @@
++export function main(args: string[]): number {
++  if (args.length > 99) {
++    return 1;
++  }
++
++  type Code = 0 | 2;
++
++  const empty: Code = 2;
++
++  return args.length === 0 ? empty : 0;
++}
