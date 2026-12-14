@@ -153,7 +153,15 @@ func Run() error {
 		annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
 	}
 
-	if cr.Passed {
+	patchResult, patchErr := computePatch(inp, combined)
+	var patchFailure *Violation
+	if patchResult != nil {
+		if v, failed := patchViolation(patchResult, inp.MinPatch); failed {
+			patchFailure = &v
+		}
+	}
+
+	if cr.Passed && patchFailure == nil {
 		var parts []string
 		if totalEntry.Score != nil {
 			parts = append(parts, fmt.Sprintf("score %.1f%%", *totalEntry.Score))
@@ -194,16 +202,15 @@ func Run() error {
 		annotator.Emit("warning", "min-delta is set but no baseline provided — delta comparison skipped")
 	}
 
-	patchResult, patchErr := computePatch(inp, combined)
 	if patchErr != nil {
 		annotator.Emit("warning", fmt.Sprintf("changed-line coverage skipped: %v", patchErr))
 	}
 	var sections []string
 	if patchResult != nil {
-		if v, failed := patchViolation(patchResult, inp.MinPatch); failed {
-			cr.Violations = append(cr.Violations, v)
+		if patchFailure != nil {
+			cr.Violations = append(cr.Violations, *patchFailure)
 			cr.Passed = false
-			annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
+			annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(*patchFailure))
 		}
 		emitPatchAnnotations(annotator, patchResult)
 		sections = append(sections, patchSummary(patchResult, inp.MinPatch))

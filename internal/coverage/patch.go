@@ -67,7 +67,7 @@ func patchViolation(result *patch.Result, minPatch *float64) (Violation, bool) {
 	if minPatch == nil || result.Total == 0 {
 		return Violation{}, false
 	}
-	actual := float64(result.Covered) / float64(result.Total) * 100
+	actual := float64(result.Covered) * 100 / float64(result.Total)
 	if actual >= *minPatch {
 		return Violation{}, false
 	}

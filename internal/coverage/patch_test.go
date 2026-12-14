@@ -86,7 +86,7 @@ func TestRunMinPatchFails(t *testing.T) {
 }
 
 func TestRunMinPatchPasses(t *testing.T) {
-	r := runWithPatch(t, map[string]string{"INPUT_MIN-PATCH": "70"})
+	r := runWithPatch(t, map[string]string{"INPUT_MIN-PATCH": "70", "INPUT_MIN-COVERAGE": "50"})
 
 	if r.err != nil {
 		t.Fatalf("Run() error = %v", r.err)
@@ -96,6 +96,54 @@ func TestRunMinPatchPasses(t *testing.T) {
 	}
 	if want := "(3 of 4). Minimum: 70.0%.\n"; !strings.Contains(r.summary, want) {
 		t.Errorf("summary = %q, want it to contain %q", r.summary, want)
+	}
+	if !strings.Contains(r.stdout, "all minimums met") {
+		t.Errorf("stdout = %q, want the all minimums met notice", r.stdout)
+	}
+}
+
+func TestRunMinPatchFailsWithMinCoverage(t *testing.T) {
+	r := runWithPatch(t, map[string]string{"INPUT_MIN-PATCH": "80", "INPUT_MIN-COVERAGE": "50"})
+
+	var thresholdErr *ThresholdError
+	if !errors.As(r.err, &thresholdErr) {
+		t.Fatalf("Run() error = %v, want a *ThresholdError", r.err)
+	}
+	if strings.Contains(r.stdout, "all minimums met") {
+		t.Errorf("stdout = %q, want no all minimums met notice", r.stdout)
+	}
+	if want := "::error::coverage: changed lines 75.0% < 80.0% required (1 of 4 not covered)\n"; !strings.Contains(r.stdout, want) {
+		t.Errorf("stdout = %q, want it to contain %q", r.stdout, want)
+	}
+	if results := outputValue(t, r.output, "results"); !strings.Contains(results, `"passed":false`) {
+		t.Errorf("results output = %s, want \"passed\":false", results)
+	}
+	if !strings.Contains(r.summary, "| **Fail** |") {
+		t.Errorf("summary = %q, want a **Fail** row", r.summary)
+	}
+}
+
+func TestPatchViolation(t *testing.T) {
+	tests := []struct {
+		name     string
+		covered  int
+		total    int
+		percent  float64
+		minimum  float64
+		wantFail bool
+	}{
+		{"exactly at the minimum", 29, 50, 58, 58, false},
+		{"rounds up to the minimum", 1999, 2000, 100, 100, true},
+		{"below the minimum", 3, 4, 75, 80, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := &patch.Result{Covered: tt.covered, Total: tt.total, Percent: tt.percent}
+			v, failed := patchViolation(result, floatPtr(tt.minimum))
+			if failed != tt.wantFail {
+				t.Errorf("patchViolation() failed = %v (%s), want %v", failed, FormatViolation(v), tt.wantFail)
+			}
+		})
 	}
 }
 
