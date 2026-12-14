@@ -18,7 +18,7 @@ const maxBranchBytes = 255
 
 var (
 	shaPattern   = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
-	loginPattern = regexp.MustCompile(`^[A-Za-z0-9-]+(\[bot\])?$`)
+	loginPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(\[bot\])?$`)
 )
 
 type Event struct {
@@ -76,7 +76,7 @@ func ReadEvent(r io.Reader, repo string) (Event, error) {
 		return Event{Reason: reason, Repo: repo}, nil
 	}
 	if run.Event != "push" && run.Event != "pull_request" {
-		return skip(fmt.Sprintf("the triggering run came from a %q event; only push and pull_request runs are published", run.Event))
+		return skip("only push and pull_request runs are published, nothing to publish for this trigger")
 	}
 	if run.Conclusion == "cancelled" || run.Conclusion == "skipped" {
 		return skip(fmt.Sprintf("the triggering run was %s, nothing to publish", run.Conclusion))
@@ -98,10 +98,10 @@ func ReadEvent(r io.Reader, repo string) (Event, error) {
 		return Event{}, errors.New("the event's head commit is not a 40 or 64 character hex SHA")
 	}
 	if !validBranch(run.HeadBranch) {
-		return Event{}, errors.New("the event's head branch is empty, longer than 255 bytes or has a control character")
+		return Event{}, errors.New("the event's head branch is empty, longer than 255 bytes, has a control character or has an empty, . or .. segment")
 	}
 	if !validBranch(payload.Repository.DefaultBranch) {
-		return Event{}, errors.New("the event's default branch is empty, longer than 255 bytes or has a control character")
+		return Event{}, errors.New("the event's default branch is empty, longer than 255 bytes, has a control character or has an empty, . or .. segment")
 	}
 	login := run.HeadRepository.Owner.Login
 	if !loginPattern.MatchString(login) {
@@ -131,7 +131,15 @@ func validBranch(name string) bool {
 	if name == "" || len(name) > maxBranchBytes {
 		return false
 	}
-	return !strings.ContainsFunc(name, unicode.IsControl)
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return false
+	}
+	for segment := range strings.SplitSeq(name, "/") {
+		if segment == "" || segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 func headRefPath(branch string) string {
