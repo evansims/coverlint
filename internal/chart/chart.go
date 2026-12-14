@@ -150,11 +150,17 @@ func Render(s Spec, t Theme) []byte {
 		i      int
 		anchor string
 	}{{0, "start"}, {n / 2, "middle"}, {n - 1, "end"}}
+	drawn := ""
 	for _, tick := range ticks {
 		if tick.anchor == "middle" && tick.i == n-1 {
 			continue
 		}
-		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="%s">%s</text>`, num(xs[tick.i]), num(dateY), p.muted, tick.anchor, s.Points[tick.i].At.UTC().Format("Jan 2"))
+		label := s.Points[tick.i].At.UTC().Format("Jan 2")
+		if label == drawn {
+			continue
+		}
+		drawn = label
+		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="%s">%s</text>`, num(xs[tick.i]), num(dateY), p.muted, tick.anchor, label)
 	}
 	b.WriteString("</svg>\n")
 	return []byte(b.String())
