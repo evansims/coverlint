@@ -14,6 +14,7 @@ func TestCodeSpan(t *testing.T) {
 		{"a``b`", "``` a``b` ```"},
 		{"src/main.ts", "`src/main.ts`"},
 		{"a\nb\rc", "`a b c`"},
+		{"", "` `"},
 	}
 	for _, tt := range tests {
 		if got := Code(tt.in); got != tt.want {

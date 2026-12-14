@@ -386,3 +386,207 @@ func writeTemp(t *testing.T, content string) string {
 	}
 	return path
 }
+
+func commentEnv(t *testing.T, kind string) (dataDir, outDir string) {
+	t.Helper()
+	dataDir, outDir, _ = dataEnv(t, kind)
+	if kind == "pull_request" {
+		t.Setenv("COVERLINT_PR", "39")
+	}
+	t.Setenv("COVERLINT_DATA_SHA", shaD)
+	t.Setenv("COVERLINT_RUN_ID", "49150539234")
+	t.Setenv("GITHUB_REPOSITORY", testRepo)
+	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
+	baseHistory(t, dataDir, 97.7, 97.8)
+	return dataDir, outDir
+}
+
+func readOut(t *testing.T, outDir, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(outDir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestMainCommentPullRequest(t *testing.T) {
+	dataDir, outDir := commentEnv(t, "pull_request")
+	out := captureStdout(t)
+
+	if code := Main([]string{"comment"}); code != 0 {
+		t.Fatalf("Main = %d, stdout %q", code, out)
+	}
+	base, err := ReadLatest(dataDir, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	history, _, err := ReadHistory(dataDir, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := RenderComment(CommentInput{
+		Record:     testRecord(t, nil),
+		Base:       base,
+		History:    history,
+		BaseBranch: "main",
+		HeadSHA:    "ac9d2d63572308d32ebe820ac9ad96447a4743ff",
+		PR:         39,
+		Repo:       testRepo,
+		ServerURL:  "https://github.com",
+		RunID:      49150539234,
+		DataSHA:    shaD,
+		Charts:     true,
+	})
+	comment := readOut(t, outDir, "comment.md")
+	if comment != want || !strings.Contains(comment, "<picture>") || !strings.Contains(comment, "/actions/runs/49150539234)") {
+		t.Errorf("comment.md =\n%s\nwant\n%s", comment, want)
+	}
+	if summary := readOut(t, outDir, "summary.md"); summary != strings.TrimPrefix(want, Marker+"\n") {
+		t.Errorf("summary.md =\n%s", summary)
+	}
+	if out.Len() != 0 {
+		t.Errorf("stdout = %q", out)
+	}
+}
+
+func TestMainCommentWithoutBaseData(t *testing.T) {
+	tests := map[string]func(t *testing.T, dataDir string){
+		"unreadable latest": func(t *testing.T, dataDir string) {
+			writeData(t, dataDir, "branches/main/latest.json", "{")
+		},
+		"branch too long to record": func(t *testing.T, _ string) {
+			t.Setenv("COVERLINT_BRANCH", strings.Repeat("ü", 100))
+		},
+	}
+	for name, setup := range tests {
+		t.Run(name, func(t *testing.T) {
+			dataDir, outDir := commentEnv(t, "pull_request")
+			setup(t, dataDir)
+			if code := Main([]string{"comment"}); code != 0 {
+				t.Fatalf("Main = %d", code)
+			}
+			if comment := readOut(t, outDir, "comment.md"); strings.Contains(comment, "Compared") || !strings.HasPrefix(comment, Marker+"\n### Coverage 96.7%\n") {
+				t.Errorf("comment.md =\n%s", comment)
+			}
+		})
+	}
+}
+
+func TestMainCommentPush(t *testing.T) {
+	dataDir, outDir := commentEnv(t, "push")
+	t.Setenv("COVERLINT_DATA_SHA", "")
+
+	if code := Main([]string{"comment"}); code != 0 {
+		t.Fatalf("Main = %d", code)
+	}
+	history, _, err := ReadHistory(dataDir, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := RenderPushSummary(PushSummaryInput{Record: testRecord(t, nil), History: history, Branch: "main"})
+	if summary := readOut(t, outDir, "summary.md"); summary != want {
+		t.Errorf("summary.md =\n%s\nwant\n%s", summary, want)
+	}
+	if _, err := os.Stat(filepath.Join(outDir, "comment.md")); !os.IsNotExist(err) {
+		t.Errorf("comment.md written for a push: %v", err)
+	}
+}
+
+func TestMainCommentErrors(t *testing.T) {
+	tests := map[string]func(t *testing.T){
+		"extra argument":       nil,
+		"invalid record":       func(t *testing.T) { t.Setenv("COVERLINT_RECORD", writeTemp(t, "{}")) },
+		"bad sha":              func(t *testing.T) { t.Setenv("COVERLINT_SHA", "ac9d2d6") },
+		"no pr":                func(t *testing.T) { t.Setenv("COVERLINT_PR", "") },
+		"no out dir":           func(t *testing.T) { t.Setenv("COVERLINT_OUT_DIR", "") },
+		"missing out dir":      func(t *testing.T) { t.Setenv("COVERLINT_OUT_DIR", filepath.Join(t.TempDir(), "absent")) },
+		"missing data dir":     func(t *testing.T) { t.Setenv("COVERLINT_DATA_DIR", filepath.Join(t.TempDir(), "absent")) },
+		"short data sha":       func(t *testing.T) { t.Setenv("COVERLINT_DATA_SHA", "ddddddd") },
+		"upper data sha":       func(t *testing.T) { t.Setenv("COVERLINT_DATA_SHA", strings.Repeat("D", 40)) },
+		"no run id":            func(t *testing.T) { t.Setenv("COVERLINT_RUN_ID", "") },
+		"zero run id":          func(t *testing.T) { t.Setenv("COVERLINT_RUN_ID", "0") },
+		"signed run id":        func(t *testing.T) { t.Setenv("COVERLINT_RUN_ID", "+123") },
+		"leading zero run id":  func(t *testing.T) { t.Setenv("COVERLINT_RUN_ID", "0123") },
+		"huge run id":          func(t *testing.T) { t.Setenv("COVERLINT_RUN_ID", "99999999999999999999") },
+		"text run id":          func(t *testing.T) { t.Setenv("COVERLINT_RUN_ID", "12a") },
+		"no repository":        func(t *testing.T) { t.Setenv("GITHUB_REPOSITORY", "") },
+		"repository path":      func(t *testing.T) { t.Setenv("GITHUB_REPOSITORY", "a/b/c") },
+		"repository dot dot":   func(t *testing.T) { t.Setenv("GITHUB_REPOSITORY", "a/..") },
+		"repository markdown":  func(t *testing.T) { t.Setenv("GITHUB_REPOSITORY", "a/b)[x](y") },
+		"no server url":        func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "") },
+		"http server url":      func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "http://github.com") },
+		"server url user":      func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://user@github.com") },
+		"server url path":      func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://github.com/") },
+		"server url query":     func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://github.com?x=1") },
+		"server url fragment":  func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://github.com#x") },
+		"server url no host":   func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://") },
+		"server url bad host":  func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://git<hub>.com") },
+		"history is directory": func(t *testing.T) { t.Setenv("COVERLINT_BRANCH", "dir") },
+		"latest is directory":  func(t *testing.T) { t.Setenv("COVERLINT_BRANCH", "latest") },
+		"unwritable summary":   func(*testing.T) {},
+	}
+	for name, setup := range tests {
+		t.Run(name, func(t *testing.T) {
+			dataDir, outDir := commentEnv(t, "pull_request")
+			if err := os.MkdirAll(filepath.Join(dataDir, "branches", "dir", "history.jsonl"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(dataDir, "branches", "latest", "latest.json"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if name == "unwritable summary" {
+				if err := os.Mkdir(filepath.Join(outDir, "summary.md"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			args := []string{"comment"}
+			if setup == nil {
+				args = append(args, "extra")
+			} else {
+				setup(t)
+			}
+			out := captureStdout(t)
+			if code := Main(args); code != 2 {
+				t.Fatalf("Main = %d, want 2", code)
+			}
+			if !strings.HasPrefix(out.String(), "::error::") || strings.Count(out.String(), "\n") != 1 {
+				t.Errorf("stdout = %q, want one ::error:: line", out)
+			}
+		})
+	}
+}
+
+func TestMainCommentPushErrors(t *testing.T) {
+	tests := map[string]func(t *testing.T, outDir string){
+		"history is directory": func(t *testing.T, _ string) { t.Setenv("COVERLINT_BRANCH", "dir") },
+		"unwritable summary": func(t *testing.T, outDir string) {
+			if err := os.Mkdir(filepath.Join(outDir, "summary.md"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"unwritable comment": nil,
+	}
+	for name, setup := range tests {
+		t.Run(name, func(t *testing.T) {
+			kind := "push"
+			if setup == nil {
+				kind = "pull_request"
+			}
+			dataDir, outDir := commentEnv(t, kind)
+			if err := os.MkdirAll(filepath.Join(dataDir, "branches", "dir", "history.jsonl"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if setup == nil {
+				if err := os.Mkdir(filepath.Join(outDir, "comment.md"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				setup(t, outDir)
+			}
+			if code := Main([]string{"comment"}); code != 2 {
+				t.Fatalf("Main = %d, want 2", code)
+			}
+		})
+	}
+}

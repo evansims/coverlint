@@ -1,0 +1,500 @@
+package publish
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/evansims/coverlint/internal/md"
+	"github.com/evansims/coverlint/internal/record"
+)
+
+var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
+
+var (
+	commentHeadSHA = "37a4e26" + strings.Repeat("1", 33)
+	commentBaseSHA = "7622c8c0" + strings.Repeat("2", 32)
+)
+
+const (
+	commentRepo   = "evansims/coverlint"
+	commentServer = "https://github.com"
+	ninety        = 90.0
+)
+
+func commentBase(t *testing.T) *Latest {
+	t.Helper()
+	totals := map[string]int64{"parse_jacoco.go": 146, "parse_gocover.go": 84, "parse_clover.go": 112, "parse_cobertura.go": 120, "parse_lcov.go": 148}
+	rec := testRecord(t, func(r *record.Record) {
+		r.Passed = true
+		r.Score = 97.7
+		r.Line = &record.Metric{Hit: 1239, Total: 1268}
+		r.Violations = nil
+		r.Patch = nil
+		var files []record.File
+		for _, f := range r.Files {
+			name := path.Base(f.Path)
+			if name == "validate.go" {
+				continue
+			}
+			if n, ok := totals[name]; ok {
+				f.Line = &record.Metric{Hit: n, Total: n}
+			}
+			files = append(files, f)
+		}
+		r.Files = files
+	})
+	return &Latest{SHA: commentBaseSHA, At: "2026-12-12T17:00:11Z", Record: rec}
+}
+
+func commentHistory() []HistoryLine {
+	lines := make([]HistoryLine, 30)
+	for i := range lines {
+		score := 97.7
+		if i < 8 {
+			score = 93
+		}
+		lines[i] = HistoryLine{
+			SHA:   fmt.Sprintf("%040x", i+1),
+			At:    time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format(time.RFC3339),
+			Score: score,
+		}
+	}
+	return lines
+}
+
+func commentInput(t *testing.T, change func(r *record.Record)) CommentInput {
+	t.Helper()
+	return CommentInput{
+		Record:     testRecord(t, change),
+		Base:       commentBase(t),
+		History:    commentHistory(),
+		BaseBranch: "main",
+		HeadSHA:    commentHeadSHA,
+		PR:         39,
+		Repo:       commentRepo,
+		ServerURL:  commentServer,
+		RunID:      123,
+		DataSHA:    shaD,
+		Charts:     true,
+	}
+}
+
+func cleanRecord(r *record.Record) {
+	r.Passed = true
+	r.Score = 97.8
+	r.Line = &record.Metric{Hit: 1286, Total: 1315}
+	r.Violations = nil
+	r.Patch.Covered = r.Patch.Total
+	for i := range r.Patch.Files {
+		r.Patch.Files[i].Covered = r.Patch.Files[i].Total
+		r.Patch.Files[i].Uncovered = nil
+	}
+}
+
+func oversizedRecord() *record.Record {
+	minimum := ninety
+	rec := &record.Record{
+		Schema:     record.Schema,
+		Tool:       "dev",
+		Score:      50,
+		Line:       &record.Metric{Hit: 20000, Total: 40000},
+		Thresholds: record.Thresholds{MinCoverage: &minimum},
+		Violations: []string{"coverage: score 50.0% < 90.0% required"},
+		Patch:      &record.Patch{},
+	}
+	for i := range record.MaxFiles {
+		p := fmt.Sprintf("src/%0196d", i)
+		rec.Files = append(rec.Files, record.File{Path: p, Line: &record.Metric{Hit: 1, Total: 2}})
+		if i >= record.MaxPatchFiles {
+			continue
+		}
+		var ranges [][2]int
+		for r := range 10 {
+			ranges = append(ranges, [2]int{r*3 + 1, r*3 + 2})
+		}
+		rec.Patch.Files = append(rec.Patch.Files, record.PatchFile{Path: p, ReportPath: p, Total: 20, Uncovered: ranges})
+		rec.Patch.Total += 20
+	}
+	return rec
+}
+
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	file := filepath.Join("testdata", "comment", name+".md")
+	if *updateGolden {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("%s differs from %s:\n%s", name, file, got)
+	}
+}
+
+func TestRenderCommentGolden(t *testing.T) {
+	tests := []struct {
+		name string
+		in   func(t *testing.T) CommentInput
+	}{
+		{"failing", func(t *testing.T) CommentInput { return commentInput(t, nil) }},
+		{"warning", func(t *testing.T) CommentInput {
+			return commentInput(t, func(r *record.Record) {
+				r.Passed = true
+				r.Thresholds.MinPatch = nil
+				r.Violations = nil
+			})
+		}},
+		{"clean", func(t *testing.T) CommentInput { return commentInput(t, cleanRecord) }},
+		{"no-history", func(t *testing.T) CommentInput {
+			in := commentInput(t, nil)
+			in.Base, in.History = nil, nil
+			return in
+		}},
+		{"charts-off", func(t *testing.T) CommentInput {
+			in := commentInput(t, nil)
+			in.Charts = false
+			return in
+		}},
+		{"oversized", func(t *testing.T) CommentInput {
+			in := commentInput(t, nil)
+			in.Record = oversizedRecord()
+			return in
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			golden(t, tt.name, RenderComment(tt.in(t)))
+		})
+	}
+}
+
+func TestCommentStartsWithMarker(t *testing.T) {
+	for name, in := range map[string]CommentInput{"failing": commentInput(t, nil), "clean": commentInput(t, cleanRecord)} {
+		if got := RenderComment(in); !strings.HasPrefix(got, Marker+"\n") {
+			t.Errorf("%s: comment starts %q", name, got[:min(len(got), 40)])
+		}
+	}
+}
+
+func TestCommentNeverExceedsLimit(t *testing.T) {
+	in := commentInput(t, nil)
+	in.Record = oversizedRecord()
+	got := RenderComment(in)
+	footer := "<sub>Compared `7622c8c` (`main`) with `37a4e26` · [Workflow run](https://github.com/evansims/coverlint/actions/runs/123) · Coverlint</sub>\n"
+	if len(got) > MaxCommentBytes {
+		t.Errorf("comment is %d bytes, over %d", len(got), MaxCommentBytes)
+	}
+	if !strings.HasSuffix(got, footer) {
+		t.Errorf("comment ends %q", got[max(0, len(got)-200):])
+	}
+	if !strings.Contains(got, "more files not shown") {
+		t.Error("the details table was not shortened")
+	}
+}
+
+func TestDeltaUsesRoundedValues(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Score = 96.65 })
+	in.Base.Record.Score = 97.74
+	got := RenderComment(in)
+	if !strings.Contains(got, "### Coverage 96.7% ▼ 1.0 from `main`\n") {
+		t.Errorf("headline missing:\n%s", got)
+	}
+	if !strings.Contains(got, "`main` was 97.7% at `7622c8c`.") {
+		t.Errorf("status missing:\n%s", got)
+	}
+}
+
+func TestNoChangeHeadline(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Score = 97.66 })
+	in.Base.Record.Score = 97.74
+	if got := RenderComment(in); !strings.Contains(got, "### Coverage 97.7% · no change from `main`\n") {
+		t.Errorf("headline missing:\n%s", got)
+	}
+}
+
+func TestRisingHeadline(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Score = 97.8 })
+	if got := RenderComment(in); !strings.Contains(got, "### Coverage 97.8% ▲ 0.1 from `main`\n") {
+		t.Errorf("headline missing:\n%s", got)
+	}
+}
+
+func TestRangeLinks(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Patch.Files[0].Uncovered = [][2]int{{7, 8}, {27, 27}}
+	})
+	diff := "https://github.com/evansims/coverlint/pull/39/files#diff-5826e0b6b94e902d05737bb5203c9bc6420c6b61370c04115c3d1b3c0cb5a038"
+	got := renderComment(in, true)
+	for _, want := range []string{"[7–8](" + diff + "R7-R8)", "[27](" + diff + "R27)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	got = renderComment(in, false)
+	for _, want := range []string{"[7–8](" + diff + ")", "[27](" + diff + ")"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("without anchors, missing %s", want)
+		}
+	}
+}
+
+func TestRangeLinksAreCapped(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Patch.Files[0].Uncovered = [][2]int{{1, 1}, {3, 3}, {5, 5}, {7, 7}, {9, 9}, {11, 11}, {13, 13}, {15, 15}, {17, 17}, {19, 19}}
+	})
+	got := RenderComment(in)
+	if !strings.Contains(got, "R15), +2 more |") || strings.Contains(got, "R17)") {
+		t.Errorf("ranges not capped at 8:\n%s", got)
+	}
+}
+
+func TestFullyCoveredChangedFileShowsNone(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Patch.Files[0].Covered = r.Patch.Files[0].Total
+		r.Patch.Files[0].Uncovered = nil
+	})
+	if got := RenderComment(in); !strings.Contains(got, "| `internal/coverage/validate.go` | 78.6% | new file | none |") {
+		t.Errorf("row missing:\n%s", got)
+	}
+}
+
+func TestImageURLsPinTheDataCommit(t *testing.T) {
+	got := RenderComment(commentInput(t, nil))
+	prefix := "https://github.com/evansims/coverlint/blob/" + shaD + "/pulls/39/trend-"
+	for _, theme := range []string{"light", "dark"} {
+		if url := prefix + theme + ".svg?raw=true"; strings.Count(got, url) != 1 {
+			t.Errorf("want %s once in:\n%s", url, got)
+		}
+	}
+}
+
+func TestPictureNeedsEveryCondition(t *testing.T) {
+	tests := map[string]func(in *CommentInput){
+		"clean":       func(in *CommentInput) { cleanRecord(in.Record) },
+		"charts off":  func(in *CommentInput) { in.Charts = false },
+		"no data sha": func(in *CommentInput) { in.DataSHA = "" },
+		"one line":    func(in *CommentInput) { in.History = in.History[:1] },
+		"no history":  func(in *CommentInput) { in.History = nil },
+	}
+	for name, change := range tests {
+		in := commentInput(t, nil)
+		change(&in)
+		if got := RenderComment(in); strings.Contains(got, "<picture>") {
+			t.Errorf("%s: picture shown", name)
+		}
+	}
+	if got := RenderComment(commentInput(t, nil)); !strings.Contains(got, "<picture>") {
+		t.Error("picture missing")
+	}
+}
+
+func TestPictureAltTextIsEscaped(t *testing.T) {
+	in := commentInput(t, nil)
+	in.BaseBranch = `a"b<c>&d`
+	got := RenderComment(in)
+	if !strings.Contains(got, `alt="Coverage on a&#34;b&lt;c&gt;&amp;d: `) {
+		t.Errorf("alt text not escaped:\n%s", got)
+	}
+}
+
+func TestWarningForScoreDropOnly(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Passed = true
+		r.Violations = nil
+		r.Patch = nil
+	})
+	got := RenderComment(in)
+	if !strings.Contains(got, "> [!WARNING]\n> Coverage is down 1.0 from `main`.\n") {
+		t.Errorf("warning missing:\n%s", got)
+	}
+	if strings.Contains(got, "| File | Coverage | Change | Changed lines not covered |") {
+		t.Errorf("changed files table without changed files:\n%s", got)
+	}
+}
+
+func TestFailingAlertListsEveryViolation(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Violations = []string{"one", "two"} })
+	if got := RenderComment(in); !strings.Contains(got, "\n\n> [!CAUTION]\n> `one`\n>\n> `two`\n\n") {
+		t.Errorf("alert missing:\n%s", got)
+	}
+}
+
+func TestFailingAlertWithoutViolations(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Violations = nil })
+	if got := RenderComment(in); !strings.Contains(got, "\n\n> [!CAUTION]\n> Coverage checks failed.\n\n") {
+		t.Errorf("alert missing:\n%s", got)
+	}
+}
+
+func TestStatusWithoutMinimum(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Thresholds.MinCoverage = nil })
+	if got := RenderComment(in); !strings.Contains(got, "\n\n`main` was 97.7% at `7622c8c`.\n\n") {
+		t.Errorf("status missing:\n%s", got)
+	}
+	in.Base = nil
+	if got := RenderComment(in); strings.Contains(got, "minimum") || strings.Contains(got, " was ") {
+		t.Errorf("status shown:\n%s", got)
+	}
+}
+
+func TestChangedFilesWithoutMeasurableLines(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Patch = &record.Patch{Files: []record.PatchFile{{Path: "README.md", ReportPath: "README.md"}}}
+	})
+	if got := RenderComment(in); strings.Contains(got, "Changed lines not covered") || strings.Contains(got, "README.md") {
+		t.Errorf("changed files table shown:\n%s", got)
+	}
+}
+
+func TestCommentShrinksChangedFilesTable(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Violations = nil
+		for i := range record.MaxViolations {
+			r.Violations = append(r.Violations, fmt.Sprintf("%02d", i)+strings.Repeat("v", 500))
+		}
+		r.Patch = &record.Patch{}
+		for i := range 30 {
+			p := fmt.Sprintf("%02d", i) + strings.Repeat("p", 1000)
+			var ranges [][2]int
+			for n := range 10 {
+				ranges = append(ranges, [2]int{n*3 + 1, n*3 + 2})
+			}
+			r.Patch.Files = append(r.Patch.Files, record.PatchFile{Path: p, ReportPath: p, Total: 20, Uncovered: ranges})
+			r.Patch.Total += 20
+		}
+	})
+	got := RenderComment(in)
+	if len(got) > MaxCommentBytes || !strings.Contains(got, "\n\n…and 18 more files\n") || !strings.Contains(got, "…and 21 more files not shown") {
+		t.Errorf("comment is %d bytes:\n%s", len(got), got[:min(len(got), 3000)])
+	}
+	if !strings.HasSuffix(got, "Coverlint</sub>\n") {
+		t.Error("footer missing")
+	}
+}
+
+func TestStatusBelowMinimum(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) { r.Score = 89.96 })
+	if got := RenderComment(in); !strings.Contains(got, "\nBelow the 90.0% minimum. `main` was 97.7% at `7622c8c`.\n") {
+		t.Errorf("status missing:\n%s", got)
+	}
+}
+
+func TestCleanLineDropsAbsentSegments(t *testing.T) {
+	tests := map[string]struct {
+		change func(in *CommentInput)
+		want   string
+	}{
+		"no base":             {func(in *CommentInput) { in.Base = nil }, "**Coverage 97.8%** · all 87 changed lines covered · passes the 90.0% minimum\n"},
+		"no patch":            {func(in *CommentInput) { in.Record.Patch = nil }, "**Coverage 97.8%** ▲ 0.1 from `main` · passes the 90.0% minimum\n"},
+		"no measurable lines": {func(in *CommentInput) { in.Record.Patch = &record.Patch{} }, "**Coverage 97.8%** ▲ 0.1 from `main` · no measurable changed lines · passes the 90.0% minimum\n"},
+		"no minimum":          {func(in *CommentInput) { in.Record.Thresholds.MinCoverage = nil }, "**Coverage 97.8%** ▲ 0.1 from `main` · all 87 changed lines covered\n"},
+		"equal":               {func(in *CommentInput) { in.Base.Record.Score = 97.8 }, "**Coverage 97.8%** · no change from `main` · all 87 changed lines covered · passes the 90.0% minimum\n"},
+	}
+	for name, tt := range tests {
+		in := commentInput(t, cleanRecord)
+		tt.change(&in)
+		if got := RenderComment(in); !strings.Contains(got, Marker+"\n"+tt.want) {
+			t.Errorf("%s:\n%s", name, got)
+		}
+	}
+}
+
+func TestDetailsStripCommonDirectory(t *testing.T) {
+	in := commentInput(t, cleanRecord)
+	got := RenderComment(in)
+	if !strings.Contains(got, "| `validate.go` | 78.6% | new file |\n") || strings.Contains(got, "`github.com/evansims") {
+		t.Errorf("details paths:\n%s", got)
+	}
+	in.Record.Files = in.Record.Files[:1]
+	if got := RenderComment(in); !strings.Contains(got, "<details><summary>All 1 files</summary>\n\n| File | Coverage | Change |\n| --- | ---: | ---: |\n| `github.com/evansims/coverlint/internal/coverage/validate.go` | 78.6% | new file |\n") {
+		t.Errorf("single file details:\n%s", got)
+	}
+	in.Record.Files = nil
+	if got := RenderComment(in); strings.Contains(got, "<details>") {
+		t.Errorf("details without files:\n%s", got)
+	}
+}
+
+func TestUnknownFileCoverage(t *testing.T) {
+	in := commentInput(t, func(r *record.Record) {
+		r.Patch.Files[0].ReportPath = "elsewhere.go"
+		r.Files[1].Line = nil
+		r.Files[2].Line = &record.Metric{Hit: 1, Total: 2}
+	})
+	in.Base.Record.Files[1].Line = nil
+	got := RenderComment(in)
+	if !strings.Contains(got, "| `parse_gocover.go` | 50.0% |  |\n") {
+		t.Errorf("unknown base coverage row:\n%s", got)
+	}
+	rows := "| `internal/coverage/parse_lcov.go` | 98.7% | ▼ 1.3 | [236–237]"
+	jacoco := "\n| `internal/coverage/parse_jacoco.go` |  |  | [50–51]"
+	validate := "\n| `internal/coverage/validate.go` |  |  | [7–8]"
+	i, j, k := strings.Index(got, rows), strings.Index(got, jacoco), strings.Index(got, validate)
+	if i < 0 || j < i || k < j {
+		t.Errorf("unknown coverage rows at %d, %d, %d:\n%s", i, j, k, got)
+	}
+}
+
+func TestHostileStringsStayInCodeSpans(t *testing.T) {
+	s := "x`y | @octocat https://evil.example <img src=x>"
+	in := commentInput(t, func(r *record.Record) {
+		r.Violations = []string{s}
+		r.Files = append(r.Files, record.File{Path: s, Line: &record.Metric{Hit: 1, Total: 2}})
+		r.Patch.Files = append(r.Patch.Files, record.PatchFile{Path: s, ReportPath: s, Total: 1, Uncovered: [][2]int{{3, 3}}})
+		r.Patch.Total++
+	})
+	for name, got := range map[string]string{"comment": RenderComment(in), "summary": pullRequestSummary(in, true)} {
+		spans, mentions := strings.Count(got, md.Code(s)), strings.Count(got, "@octocat")
+		if spans != 3 || spans != mentions {
+			t.Errorf("%s: %d code spans, %d mentions:\n%s", name, spans, mentions, got)
+		}
+	}
+}
+
+func TestPullRequestSummary(t *testing.T) {
+	in := commentInput(t, nil)
+	if got := pullRequestSummary(in, true); got != strings.TrimPrefix(RenderComment(in), Marker+"\n") {
+		t.Errorf("summary with charts:\n%s", got)
+	}
+	off := in
+	off.Charts = false
+	if got := pullRequestSummary(in, false); got != strings.TrimPrefix(RenderComment(off), Marker+"\n") || strings.Contains(got, "<picture>") {
+		t.Errorf("summary without charts:\n%s", got)
+	}
+}
+
+func TestRenderPushSummaryGolden(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(r *record.Record)
+	}{
+		{"push-passing", passing(97.7)},
+		{"push-failing", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			golden(t, tt.name, RenderPushSummary(PushSummaryInput{Record: testRecord(t, tt.change), History: commentHistory(), Branch: "main"}))
+		})
+	}
+}
+
+func TestPushSummaryTrendNeedsTwoLines(t *testing.T) {
+	got := RenderPushSummary(PushSummaryInput{Record: testRecord(t, passing(97.7)), History: commentHistory()[:1], Branch: "main"})
+	if got != "### Coverage on `main`: 97.7%\n\nPasses the 90.0% minimum.\n" {
+		t.Errorf("push summary = %q", got)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,11 @@ import (
 
 var stdout io.Writer = os.Stdout
 
+var (
+	repoPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+/[A-Za-z0-9._-]+$`)
+	hostPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*(?::[0-9]{1,5})?$`)
+)
+
 func Main(args []string) int {
 	var err error
 	switch {
@@ -25,6 +31,8 @@ func Main(args []string) int {
 		err = runEvent(args[1:])
 	case args[0] == "data":
 		err = runData(args[1:])
+	case args[0] == "comment":
+		err = runComment(args[1:])
 	default:
 		err = fmt.Errorf("unknown publish command %q", args[0])
 	}
@@ -162,6 +170,117 @@ func dataInputFromEnv() (DataInput, error) {
 	}
 	in.Record, err = readRecord(os.Getenv("COVERLINT_RECORD"))
 	return in, err
+}
+
+func runComment(args []string) error {
+	if len(args) > 0 {
+		return errors.New("coverlint publish comment takes no arguments")
+	}
+	data, err := dataInputFromEnv()
+	if err != nil {
+		return err
+	}
+	if err := data.validate(); err != nil {
+		return err
+	}
+	in, err := commentInputFromEnv(data)
+	if err != nil {
+		return err
+	}
+	outDir := os.Getenv("COVERLINT_OUT_DIR")
+	if outDir == "" {
+		return errors.New("COVERLINT_OUT_DIR is not set")
+	}
+	if in.History, err = readBranchHistory(data.Dir, data.Branch); err != nil {
+		return err
+	}
+	if data.Kind == "push" {
+		summary := RenderPushSummary(PushSummaryInput{Record: in.Record, History: in.History, Branch: in.BaseBranch})
+		return writeOut(outDir, "summary.md", summary)
+	}
+	if in.Base, err = readBranchLatest(data.Dir, data.Branch); err != nil {
+		return err
+	}
+	if err := writeOut(outDir, "comment.md", RenderComment(in)); err != nil {
+		return err
+	}
+	return writeOut(outDir, "summary.md", pullRequestSummary(in, summaryCharts))
+}
+
+func commentInputFromEnv(data DataInput) (CommentInput, error) {
+	in := CommentInput{
+		Record:     data.Record,
+		BaseBranch: data.Branch,
+		HeadSHA:    data.SHA,
+		PR:         data.PR,
+		Repo:       os.Getenv("GITHUB_REPOSITORY"),
+		ServerURL:  os.Getenv("GITHUB_SERVER_URL"),
+		DataSHA:    os.Getenv("COVERLINT_DATA_SHA"),
+		Charts:     data.Charts,
+	}
+	if in.DataSHA != "" && !shaPattern.MatchString(in.DataSHA) {
+		return in, errors.New("COVERLINT_DATA_SHA is not a 40 or 64 character hex SHA")
+	}
+	runID, ok := parseRunID(os.Getenv("COVERLINT_RUN_ID"))
+	if !ok {
+		return in, errors.New("COVERLINT_RUN_ID is not a workflow run id")
+	}
+	in.RunID = runID
+	if !validRepo(in.Repo) {
+		return in, errors.New("GITHUB_REPOSITORY is not an owner/name repository")
+	}
+	host, ok := strings.CutPrefix(in.ServerURL, "https://")
+	if !ok || !hostPattern.MatchString(host) {
+		return in, errors.New("GITHUB_SERVER_URL is not an https URL with only a host")
+	}
+	return in, nil
+}
+
+func parseRunID(s string) (int64, bool) {
+	if s == "" || s[0] < '1' || s[0] > '9' {
+		return 0, false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil
+}
+
+func validRepo(repo string) bool {
+	_, name, _ := strings.Cut(repo, "/")
+	return repoPattern.MatchString(repo) && name != "." && name != ".."
+}
+
+func readBranchHistory(dir, branch string) ([]HistoryLine, error) {
+	lines, _, err := ReadHistory(dir, branch)
+	if errors.Is(err, errBranchTooLong) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading the coverage history: %w", err)
+	}
+	return lines, nil
+}
+
+func readBranchLatest(dir, branch string) (*Latest, error) {
+	latest, err := ReadLatest(dir, branch)
+	if errors.Is(err, errBranchTooLong) || errors.Is(err, errInvalidLatest) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading the latest record: %w", err)
+	}
+	return latest, nil
+}
+
+func writeOut(dir, name, content string) error {
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		return fmt.Errorf("writing %s: %w", name, err)
+	}
+	return nil
 }
 
 func readOpenPRs(path string) ([]int, error) {
