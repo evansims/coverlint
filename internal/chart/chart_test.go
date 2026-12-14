@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,15 @@ func series(values ...float64) []Point {
 	points := make([]Point, len(values))
 	for i, v := range values {
 		points[i] = Point{At: start.AddDate(0, 0, i), Value: v}
+	}
+	return points
+}
+
+func sameDay(values ...float64) []Point {
+	start := time.Date(2026, 12, 14, 1, 0, 0, 0, time.UTC)
+	points := make([]Point, len(values))
+	for i, v := range values {
+		points[i] = Point{At: start.Add(time.Duration(i) * 3 * time.Hour), Value: v}
 	}
 	return points
 }
@@ -87,6 +97,7 @@ func goldenCases() map[string]Spec {
 		"two-points":  {Branch: "main", Points: series(80.2, 83.5), PR: 84.0},
 		"low":         {Branch: "main", Points: series(lowValues()...), PR: 60, Min: minimum(50)},
 		"long-branch": {Branch: "release/<2026-12>&hotfix-for-coverage-ui", Points: series(fullValues()...), PR: 100.0, Min: minimum(90)},
+		"same-day":    {Branch: "main", Points: sameDay(93.4, 95.1, 94.8, 97.7, 97.7), PR: 96.7, Min: minimum(90)},
 	}
 }
 
@@ -211,6 +222,35 @@ func TestRenderFractionalMinimum(t *testing.T) {
 	got := string(Render(Spec{Branch: "main", Points: series(90, 95), PR: 96, Min: minimum(92.5)}, Light))
 	if !strings.Contains(got, ">92.5% minimum</text>") {
 		t.Errorf("fractional minimum label missing from output:\n%s", got)
+	}
+}
+
+func TestRenderDateLabels(t *testing.T) {
+	at := func(day, hour int) Point {
+		return Point{At: time.Date(2026, 12, day, hour, 0, 0, 0, time.UTC), Value: 90}
+	}
+	tests := []struct {
+		name   string
+		points []Point
+		want   []string
+	}{
+		{"all on one day", []Point{at(14, 1), at(14, 9), at(14, 17)}, []string{"start Dec 14"}},
+		{"first and middle on one day", []Point{at(13, 1), at(13, 9), at(14, 17)}, []string{"start Dec 13", "end Dec 14"}},
+		{"middle and last on one day", []Point{at(13, 1), at(14, 9), at(14, 17)}, []string{"start Dec 13", "middle Dec 14"}},
+		{"three days", []Point{at(12, 1), at(13, 9), at(14, 17)}, []string{"start Dec 12", "middle Dec 13", "end Dec 14"}},
+	}
+	label := regexp.MustCompile(`<text x="[^"]*" y="` + num(dateY) + `" font-size="11" fill="[^"]*" text-anchor="(\w+)">([^<]*)</text>`)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Render(Spec{Branch: "main", Points: tt.points, PR: 90}, Light)
+			var labels []string
+			for _, m := range label.FindAllSubmatch(got, -1) {
+				labels = append(labels, string(m[1])+" "+string(m[2]))
+			}
+			if strings.Join(labels, ", ") != strings.Join(tt.want, ", ") {
+				t.Errorf("%d date labels %q, want %d %q", len(labels), labels, len(tt.want), tt.want)
+			}
+		})
 	}
 }
 
