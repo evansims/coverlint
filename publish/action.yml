@@ -1,0 +1,220 @@
+name: 'Coverlint Publish'
+description: 'Publish coverage history, badges and a pull request comment from the record a Coverlint run uploaded. Runs in a workflow_run workflow with contents: write, pull-requests: write and actions: read.'
+author: 'evansims'
+
+inputs:
+  branch:
+    description: 'Branch that holds coverage history, badges and pull request charts. Created as an orphan branch when it does not exist.'
+    required: false
+    default: 'coverlint'
+  charts:
+    description: 'Show trend charts in the pull request comment: true or false. Defaults to true.'
+    required: false
+  comment:
+    description: 'Post or update the pull request comment (default: true)'
+    required: false
+    default: 'true'
+  token:
+    description: 'Token that reads the triggering run''s artifacts, pushes the data branch and writes the pull request comment. Needs actions: read, contents: write and pull-requests: write.'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  data-sha:
+    description: 'Commit on the data branch that holds this run''s files, empty when nothing was published'
+    value: ${{ steps.publish.outputs.data-sha }}
+  comment-file:
+    description: 'Path to the pull request comment Markdown, set on pull request runs'
+    value: ${{ steps.publish.outputs.comment-file }}
+  summary-file:
+    description: 'Path to the job summary Markdown'
+    value: ${{ steps.publish.outputs.summary-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install coverlint
+      id: install
+      shell: bash
+      run: bash "${GITHUB_ACTION_PATH//\\//}/../scripts/install.sh"
+
+    - name: Read the triggering run
+      id: event
+      shell: bash
+      env:
+        COVERLINT_BINARY: ${{ steps.install.outputs.binary }}
+      run: |
+        if ! command -v gh > /dev/null 2>&1; then
+          echo "::error::the publish action needs the GitHub CLI (gh), which GitHub-hosted runners include"
+          exit 1
+        fi
+        if [[ -n "${COVERLINT_TEST_FIXTURE:-}" ]]; then
+          export GITHUB_EVENT_PATH="${COVERLINT_TEST_FIXTURE}/event.json" GITHUB_REPOSITORY=evansims/coverlint
+        fi
+        "$COVERLINT_BINARY" publish event
+
+    - name: Check the pushed ref is a branch
+      id: branch
+      if: steps.event.outputs.proceed == 'true' && steps.event.outputs.kind == 'push'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        HEAD_BRANCH: ${{ steps.event.outputs.head-branch }}
+        HEAD_REF_PATH: ${{ steps.event.outputs.head-ref-path }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        status=0
+        branch_exists "$HEAD_REF_PATH" || status=$?
+        case $status in
+          0) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+          1) annotate notice "${HEAD_BRANCH} is not a branch of this repository, nothing to publish" ;;
+          *) exit 1 ;;
+        esac
+
+    - name: Find the coverage record
+      id: artifact
+      if: steps.event.outputs.proceed == 'true' && (steps.event.outputs.kind != 'push' || steps.branch.outputs.exists == 'true')
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        RUN_ID: ${{ steps.event.outputs.run-id }}
+        RUN_ATTEMPT: ${{ steps.event.outputs.run-attempt }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        if [[ -n "${COVERLINT_TEST_FIXTURE:-}" ]]; then
+          echo "dir=${COVERLINT_TEST_FIXTURE}" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        name=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" -f per_page=100 --paginate \
+          --jq '.artifacts[] | select(.expired | not) | .name' | select_record_artifact "$RUN_ATTEMPT")
+        if [[ -z "$name" ]]; then
+          echo "::notice::the triggering run recorded no coverage"
+          exit 0
+        fi
+        dir=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-record.XXXXXX")
+        echo "name=${name}" >> "$GITHUB_OUTPUT"
+        echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+
+    - name: Download the coverage record
+      if: steps.event.outputs.proceed == 'true' && steps.artifact.outputs.name != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: ${{ steps.artifact.outputs.name }}
+        run-id: ${{ steps.event.outputs.run-id }}
+        github-token: ${{ inputs.token }}
+        path: ${{ steps.artifact.outputs.dir }}
+
+    - name: Check the coverage record
+      id: record
+      if: steps.event.outputs.proceed == 'true' && steps.artifact.outputs.dir != ''
+      shell: bash
+      env:
+        RECORD_DIR: ${{ steps.artifact.outputs.dir }}
+      run: |
+        record="${RECORD_DIR}/coverlint-record.json"
+        if [[ -L "$record" || ! -f "$record" ]]; then
+          echo "::error::the coverage record artifact has no coverlint-record.json regular file"
+          exit 1
+        fi
+        echo "path=${record}" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the data branch
+      id: data
+      if: steps.event.outputs.proceed == 'true' && steps.record.outputs.path != ''
+      shell: bash
+      env:
+        COVERLINT_TOKEN: ${{ inputs.token }}
+        COVERLINT_DATA_BRANCH: ${{ inputs.branch }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        export COVERLINT_REMOTE="${COVERLINT_TEST_REMOTE:-${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git}"
+        dir=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-data.XXXXXX")
+        data_checkout "$dir"
+        echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+
+    - name: Find the pull request
+      id: pr
+      if: steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != '' && steps.event.outputs.kind == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        HEAD_OWNER: ${{ steps.event.outputs.head-owner }}
+        HEAD_BRANCH: ${{ steps.event.outputs.head-branch }}
+        HEAD_SHA: ${{ steps.event.outputs.head-sha }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        match=$(find_pull_request "$HEAD_OWNER" "$HEAD_BRANCH" "$HEAD_SHA")
+        if [[ -z "$match" ]]; then
+          echo "::notice::no open pull request has the tested commit as its head, nothing to publish"
+          exit 0
+        fi
+        read -r number base <<< "$match"
+        echo "number=${number}" >> "$GITHUB_OUTPUT"
+        echo "base=${base}" >> "$GITHUB_OUTPUT"
+
+    - name: List open pull requests
+      id: open-prs
+      if: steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != '' && steps.event.outputs.is-default-branch == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        file="$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-prs.XXXXXX")/open-prs"
+        if list_open_prs "$file"; then
+          echo "file=${file}" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning::Could not list the open pull requests, so charts of closed pull requests were kept"
+        fi
+
+    - name: Publish coverage data
+      id: publish
+      if: steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != '' && (steps.event.outputs.kind == 'push' || steps.pr.outputs.number != '')
+      shell: bash
+      env:
+        COVERLINT_BINARY: ${{ steps.install.outputs.binary }}
+        COVERLINT_DATA_BRANCH: ${{ inputs.branch }}
+        COVERLINT_DATA_DIR: ${{ steps.data.outputs.dir }}
+        COVERLINT_RECORD: ${{ steps.record.outputs.path }}
+        COVERLINT_KIND: ${{ steps.event.outputs.kind }}
+        COVERLINT_BRANCH: ${{ steps.event.outputs.kind == 'push' && steps.event.outputs.head-branch || steps.pr.outputs.base }}
+        COVERLINT_DEFAULT_BRANCH: ${{ steps.event.outputs.default-branch }}
+        COVERLINT_SHA: ${{ steps.event.outputs.head-sha }}
+        COVERLINT_AT: ${{ steps.event.outputs.at }}
+        COVERLINT_PR: ${{ steps.pr.outputs.number }}
+        COVERLINT_CHARTS: ${{ inputs.charts != '' && inputs.charts || steps.event.outputs.charts-default }}
+        COVERLINT_RUN_ID: ${{ steps.event.outputs.run-id }}
+        OPEN_PRS_FILE: ${{ steps.open-prs.outputs.file }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        out=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-out.XXXXXX")
+        export COVERLINT_OUT_DIR="$out"
+        if [[ -n "$OPEN_PRS_FILE" ]]; then
+          export COVERLINT_OPEN_PRS_FILE="$OPEN_PRS_FILE"
+        fi
+        sha=$(data_publish "$COVERLINT_DATA_DIR")
+        COVERLINT_DATA_SHA="$sha" "$COVERLINT_BINARY" publish comment
+        echo "data-sha=${sha}" >> "$GITHUB_OUTPUT"
+        if [[ -f "${out}/comment.md" ]]; then
+          echo "comment-file=${out}/comment.md" >> "$GITHUB_OUTPUT"
+        fi
+        echo "summary-file=${out}/summary.md" >> "$GITHUB_OUTPUT"
+
+    - name: Post the pull request comment
+      if: steps.event.outputs.proceed == 'true' && steps.publish.outputs.comment-file != '' && inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        COVERLINT_TOKEN_IS_DEFAULT: ${{ inputs.token == github.token }}
+        PR_NUMBER: ${{ steps.pr.outputs.number }}
+        COMMENT_FILE: ${{ steps.publish.outputs.comment-file }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        upsert_comment "$PR_NUMBER" "$COMMENT_FILE"
+
+    - name: Write the job summary
+      if: steps.event.outputs.proceed == 'true' && steps.publish.outputs.summary-file != ''
+      shell: bash
+      env:
+        SUMMARY_FILE: ${{ steps.publish.outputs.summary-file }}
+      run: cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"

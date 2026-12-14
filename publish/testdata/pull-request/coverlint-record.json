@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "tool": "v1.5.0",
+  "passed": false,
+  "score": 96.7,
+  "line": {"hit": 1271, "total": 1315},
+  "branch": null,
+  "function": null,
+  "thresholds": {"min_coverage": 90, "min_patch": 80},
+  "violations": ["coverage: changed lines 65.5% < 80.0% required (30 of 87 not covered)"],
+  "files": [
+    {"path": "github.com/evansims/coverlint/internal/coverage/validate.go", "line": {"hit": 11, "total": 14}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/parse_jacoco.go", "line": {"hit": 154, "total": 164}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/parse_gocover.go", "line": {"hit": 88, "total": 92}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/parse_clover.go", "line": {"hit": 116, "total": 120}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/parse_cobertura.go", "line": {"hit": 123, "total": 125}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/parse_lcov.go", "line": {"hit": 150, "total": 152}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/annotations.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/badge.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/baseline.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/config.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/coverage.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/discover.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/errors.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/merge.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/output.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/parser.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/patch.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/sarif.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/suggestions.go", "line": {"hit": 69, "total": 88}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/threshold.go", "line": {"hit": 40, "total": 40}},
+    {"path": "github.com/evansims/coverlint/internal/coverage/types.go", "line": {"hit": 40, "total": 40}}
+  ],
+  "patch": {
+    "covered": 57,
+    "total": 87,
+    "files": [
+      {
+        "path": "internal/coverage/validate.go",
+        "report_path": "github.com/evansims/coverlint/internal/coverage/validate.go",
+        "covered": 15,
+        "total": 21,
+        "uncovered": [[7, 8], [11, 12], [27, 28]]
+      },
+      {
+        "path": "internal/coverage/parse_jacoco.go",
+        "report_path": "github.com/evansims/coverlint/internal/coverage/parse_jacoco.go",
+        "covered": 8,
+        "total": 18,
+        "uncovered": [[50, 51], [78, 79], [115, 116], [153, 154], [207, 208]]
+      },
+      {
+        "path": "internal/coverage/parse_gocover.go",
+        "report_path": "github.com/evansims/coverlint/internal/coverage/parse_gocover.go",
+        "covered": 8,
+        "total": 12,
+        "uncovered": [[46, 47], [88, 89]]
+      },
+      {
+        "path": "internal/coverage/parse_clover.go",
+        "report_path": "github.com/evansims/coverlint/internal/coverage/parse_clover.go",
+        "covered": 8,
+        "total": 12,
+        "uncovered": [[71, 72], [155, 156]]
+      },
+      {
+        "path": "internal/coverage/parse_cobertura.go",
+        "report_path": "github.com/evansims/coverlint/internal/coverage/parse_cobertura.go",
+        "covered": 10,
+        "total": 12,
+        "uncovered": [[56, 57]]
+      },
+      {
+        "path": "internal/coverage/parse_lcov.go",
+        "report_path": "github.com/evansims/coverlint/internal/coverage/parse_lcov.go",
+        "covered": 8,
+        "total": 12,
+        "uncovered": [[236, 237], [264, 265]]
+      }
+    ]
+  }
+}
