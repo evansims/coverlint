@@ -251,13 +251,17 @@ func breakTie(changed []string, tied []scored) (int, bool) {
 	if len(tied) == 1 {
 		return tied[0].file, true
 	}
-	common := len(tied[0].candidate)
-	for _, t := range tied[1:] {
-		common = min(common, commonPrefix(tied[0].candidate, t.candidate))
+	leading := make([][]string, len(tied))
+	for i, t := range tied {
+		leading[i] = t.candidate[:max(0, len(t.candidate)-len(changed))]
+	}
+	common := len(leading[0])
+	for _, l := range leading[1:] {
+		common = min(common, commonPrefix(leading[0], l))
 	}
 	winner := -1
-	for _, t := range tied {
-		if slices.Equal(t.candidate[common:], changed) {
+	for i, t := range tied {
+		if len(leading[i]) == common {
 			if winner >= 0 {
 				return 0, false
 			}
