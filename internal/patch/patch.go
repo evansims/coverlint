@@ -51,6 +51,19 @@ type scored struct {
 	candidate []string
 }
 
+type candidate struct {
+	path  []string
+	reach int
+}
+
+type entryKind int
+
+const (
+	relativeEntry entryKind = iota
+	goProfileEntry
+	absoluteEntry
+)
+
 func Compute(diff []FileDiff, files []FileCoverage, workDir string) Result {
 	matches, ambiguous := match(diff, files, workDir)
 	result := Result{Files: []FileResult{}, Ambiguous: ambiguous}
@@ -125,16 +138,35 @@ func appendToRuns(runs [][2]int, n int) [][2]int {
 
 func match(diff []FileDiff, files []FileCoverage, workDir string) (map[int]int, []string) {
 	base := segments(workDir)
-	candidates := make([][][]string, len(files))
+	owns := make([][]string, len(files))
+	var roots [3][]string
+	var seen [3]bool
+	for i, f := range files {
+		owns[i] = segments(f.Path)
+		if len(owns[i]) == 0 {
+			continue
+		}
+		k, dir := kindOf(f), owns[i][:len(owns[i])-1]
+		if !seen[k] {
+			roots[k], seen[k] = dir, true
+		}
+		roots[k] = roots[k][:commonPrefix(roots[k], dir)]
+	}
+	candidates := make([][]candidate, len(files))
 	byName := make(map[string][]int)
 	for i, f := range files {
-		own := segments(f.Path)
+		own := owns[i]
 		if len(own) == 0 {
 			continue
 		}
-		candidates[i] = [][]string{own}
+		k := kindOf(f)
+		reach := len(roots[k])
+		if k != relativeEntry && reach == 0 {
+			reach = len(own)
+		}
+		candidates[i] = []candidate{{path: own, reach: reach}}
 		if len(base) > 0 && !isAbsolute(f.Path) {
-			candidates[i] = append(candidates[i], append(slices.Clip(base), own...))
+			candidates[i] = append(candidates[i], candidate{path: append(slices.Clip(base), own...), reach: len(base) + reach})
 		}
 		name := own[len(own)-1]
 		byName[name] = append(byName[name], i)
@@ -194,11 +226,22 @@ func match(diff []FileDiff, files []FileCoverage, workDir string) (map[int]int, 
 	return matches, slices.Compact(paths)
 }
 
-func entryScore(changed []string, candidates [][]string) (int, []string) {
+func kindOf(f FileCoverage) entryKind {
+	switch {
+	case len(f.Blocks) > 0:
+		return goProfileEntry
+	case isAbsolute(f.Path):
+		return absoluteEntry
+	default:
+		return relativeEntry
+	}
+}
+
+func entryScore(changed []string, candidates []candidate) (int, []string) {
 	best, bestCandidate := 0, []string(nil)
-	for _, candidate := range candidates {
-		if score := suffixScore(changed, candidate); score > best {
-			best, bestCandidate = score, candidate
+	for _, c := range candidates {
+		if score := suffixScore(changed, c); score > best {
+			best, bestCandidate = score, c.path
 		}
 	}
 	return best, bestCandidate
@@ -232,8 +275,12 @@ func commonPrefix(a, b []string) int {
 	return n
 }
 
-func suffixScore(a, b []string) int {
+func suffixScore(changed []string, c candidate) int {
+	a, b := c.path, changed
 	if len(a) > len(b) {
+		if len(a)-len(b) > c.reach {
+			return 0
+		}
 		a, b = b, a
 	}
 	if slices.Equal(a, b[len(b)-len(a):]) {
