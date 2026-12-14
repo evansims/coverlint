@@ -59,7 +59,7 @@ The same step can also:
 ## Why Coverlint
 
 - **Nothing to sign up for.** Coverlint is one step in your workflow. It reads the report your tests already write, and that report never leaves the runner.
-- **No token to manage.** The action uses no secrets and never reads `GITHUB_TOKEN`, so the check behaves the same on pull requests from forks and from Dependabot, where repository secrets are not available.
+- **No token to manage.** By default the action uses no secrets and never reads `GITHUB_TOKEN`. With `min-patch` set or `record: true`, it uses the job's read-only token for one request on pull request runs: the pull request's diff. Either way the check behaves the same on pull requests from forks and from Dependabot, where repository secrets are not available.
 - **One step for every language.** LCOV, Cobertura, Clover, JaCoCo, and Go cover profiles are parsed by the same action, and a monorepo can merge them into one result.
 - **Runs wherever Actions runs.** It is a single static binary for Linux, macOS, and Windows on x64 and arm64. It needs no container and no language runtime.
 - **A pin that covers the binary.** Pinning the action to a commit SHA also pins the SHA-256 of the binary it downloads. Releases are reproducible, carry SLSA Build Level 3 provenance, and can be [verified independently](#verifying-releases).
@@ -68,14 +68,16 @@ The same step can also:
 
 Codecov and Coveralls are hosted services. Coverlint is an alternative for teams that want a coverage gate without one.
 
-|                                | Coverlint                                                                | Hosted service                                                             |
-| ------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Account with a third party     | None                                                                     | Required                                                                   |
-| Where the coverage report goes | Stays on the runner                                                      | Uploaded to the service                                                    |
-| Credentials                    | None                                                                     | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
-| History                        | Compares against a [stored baseline](#baseline--regression-detection)    | Hosted dashboards and trend charts                                         |
+|                                | Coverlint                                                                                      | Hosted service                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Account with a third party     | None                                                                                           | Required                                                                   |
+| Where the coverage report goes | Stays on the runner                                                                            | Uploaded to the service                                                    |
+| Credentials                    | None                                                                                           | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
+| History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push          | Hosted dashboards and trend charts                                         |
+| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights) | Posted by the service's app or bot                                         |
+| Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                           | A service feature, such as Codecov's patch coverage                        |
 
-A hosted service is the better choice when you want trend charts, a browsable coverage UI, or one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, and a badge without adding a vendor to your pipeline.
+A hosted service is the better choice when you want a browsable coverage UI or one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, and a pull request comment without adding a vendor to your pipeline.
 
 ### Migrating from Codecov or Coveralls
 
@@ -281,6 +283,150 @@ Use separate steps when parts of your project need different bars:
     min-coverage: 90
 ```
 
+### Changed Lines
+
+Set `min-patch` to require a minimum percentage of the lines a pull request changes to be covered by tests:
+
+```yaml
+- uses: evansims/coverlint@v1
+  with:
+    min-coverage: 80
+    min-patch: 80 # fails if fewer than 80% of the changed lines are covered
+```
+
+`min-patch` is checked on `pull_request` events only. On other events it is ignored.
+
+- **Changed lines** are the lines the pull request adds or modifies. Deleted lines and unchanged context do not count.
+- **Matching files.** A file in the diff matches a report entry when one path ends with the other, compared by whole path segments, after `\` separators are read as `/`. A relative report path is also tried with `working-directory` in front of it. The longest match wins. A file that cannot be matched to a single entry is left out and named in the job summary. A changed file with no report entry, such as documentation, is ignored.
+- **Covered lines.** For LCOV, Cobertura, Clover, and JaCoCo, a changed line with a hit count above zero is covered, a line with a count of zero is not, and a line the report does not list is not executable and does not count. For Go cover profiles, a changed line is covered when any block spanning it ran, not covered when every block spanning it has a count of zero, and does not count when no block spans it.
+- A pull request with no measurable changed lines passes.
+
+When the changed lines fall short, the step fails:
+
+```text
+coverage: changed lines 65.5% < 80.0% required (30 of 87 not covered)
+```
+
+The job summary gains a Changed lines section with the uncovered ranges of each file, and up to 10 of those ranges are annotated, within the `annotations` setting, so they show in the pull request's Files changed tab. The `patch` output carries the result as JSON.
+
+The action reads the pull request's diff from the GitHub API with the `token` input, which defaults to the job's `GITHUB_TOKEN`. The permissions it needs depend on the commit you check out:
+
+| Checked-out commit                                                               | Permissions                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------ |
+| The pull request's merge commit, the `actions/checkout` default                  | `contents: read`                           |
+| The pull request's head commit, `ref: ${{ github.event.pull_request.head.sha }}` | `contents: read` and `pull-requests: read` |
+
+When the checked-out commit is neither, or GitHub does not return the diff (it may be too large, or the token may lack a permission), changed-line coverage is skipped with a warning and `min-patch` does not fail the step.
+
+## Coverage Insights
+
+Coverlint can keep coverage history in your own repository and post one comment on each pull request with its coverage, a trend chart, and the changed lines that tests miss. It takes two workflows: your test workflow records each run, and a second workflow publishes it. No data leaves your repository.
+
+In your test workflow, set `record: true` on the Coverlint step:
+
+```yaml
+- uses: evansims/coverlint@v1
+  with:
+    min-coverage: 90
+    min-patch: 80
+    record: true
+```
+
+The step uploads a record of the run as a workflow artifact, whether its checks pass or fail. The test job needs only `contents: read`, plus `pull-requests: read` if you check out the pull request's head commit (see [Changed Lines](#changed-lines)).
+
+Then add a workflow that runs when your test workflow completes. Set `workflows` to your test workflow's `name`:
+
+```yaml
+name: Coverage
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    concurrency:
+      group: coverlint-publish
+      queue: max
+    steps:
+      - uses: evansims/coverlint/publish@v1
+```
+
+The publish job needs three permissions:
+
+| Permission             | Why                                                          |
+| ---------------------- | ------------------------------------------------------------ |
+| `actions: read`        | Download the record from the run that triggered the workflow |
+| `contents: write`      | Push the data branch                                         |
+| `pull-requests: write` | Post or update the pull request comment                      |
+
+The concurrency group stops two publish runs from pushing the data branch at the same time or out of order, and `queue: max` keeps waiting runs instead of cancelling them.
+
+If your organization allows only selected actions, allow `actions/upload-artifact` (used by `record`) and `actions/download-artifact` (used by the publish action).
+
+### What Gets Published
+
+- A push records the branch's totals in its history and keeps its latest record. A push to the default branch also removes the chart images of pull requests that are no longer open and, when its checks passed, updates the badge and the baseline.
+- A pull request run updates the pull request's comment and its chart images. It writes nothing else.
+- A run that recorded nothing publishes nothing, and the publish job still succeeds. This happens when `record` is off, or when the test job failed before the Coverlint step uploaded its record.
+- A run with two records is an error. Coverlint publishes one record per run: merge the reports and run Coverlint once, or set `record: true` on a single step.
+
+Everything is stored on a data branch, `coverlint` by default, which the publish action creates when it does not exist:
+
+| Path                                               | Contents                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `README.md`                                        | Says that the branch is generated and not to edit it by hand                   |
+| `coverage.svg`                                     | Badge for the default branch                                                   |
+| `coverage.json`                                    | [shields.io](https://shields.io) endpoint JSON for the default branch          |
+| `coverage-baseline.json`                           | Baseline for the `baseline` input                                              |
+| `branches/<branch>/history.jsonl`                  | One line of totals per recorded push to that branch                            |
+| `branches/<branch>/latest.json`                    | The latest record for that branch, which pull request comments compare against |
+| `pulls/<number>/trend-light.svg`, `trend-dark.svg` | The pull request's trend chart, in light and dark                              |
+
+Branch names are escaped so that each one maps to a single directory. The badge URLs in [Coverage Badges](#coverage-badges) and the baseline URL in [Baseline & Regression Detection](#baseline--regression-detection) read from the same files, so they work with the publish action unchanged.
+
+### The Pull Request Comment
+
+Each pull request gets one comment, which later runs edit in place. The publish action finds it by a hidden `<!-- coverlint -->` marker at its start. With the default token, only the action's own comment is ever edited.
+
+When a pull request fails a check, leaves changed lines uncovered, or lowers the score, the comment opens with the result. This one is from a pull request that failed `min-patch`:
+
+```markdown
+### Coverage 96.7% ▼ 1.0 from `main`
+
+> [!CAUTION]
+> `coverage: changed lines 65.5% < 80.0% required (30 of 87 not covered)`
+
+Passes the 90.0% minimum. `main` was 97.7% at `7622c8c`.
+```
+
+It goes on with a trend chart of the last 30 recorded commits on the base branch and the pull request's score, a table of changed files with links to their uncovered lines, and every file's coverage in a collapsed block. The chart appears once the base branch has at least two recorded pushes. A pull request that passes, covers every changed line, and keeps the score gets a one-line comment.
+
+Charts are on by default. `charts: false` gives a text-only comment and stores no images. `comment: false` posts no comment. Either way, the publish job's summary shows the same content as the comment.
+
+### Security
+
+- The test job, which runs the pull request's code, holds no write token: it needs only read permissions. The write permissions belong to the `workflow_run` workflow, which GitHub always runs from the workflow file on your default branch.
+- The record carries no identity. It names no repository, pull request, commit, or branch, and the publish action takes those from the `workflow_run` event and the GitHub API.
+- A pull request can make its own comment show false numbers, and nothing else. A pull request run writes only that pull request's chart images and comment, never the history, the badge, or the baseline.
+- A ruleset or branch protection that covers the data branch must let GitHub Actions push to it. Otherwise the publish job fails and says so.
+- The `workflow_run` workflow starts working once it is on your default branch, so it does not run for the pull request that adds it.
+- The publish action needs the GitHub CLI (`gh`). GitHub-hosted runners include it.
+
+### Publish Inputs
+
+| Input     | Description                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`  | Branch that holds coverage history, badges, and pull request charts. Created as an orphan branch when it does not exist (default: `coverlint`)                                                                      |
+| `charts`  | Show trend charts in the pull request comment: `true` or `false` (default: `true`)                                                                                                                                  |
+| `comment` | Post or update the pull request comment (default: `true`)                                                                                                                                                           |
+| `token`   | Token that reads the triggering run's artifacts, pushes the data branch, and writes the pull request comment. Needs `actions: read`, `contents: write`, and `pull-requests: write` (default: `${{ github.token }}`) |
+
 ## Monorepo
 
 Combine coverage from multiple languages in one step — you'll get a job summary that breaks down each format with a combined total. Use YAML block scalars (`|`) to pass multiple values:
@@ -312,6 +458,8 @@ You don't need to specify `format` or `path` — coverlint can figure both out. 
 | `jacoco`    | `build/reports/jacoco/test/jacocoTestReport.xml`, `target/site/jacoco/jacoco.xml`, `jacoco.xml` |
 
 ## Baseline & Regression Detection
+
+[Coverage Insights](#coverage-insights) keeps `coverage-baseline.json` up to date on the `coverlint` branch for you, and the recipe below does the same with a workflow you maintain yourself.
 
 Catch coverage regressions before they land, and fail a pull request when coverage drops. Pass a previous run's baseline as JSON and set `min-delta` to control how far the score can drop — `0` fails on any decrease, `-2` allows up to a 2-point drop. Skip `baseline` entirely if you don't need delta comparison yet.
 
@@ -431,6 +579,8 @@ Results are capped at 500 by default. For large codebases, lower the cap to stay
 
 ## PR Comments
 
+[Coverage Insights](#coverage-insights) posts a fuller comment that also works on pull requests from forks and Dependabot, and the recipe below posts a one-line comment from your test workflow.
+
 Give reviewers coverage context without leaving the PR. Use the `results` output to post a summary comment:
 
 ```yaml
@@ -477,6 +627,8 @@ jobs:
 ```
 
 ## Coverage Badges
+
+[Coverage Insights](#coverage-insights) writes the same `coverage.svg` and `coverage.json` to the `coverlint` branch, so the badge URLs below work with either setup.
 
 Show live coverage in your README — no external services or secrets needed:
 
@@ -572,7 +724,10 @@ Prefer [shields.io](https://shields.io) styling? Use `badge-json` instead:
 | `annotations`       | Annotation output: `true` (default), `false`, or a max count                                           |
 | `baseline`          | JSON string of previous baseline data for delta comparison                                             |
 | `min-delta`         | Minimum allowed score change (e.g. `0` = no regression, `-2` = max 2pt drop). Ignored without `baseline` |
+| `min-patch`         | Minimum percentage (0-100) of [changed lines](#changed-lines) covered by tests. Checked on `pull_request` events only |
 | `sarif`             | SARIF output: `true` (default max 500 results), `false`, or a number (default: `false`)                |
+| `record`            | Upload a record of this run as a workflow artifact for the [publish action](#coverage-insights) (default: `false`) |
+| `token`             | Token used to fetch the pull request diff when `min-patch` is set or `record` is `true`. Needs `contents: read`, and `pull-requests: read` when the head commit is checked out (default: `${{ github.token }}`) |
 
 ## Outputs
 
@@ -584,6 +739,7 @@ Prefer [shields.io](https://shields.io) styling? Use `badge-json` instead:
 | `badge-json` | Coverage badge as [shields.io](https://shields.io) endpoint JSON           |
 | `baseline`   | Current run's baseline as JSON — store and feed back as the `baseline` input next run |
 | `sarif`      | SARIF JSON for uploading to GitHub Code Scanning                           |
+| `patch`      | Changed-line coverage as JSON, set when the pull request diff was read, e.g. `{"covered":57,"total":87,"percent":65.5,"files":[…]}` |
 
 <details>
 <summary><strong>Example <code>results</code> output</strong></summary>
@@ -640,6 +796,7 @@ The examples in this README use `@v1` for brevity. To pin the current release:
 
 ```yaml
 - uses: evansims/coverlint@a4ca0bfc82b6032da044c55c19a9db4ce20b492b # v1.4.3
+- uses: evansims/coverlint/publish@a4ca0bfc82b6032da044c55c19a9db4ce20b492b # v1.4.3
 ```
 
 A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. All releases use [immutable tags](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
@@ -667,7 +824,7 @@ slsa-verifier verify-artifact coverlint_linux_amd64 \
   --source-tag "$tag"
 ```
 
-Release builds are reproducible. From a checkout of a release tag, `./release.sh --digests` rebuilds every platform binary and prints the SHA-256 digests that `action.yml` pins for that release.
+Release builds are reproducible. From a checkout of a release tag, `./release.sh --digests` rebuilds every platform binary and prints the SHA-256 digests that `scripts/install.sh` pins for that release.
 
 ## Contributing
 
