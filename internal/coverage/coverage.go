@@ -278,7 +278,7 @@ func Run() error {
 
 	if inp.Record {
 		if err := saveRecord(inp.RecordDir, buildRecord(inp, cr, combined, patchResult)); err != nil {
-			annotator.Emit("warning", fmt.Sprintf("coverage record skipped: %v", err))
+			annotator.Emit("warning", err.Error())
 		}
 	}
 
