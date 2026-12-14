@@ -43,6 +43,7 @@ When a target fails, Go writes the input to the package's `testdata/fuzz` direct
 - `action.yml` is the composite action. It installs the release binary, fetches the pull request diff when `min-patch` or `record` needs it, runs the binary, and uploads the record.
 - `scripts/install.sh` downloads the release binary for the runner and verifies it against the SHA-256 digests pinned in the script. Both actions run it.
 - `scripts/changelog.sh` checks the structure of `CHANGELOG.md` and moves its Unreleased entries under a new version. `release.sh` runs it, and CI runs its tests (`scripts/changelog_test.sh`).
+- `scripts/release_test.sh` tests the checks `release.sh` makes before it asks to proceed, in throwaway clones. CI runs it.
 - `publish/` holds the publish action: its `action.yml`, the shell functions it uses (`publish.sh`), and their tests (`publish_test.sh`), which CI runs.
 
 ### Trying a Change
@@ -66,7 +67,7 @@ To run the action itself against a local build, set `COVERLINT_TEST_BINARY` to t
 
 ## Releases
 
-Maintainers cut releases with `release.sh`. It moves the entries under `[Unreleased]` in `CHANGELOG.md` under the new version in the release commit, and it refuses to release when there are none. Release binaries are reproducible, and their SHA-256 digests are pinned in `scripts/install.sh` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
+Maintainers cut releases with `release.sh`. It runs only on `main`, level with `origin/main`. It moves the entries under `[Unreleased]` in `CHANGELOG.md` under the new version in the release commit, and it refuses to release when there are none. Release binaries are reproducible, and their SHA-256 digests are pinned in `scripts/install.sh` at the release commit. You can rebuild them and print the digests with `./release.sh --digests`.
 
 ## License
 

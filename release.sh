@@ -146,8 +146,27 @@ if ! command -v go &>/dev/null; then
   exit 1
 fi
 
+if [[ "$branch" != "main" ]]; then
+  if [[ -z "$branch" ]]; then
+    echo "Error: releases are cut from main (HEAD is detached)" >&2
+  else
+    echo "Error: releases are cut from main (you are on '${branch}')" >&2
+  fi
+  exit 1
+fi
+
 if ! git diff --quiet HEAD 2>/dev/null; then
   echo "Error: working tree has uncommitted changes" >&2
+  exit 1
+fi
+
+if ! git fetch --quiet origin main; then
+  echo "Error: could not fetch main from origin" >&2
+  exit 1
+fi
+
+if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+  echo "Error: main is not level with origin/main (local $(git rev-parse --short HEAD), origin $(git rev-parse --short origin/main)); pull or push first" >&2
   exit 1
 fi
 

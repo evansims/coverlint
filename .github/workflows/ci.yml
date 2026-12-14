@@ -31,6 +31,7 @@ jobs:
       - run: go test -race -cover ./...
       - run: bash publish/publish_test.sh
       - run: bash scripts/changelog_test.sh
+      - run: bash scripts/release_test.sh
 
   lint:
     runs-on: ubuntu-latest
