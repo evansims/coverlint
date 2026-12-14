@@ -1,0 +1,28 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "id": 49160000404,
+    "run_attempt": 1,
+    "event": "pull_request",
+    "conclusion": "skipped",
+    "head_sha": "1f2e3d4c5b6a79881726354453627180a9b8c7d6",
+    "head_branch": "docs/readme",
+    "created_at": "2026-12-13T22:45:00Z",
+    "pull_requests": [
+      {
+        "number": 47
+      }
+    ],
+    "head_repository": {
+      "full_name": "evansims/coverlint",
+      "owner": {
+        "login": "evansims"
+      }
+    }
+  },
+  "repository": {
+    "full_name": "evansims/coverlint",
+    "default_branch": "main",
+    "private": false
+  }
+}

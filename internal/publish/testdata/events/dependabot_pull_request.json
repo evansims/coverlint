@@ -1,0 +1,28 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "id": 49160000202,
+    "run_attempt": 1,
+    "event": "pull_request",
+    "conclusion": "success",
+    "head_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+    "head_branch": "dependabot/github_actions/actions-abc",
+    "created_at": "2026-12-13T21:02:33Z",
+    "pull_requests": [
+      {
+        "number": 46
+      }
+    ],
+    "head_repository": {
+      "full_name": "evansims/coverlint",
+      "owner": {
+        "login": "evansims"
+      }
+    }
+  },
+  "repository": {
+    "full_name": "evansims/coverlint",
+    "default_branch": "main",
+    "private": false
+  }
+}
