@@ -283,12 +283,10 @@ func blockMessage(startLine, endLine int) string {
 // parseBlockRange parses a gocover block key like "file.go:5.1,10.1" and returns
 // startLine=5 and endLine=10.
 func parseBlockRange(key string) (startLine, endLine int, err error) {
-	// Find the last ":" separator
-	lastColon := strings.LastIndex(key, ":")
-	if lastColon < 0 {
-		return 0, 0, fmt.Errorf("no colon in block key %q", key)
+	rangeStr := key
+	if lastColon := strings.LastIndex(key, ":"); lastColon >= 0 {
+		rangeStr = key[lastColon+1:]
 	}
-	rangeStr := key[lastColon+1:]
 
 	parts := strings.SplitN(rangeStr, ",", 2)
 	if len(parts) != 2 {

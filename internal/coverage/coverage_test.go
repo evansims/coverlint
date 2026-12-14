@@ -2,6 +2,7 @@ package coverage
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -709,12 +710,47 @@ func TestRunWithSARIFGocover(t *testing.T) {
 		t.Fatalf("Run() with SARIF gocover returned error: %v", err)
 	}
 
-	output, _ := os.ReadFile(outputFile)
-	content := string(output)
-
-	if !strings.Contains(content, "sarif") {
-		t.Error("output should contain SARIF data for gocover")
+	output, err := os.ReadFile(outputFile)
+	if err != nil {
+		t.Fatal(err)
 	}
+
+	var doc SARIFDocument
+	if err := json.Unmarshal([]byte(outputValue(t, string(output), "sarif")), &doc); err != nil {
+		t.Fatalf("unmarshal sarif output: %v", err)
+	}
+	if len(doc.Runs) != 1 {
+		t.Fatalf("got %d runs, want 1", len(doc.Runs))
+	}
+	results := doc.Runs[0].Results
+	if len(results) != 2 {
+		t.Fatalf("got %d results, want 2", len(results))
+	}
+	for i, want := range []int{14, 24} {
+		region := results[i].Locations[0].PhysicalLocation.Region
+		if region == nil || region.StartLine != want {
+			t.Errorf("result %d region = %+v, want start line %d", i, region, want)
+		}
+	}
+}
+
+func outputValue(t *testing.T, content, name string) string {
+	t.Helper()
+	prefix := name + "<<"
+	start := strings.Index(content, prefix)
+	if start < 0 {
+		t.Fatalf("output %q not found", name)
+	}
+	rest := content[start+len(prefix):]
+	delimiter, body, ok := strings.Cut(rest, "\n")
+	if !ok {
+		t.Fatalf("output %q has no body", name)
+	}
+	value, _, ok := strings.Cut(body, "\n"+delimiter+"\n")
+	if !ok {
+		t.Fatalf("output %q has no closing delimiter", name)
+	}
+	return value
 }
 
 func TestRunPassedWithAllMetrics(t *testing.T) {

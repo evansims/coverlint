@@ -164,6 +164,7 @@ func TestParseBlockRange(t *testing.T) {
 		{"file.go:5.1,10.1", 5, 10, false},
 		{"pkg/handler.go:15.3,20.8", 15, 20, false},
 		{"a.go:1.1,1.1", 1, 1, false},
+		{"14.40,16.2", 14, 16, false},
 		{"invalid", 0, 0, true},
 		{"file.go:bad", 0, 0, true},
 		{"file.go:5.1", 0, 0, true},            // missing comma
