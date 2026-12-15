@@ -688,55 +688,6 @@ The output holds at most 500 results by default, taken in path order, so files t
 
 Each result names its file as the coverage file writes it, with a leading `/` removed, and Code Scanning reads that as a path from the repository root. A Go cover profile names files by import path (`github.com/you/repo/pkg/a.go`) and some tools write absolute paths, and neither is a path from the repository root. In a run that combines a Go cover profile with another format, the output holds only the other format's uncovered lines.
 
-## PR Comments
-
-[Coverage Insights](#coverage-insights) posts a fuller comment that also works on pull requests from forks and Dependabot, and the recipe below posts a one-line comment from your test workflow. Use one or the other: both comment as `github-actions[bot]`, and the recipe edits that account's last comment, which can be the Coverage Insights comment.
-
-Give reviewers coverage context without leaving the PR. Use the `results` output to post a summary comment:
-
-```yaml
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      results: ${{ steps.coverage.outputs.results }}
-      passed: ${{ steps.coverage.outputs.passed }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      # ... your test steps ...
-
-      - uses: evansims/coverlint@v1
-        id: coverage
-        with:
-          format: gocover
-          min-coverage: 80
-
-  comment:
-    needs: test
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Comment on PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RESULTS: ${{ needs.test.outputs.results }}
-          PASSED: ${{ needs.test.outputs.passed }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          score=$(echo "$RESULTS" | jq -r '.[-1].score // empty') || exit 0
-          status="Pass"
-          if [[ "$PASSED" != "true" ]]; then status="**Fail**"; fi
-
-          body="<!-- coverlint-coverage -->**Coverage:** ${score}% — ${status}"
-          gh pr comment "$PR_NUMBER" --edit-last --body "$body" 2>/dev/null || \
-            gh pr comment "$PR_NUMBER" --body "$body"
-```
-
 ## Coverage Badges
 
 [Coverage Insights](#coverage-insights) maintains `coverage.svg` and `coverage.json` on its data branch. Without the publish action, the `update-data` job in [Baseline & Regression Detection](#baseline--regression-detection) writes them on each push to `main`.
