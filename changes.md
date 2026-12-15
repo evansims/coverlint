@@ -6,6 +6,7 @@ One row per recorded push to `main`, newest first. Change is against the push be
 
 | Date (UTC) | Pull request | Coverage after | Change | Files moved |
 | :--- | :--- | ---: | ---: | :--- |
+| 2026-12-15 21:34 | direct push [`b7c44db`](https://github.com/evansims/coverlint/commit/b7c44db524834942bbb8e747988143e588844b67) | 98.1% | no change |  |
 | 2026-12-15 21:31 | direct push [`5c879b6`](https://github.com/evansims/coverlint/commit/5c879b695aa3d4f212b4ea887678436596c90e89) | 98.1% | no change |  |
 | 2026-12-15 20:40 | [#60 fix: correct findings from the README audit](https://github.com/evansims/coverlint/pull/60) | 98.1% | no change | 5 up: [internal/coverage/badge.go](tree/internal/coverage/badge.go.md) no change, [internal/coverage/config.go](tree/internal/coverage/config.go.md) ▲ 0.1, [internal/coverage/merge.go](tree/internal/coverage/merge.go.md) no change and 5 more |
 | 2026-12-15 20:33 | [#59 docs: audit the README for v1.6.0](https://github.com/evansims/coverlint/pull/59) | 98.1% | no change |  |
