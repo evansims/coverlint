@@ -1711,3 +1711,18 @@ func TestReportLineDataTooLargeToStore(t *testing.T) {
 		}
 	}
 }
+
+func TestReportDirectoryNameTooLong(t *testing.T) {
+	dir := t.TempDir()
+	long := strings.Repeat("d", 300) + "/x.js"
+	in := reportPush(dir, shaA, at(17, 0), reportRecord(t, 66.7, "src/a.js", long), newSource("src/a.js", firstSource, long, secondSource))
+
+	res := update(t, in)
+
+	if want := []string{"1 file has a name too long for a page, so it is listed without one"}; !reflect.DeepEqual(res.Warnings, want) {
+		t.Errorf("warnings = %q, want %q", res.Warnings, want)
+	}
+	if !exists(t, dir, "tree/src/a.js.md") || !exists(t, dir, mainReport) {
+		t.Error("the report was not written")
+	}
+}

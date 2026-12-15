@@ -1114,3 +1114,43 @@ func TestPageInputs(t *testing.T) {
 		seen[got] = name
 	}
 }
+
+func TestBuildLongDirectoryNames(t *testing.T) {
+	long := strings.Repeat("d", MaxPageName+1)
+	w := baseWorld()
+	paths := []string{"a/" + long + "/x.go", "a/" + long + "/sub/y.go"}
+	for _, p := range paths {
+		w.tree[p] = "package x\n"
+		w.files = append(w.files, record.File{Path: "example.com/m/" + p, Line: metric(1, 4)})
+		w.lines = append(w.lines, lines.File{Path: "example.com/m/" + p, Kind: lines.KindGo, Lines: [][3]int64{{1, 1, 0}}})
+	}
+	in, src := w.input(t, buildSHA1, buildAt)
+	sink := newSink()
+
+	res := mustBuild(t, in, sink)
+
+	if want := []string{"2 files have names too long for a page, so they are listed without one"}; !slices.Equal(res.Warnings, want) {
+		t.Errorf("Warnings = %q, want %q", res.Warnings, want)
+	}
+	for _, p := range append(slices.Clone(res.Paths), sink.writes...) {
+		if strings.Contains(p, long) {
+			t.Errorf("wrote or kept %s", p)
+		}
+	}
+	if slices.Contains(src.asked(), oidOf("package x\n")) {
+		t.Error("read the blob of a file with no page")
+	}
+	dir := sink.page("tree/a/README.md")
+	if !strings.Contains(dir, "| `"+long+"/` | 25.0% |") || !strings.Contains(dir, "covered: 6 of 14.") {
+		t.Errorf("tree/a/README.md does not list the long directory unlinked with its totals:\n%s", dir)
+	}
+	list := sink.page(FilesPage)
+	for _, p := range paths {
+		if !strings.Contains(list, "| `"+p+"` | 25.0% |") {
+			t.Errorf("files.md does not list %s unlinked:\n%s", p, list)
+		}
+		if f, ok := snapshotOf(t, res)[p]; !ok || f.Page != nil {
+			t.Errorf("%s = %+v", p, f)
+		}
+	}
+}

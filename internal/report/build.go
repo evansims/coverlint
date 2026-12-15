@@ -448,6 +448,9 @@ func (b *builder) writeFilePages() error {
 func (b *builder) writeIndexes() error {
 	top, dirs := b.directories()
 	for _, d := range dirs {
+		if !segmentsFit(d.row.Path) {
+			continue
+		}
 		page := DirPage(d.row.Path)
 		b.paths = append(b.paths, page)
 		if err := b.out.Write(page, RenderDirectory(b.in.Site, d.row.Path, d.rows)); err != nil {
