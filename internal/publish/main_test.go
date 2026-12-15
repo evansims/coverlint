@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/evansims/coverlint/internal/report"
 )
@@ -822,6 +825,51 @@ func TestReportInputsReadOnlyWhenNeeded(t *testing.T) {
 			t.Errorf("input = %+v, %v", in, err)
 		}
 	})
+}
+
+func TestMainCommentReadsNoReportInputs(t *testing.T) {
+	_, outDir := commentEnv(t, "push")
+	t.Setenv("COVERLINT_REPORT", "true")
+	t.Setenv("COVERLINT_DATA_BRANCH", "coverlint")
+	dir := t.TempDir()
+	var fifos []string
+	for _, name := range []string{"lines.json", "merged.json"} {
+		path := filepath.Join(dir, name)
+		if err := exec.Command("mkfifo", path).Run(); err != nil {
+			t.Skipf("mkfifo: %v", err)
+		}
+		fifos = append(fifos, path)
+	}
+	t.Setenv("COVERLINT_LINES", fifos[0])
+	t.Setenv("COVERLINT_MERGED_PR_FILE", fifos[1])
+	t.Setenv("COVERLINT_SOURCE_DIR", writeTemp(t, "not a directory"))
+	out := captureStdout(t)
+	done := make(chan int, 1)
+
+	go func() { done <- Main([]string{"comment"}) }()
+
+	select {
+	case code := <-done:
+		if code != 0 || out.Len() != 0 {
+			t.Errorf("Main = %d, stdout %q", code, out)
+		}
+	case <-time.After(10 * time.Second):
+		for {
+			for _, path := range fifos {
+				if f, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+					_ = f.Close()
+				}
+			}
+			select {
+			case <-done:
+				t.Fatal("publish comment opened a report input")
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(outDir, "summary.md")); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestMainDataReport(t *testing.T) {

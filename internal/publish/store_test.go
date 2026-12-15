@@ -938,6 +938,7 @@ type fakeSource struct {
 	filesErr  error
 	failAfter int
 	visits    int
+	onFiles   func()
 }
 
 func blobID(content string) string {
@@ -954,6 +955,9 @@ func newSource(files ...string) *fakeSource {
 }
 
 func (f *fakeSource) Files() ([]source.Entry, error) {
+	if f.onFiles != nil {
+		f.onFiles()
+	}
 	if f.filesErr != nil {
 		return nil, f.filesErr
 	}
@@ -1601,8 +1605,8 @@ func TestReportUnreadableState(t *testing.T) {
 func TestReportBuildWriteFailure(t *testing.T) {
 	tests := map[string]string{
 		"files page is a directory":   "files.md/x",
-		"report state is a directory": "branches/main/report.json/x",
-		"changes is a directory":      "branches/main/changes.jsonl/x",
+		"report state cannot be read": "branches/main/report.json/x",
+		"changes cannot be read":      "branches/main/changes.jsonl/x",
 	}
 	for name, blocker := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -1724,5 +1728,144 @@ func TestReportDirectoryNameTooLong(t *testing.T) {
 	}
 	if !exists(t, dir, "tree/src/a.js.md") || !exists(t, dir, mainReport) {
 		t.Error("the report was not written")
+	}
+}
+
+func readOnlyDuringBuild(t *testing.T, dir string, in *DataInput) {
+	t.Helper()
+	probe := t.TempDir()
+	if err := os.Chmod(probe, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(probe, 0o755) })
+	if err := os.WriteFile(filepath.Join(probe, "x"), nil, 0o644); err == nil {
+		t.Skip("a read-only directory accepts writes here")
+	}
+	branch := filepath.Join(dir, "branches", "main")
+	t.Cleanup(func() { _ = os.Chmod(branch, 0o755) })
+	in.Source.(*fakeSource).onFiles = func() {
+		if err := os.Chmod(branch, 0o555); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestReportStateWriteFailure(t *testing.T) {
+	t.Run("report state", func(t *testing.T) {
+		dir := t.TempDir()
+		update(t, standardPush(t, dir, shaA, at(17, 0)))
+		in := standardPush(t, dir, shaA, at(17, 0))
+		in.Lines = nil
+		readOnlyDuringBuild(t, dir, &in)
+		changes := readData(t, dir, mainChanges)
+		before := readData(t, dir, mainReport)
+
+		if _, err := UpdateData(in); err == nil {
+			t.Error("UpdateData succeeded, want an error")
+		}
+		if readData(t, dir, mainReport) != before || readData(t, dir, mainChanges) != changes {
+			t.Error("the report state changed")
+		}
+	})
+	t.Run("changes", func(t *testing.T) {
+		dir := t.TempDir()
+		update(t, standardPush(t, dir, shaA, at(17, 0)))
+		in := standardPush(t, dir, shaA, at(17, 0))
+		in.MergedPR = report.NewPullRequest(55, "Add a thing")
+		readOnlyDuringBuild(t, dir, &in)
+		before := readData(t, dir, mainChanges)
+
+		if _, err := UpdateData(in); err == nil {
+			t.Error("UpdateData succeeded, want an error")
+		}
+		if readData(t, dir, mainChanges) != before {
+			t.Error("changes.jsonl changed")
+		}
+	})
+}
+
+func TestReportRemovesStrayReportDirectory(t *testing.T) {
+	outside := t.TempDir()
+	writeData(t, outside, "x.svg", "outside")
+	for name, place := range map[string]func(t *testing.T, dir string){
+		"file": func(t *testing.T, dir string) { writeData(t, dir, "charts", "not a directory") },
+		"symlink": func(t *testing.T, dir string) {
+			if err := os.Symlink(outside, filepath.Join(dir, "charts")); err != nil {
+				t.Skip(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			place(t, dir)
+
+			update(t, standardPush(t, dir, shaA, at(17, 0)))
+
+			if exists(t, dir, "charts") {
+				t.Error("charts was kept on a push that draws no charts")
+			}
+			if readData(t, outside, "x.svg") != "outside" {
+				t.Error("a file outside the data directory changed")
+			}
+		})
+	}
+}
+
+func TestReportRemovesNamesNotUTF8(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	for _, name := range []string{"tree/\xff/x.md", "tree/src/\xfe.md", "charts/\xfd/\xfc.svg"} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Skipf("the filesystem refuses a name that is not valid UTF-8: %v", err)
+		}
+		if err := os.WriteFile(path, []byte("stale"), 0o644); err != nil {
+			t.Skipf("the filesystem refuses a name that is not valid UTF-8: %v", err)
+		}
+	}
+
+	update(t, standardPush(t, dir, shaB, at(18, 0)))
+
+	for _, name := range []string{"tree/\xff", "tree/src/\xfe.md", "charts/\xfd"} {
+		if exists(t, dir, name) {
+			t.Errorf("%q was kept", name)
+		}
+	}
+	if !exists(t, dir, "tree/src/a.js.md") {
+		t.Error("a current page was removed")
+	}
+}
+
+func TestReportSinkRefusesOtherNames(t *testing.T) {
+	dir := t.TempDir()
+	writeData(t, dir, "branches/main/history.jsonl", "keep\n")
+	writeData(t, dir, "tree/x.md", "keep")
+	writeData(t, dir, "pulls/39/trend-light.svg", "keep")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	sink := reportSink{&store{root: root, branchDir: filepath.Join("branches", "main")}}
+	before := listing(t, dir)
+	for _, name := range []string{
+		"", ".", "/", "tree", "charts", "tree/", "charts/", "tree//x.md", "tree/./x.md", "tree/../x.md", "tree/x/..",
+		"tree/x.md/", "/tree/x.md", "./tree/x.md", "trees/x.md", "chart/x.svg", "readme.md", "README.md/x", "files.md/",
+		"branches/main/history.jsonl", "pulls/39/trend-light.svg", "../outside.md", "x.md",
+	} {
+		if err := sink.Write(name, []byte("x")); err == nil {
+			t.Errorf("Write(%q) succeeded, want an error", name)
+		}
+		if sink.Exists(name) {
+			t.Errorf("Exists(%q) = true", name)
+		}
+	}
+	if diffs := diffListings(listing(t, dir), before); len(diffs) != 0 {
+		t.Errorf("refused names changed %v", diffs)
+	}
+	for _, name := range []string{"README.md", "files.md", "changes.md", "tree/x.md", "tree/a/b.md", "charts/trend-all-light.svg"} {
+		if err := sink.Write(name, []byte("x")); err != nil || !sink.Exists(name) {
+			t.Errorf("Write(%q) = %v, Exists %v", name, err, sink.Exists(name))
+		}
 	}
 }
