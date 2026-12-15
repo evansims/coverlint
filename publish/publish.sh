@@ -285,7 +285,7 @@ branch_names() {
     cat "$COVERLINT_TEST_FIXTURE/branches"
     return
   fi
-  refs=$(git -C "$1" ls-remote --heads origin) || return 1
+  refs=$(git -C "$1" ls-remote --branches origin 2> /dev/null) || refs=$(git -C "$1" ls-remote --heads origin) || return 1
   [[ -n $refs ]] || return 1
   while IFS= read -r line; do
     [[ $line =~ $pattern ]] || return 1
