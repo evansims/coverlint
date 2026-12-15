@@ -82,6 +82,24 @@ func TestCoverageScore(t *testing.T) {
 	}
 }
 
+func TestCoverageScoreStaysWithinBounds(t *testing.T) {
+	weights := Weights{Line: 0.7, Branch: 0.2, Function: 0.1}
+	for name, tt := range map[string]struct {
+		pct  float64
+		want float64
+	}{
+		"all at 100": {100, 100},
+		"all at 0":   {0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := CoverageScore(floatPtr(tt.pct), floatPtr(tt.pct), floatPtr(tt.pct), weights)
+			if got != tt.want {
+				t.Errorf("CoverageScore() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestMetricPct(t *testing.T) {
 	tests := []struct {
 		name string

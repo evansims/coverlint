@@ -98,7 +98,7 @@ func CoverageScore(line, branch, function *float64, w Weights) float64 {
 		totalWeight += e.weight
 		weighted += e.pct * e.weight
 	}
-	return weighted / totalWeight
+	return min(max(weighted/totalWeight, 0), 100)
 }
 
 // Violation records a threshold that was not met.

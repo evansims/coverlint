@@ -283,6 +283,31 @@ func TestRunRecordEncodeRefused(t *testing.T) {
 	}
 }
 
+func TestRunRecordFractionalWeightsFullCoverage(t *testing.T) {
+	dir := t.TempDir()
+	report := "SF:/src/a.ts\nDA:1,1\nLF:1\nLH:1\nBRDA:1,0,0,1\nBRF:1\nBRH:1\nFN:1,a\nFNDA:1,a\nFNF:1\nFNH:1\nend_of_record\n"
+	if err := os.WriteFile(filepath.Join(dir, "lcov.info"), []byte(report), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r, recordDir := runRecord(t, map[string]string{
+		"INPUT_PATH":              "lcov.info",
+		"INPUT_WORKING-DIRECTORY": dir,
+		"INPUT_WEIGHT-LINE":       "0.7",
+		"INPUT_WEIGHT-BRANCH":     "0.2",
+		"INPUT_WEIGHT-FUNCTION":   "0.1",
+	})
+
+	if r.err != nil {
+		t.Fatalf("Run() error = %v", r.err)
+	}
+	if strings.Contains(r.stdout, "coverage record skipped") {
+		t.Errorf("stdout = %q, want no record warning", r.stdout)
+	}
+	if got := readRecord(t, filepath.Join(recordDir, record.FileName)).Score; got != 100 {
+		t.Errorf("record score = %v, want 100", got)
+	}
+}
+
 func TestRunRecordTooLarge(t *testing.T) {
 	dir := t.TempDir()
 	name := strings.Repeat("a", 990)

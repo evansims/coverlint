@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A format listed twice in `format` is read once. Its files were read twice, so the summary listed the format twice and added a `Total` row.
 - A metric that is exactly at its minimum passes. Some exact percentages, such as 57 of 100 lines against `min-line: 57`, were computed a hair low and failed.
 - A run that merges several reports keeps every metric. Branch coverage from two or more Cobertura files was dropped, as was every metric of LCOV files without `DA` lines, and the minimums for those metrics were skipped. Their totals are now added, so the score and the `min-branch` result of such a run can change.
+- With fractional weights the score could come out a hair above 100, and `record: true` then skipped the record.
 
 ## [1.5.0] - 2026-12-14
 
