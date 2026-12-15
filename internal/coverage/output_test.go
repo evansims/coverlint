@@ -325,6 +325,91 @@ func TestWriteJobSummaryMultiFormatTotal(t *testing.T) {
 	}
 }
 
+func TestWriteJobSummaryFormatRowsHaveNoStatusBesideTotal(t *testing.T) {
+	goLine := 90.0
+	nodeLine := 85.0
+	nodeBranch := 70.0
+	totalLine := 87.5
+	totalBranch := 70.0
+
+	for _, tt := range []struct {
+		totalPassed bool
+		totalStatus string
+	}{
+		{totalPassed: true, totalStatus: "**Pass**"},
+		{totalPassed: false, totalStatus: "**Fail**"},
+	} {
+		t.Run(tt.totalStatus, func(t *testing.T) {
+			summaryFile := filepath.Join(t.TempDir(), "summary.md")
+			if err := os.WriteFile(summaryFile, nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GITHUB_STEP_SUMMARY", summaryFile)
+
+			results := []EntryResult{
+				{Name: "gocover", Line: &goLine, Passed: true},
+				{Name: "lcov", Line: &nodeLine, Branch: &nodeBranch, Passed: true},
+				{Name: "Total", Line: &totalLine, Branch: &totalBranch, Passed: tt.totalPassed},
+			}
+
+			if err := WriteJobSummary(results, true, nil); err != nil {
+				t.Fatalf("WriteJobSummary() error: %v", err)
+			}
+
+			data, err := os.ReadFile(summaryFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content := string(data)
+
+			for _, row := range []string{
+				"| gocover | N/A | 90.0% | N/A |  |\n",
+				"| lcov | N/A | 85.0% | 70.0% |  |\n",
+				"| **Total** | **N/A** | **87.5%** | **70.0%** | " + tt.totalStatus + " |\n",
+			} {
+				if !strings.Contains(content, row) {
+					t.Errorf("summary should contain row %q, got:\n%s", row, content)
+				}
+			}
+		})
+	}
+}
+
+func TestWriteJobSummarySingleFormatShowsStatus(t *testing.T) {
+	line := 85.0
+
+	for _, tt := range []struct {
+		passed bool
+		status string
+	}{
+		{passed: true, status: "Pass"},
+		{passed: false, status: "**Fail**"},
+	} {
+		t.Run(tt.status, func(t *testing.T) {
+			summaryFile := filepath.Join(t.TempDir(), "summary.md")
+			if err := os.WriteFile(summaryFile, nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GITHUB_STEP_SUMMARY", summaryFile)
+
+			results := []EntryResult{{Name: "lcov", Line: &line, Passed: tt.passed}}
+
+			if err := WriteJobSummary(results, false, nil); err != nil {
+				t.Fatalf("WriteJobSummary() error: %v", err)
+			}
+
+			data, err := os.ReadFile(summaryFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := "| lcov | N/A | 85.0% | " + tt.status + " |\n"
+			if !strings.Contains(string(data), row) {
+				t.Errorf("summary should contain row %q, got:\n%s", row, data)
+			}
+		})
+	}
+}
+
 func TestWriteJobSummaryWithSuggestions(t *testing.T) {
 	summaryFile := filepath.Join(t.TempDir(), "summary.md")
 	if err := os.WriteFile(summaryFile, nil, 0644); err != nil {
