@@ -331,6 +331,37 @@ func TestMergeAddsTotalsThatHaveNoDetails(t *testing.T) {
 		metric(t, "Line", result.Line, 2, 3)
 	})
 
+	t.Run("function totals beside branch details", func(t *testing.T) {
+		a := &CoverageResult{
+			Function: &Metric{Hit: 3, Total: 10},
+			FileDetails: map[string]*FileLineDetail{"a.go": {
+				Lines:     map[int]int64{1: 1},
+				Branches:  map[string]int64{"1:0:0": 1},
+				Functions: map[string]int64{},
+			}},
+		}
+		b := &CoverageResult{
+			FileDetails: map[string]*FileLineDetail{"b.go": {
+				Lines:     map[int]int64{1: 1},
+				Branches:  map[string]int64{},
+				Functions: map[string]int64{"f": 1, "g": 0},
+			}},
+		}
+		result := MergeResults([]*CoverageResult{a, b})
+		metric(t, "Function", result.Function, 4, 12)
+	})
+
+	t.Run("a metric reported as 0 of 0", func(t *testing.T) {
+		result := MergeResults([]*CoverageResult{
+			{Line: &Metric{Hit: 7, Total: 10}, Branch: &Metric{}},
+			{Line: &Metric{Hit: 1, Total: 10}, Branch: &Metric{}},
+		})
+		metric(t, "Line", result.Line, 8, 20)
+		if result.Branch != nil {
+			t.Errorf("Branch = %+v, want nil", result.Branch)
+		}
+	})
+
 	t.Run("totals beside a Go profile", func(t *testing.T) {
 		goResult := &CoverageResult{BlockDetails: map[string]map[string]*BlockEntry{
 			"main.go": {"1.1,5.1": {Stmts: 5, Count: 1}, "6.1,10.1": {Stmts: 3, Count: 0}},
