@@ -124,7 +124,8 @@ func MapPaths(entries []Entry, workDir string, tree []string, modules []Module) 
 		if !valid[i] {
 			continue
 		}
-		if out[i] = m.match(e, norms[i]); out[i] == "" {
+		var decided bool
+		if out[i], decided = m.match(e, norms[i]); !decided {
 			pending[norms[i].path] = append(pending[norms[i].path], i)
 		}
 	}
@@ -150,27 +151,28 @@ func MapPaths(entries []Entry, workDir string, tree []string, modules []Module) 
 	return out
 }
 
-func (m mapper) match(e Entry, n normalised) string {
+func (m mapper) match(e Entry, n normalised) (string, bool) {
 	if e.Kind == lines.KindGo {
-		if p := m.moduleMatch(n); p != "" {
-			return p
+		if p, owned := m.moduleMatch(n); owned {
+			return p, true
 		}
 	}
 	if m.exact[n.path] {
-		return n.path
+		return n.path, true
 	}
 	if m.base != "" && n.class != absoluteClass && m.exact[m.base+"/"+n.path] {
-		return m.base + "/" + n.path
+		return m.base + "/" + n.path, true
 	}
 	if e.Kind == "" {
-		if p := m.moduleMatch(n); p != "" {
-			return p
+		if p, owned := m.moduleMatch(n); owned {
+			return p, true
 		}
 	}
-	return m.commonRoot(n)
+	p := m.commonRoot(n)
+	return p, p != ""
 }
 
-func (m mapper) moduleMatch(n normalised) string {
+func (m mapper) moduleMatch(n normalised) (string, bool) {
 	for k := n.segments() - 1; k >= 1; k-- {
 		dirs, ok := m.byModule[n.path[:n.starts[k]-1]]
 		if !ok {
@@ -186,13 +188,13 @@ func (m mapper) moduleMatch(n normalised) string {
 				continue
 			}
 			if found != "" {
-				return ""
+				return "", true
 			}
 			found = candidate
 		}
-		return found
+		return found, true
 	}
-	return ""
+	return "", false
 }
 
 func (m mapper) commonRoot(n normalised) string {

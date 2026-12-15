@@ -220,6 +220,37 @@ func TestMapPaths(t *testing.T) {
 			want:    []string{""},
 		},
 		{
+			name:    "a nested module decides its files alone",
+			entries: []Entry{{"example.com/mod/x/y.go", lines.KindGo}},
+			modules: []Module{{Dir: "", Path: "example.com/mod"}, {Dir: "sub", Path: "example.com/mod/x"}},
+			tree:    withoutPath(mappingTree, "sub/y.go"),
+			want:    []string{""},
+		},
+		{
+			name: "a module decides its files even when the class shares its path",
+			entries: []Entry{
+				{"example.com/gen/v2/gen/gen.go", lines.KindGo},
+				{"example.com/gen/v2/main.go", lines.KindGo},
+			},
+			modules: []Module{{Dir: "tools", Path: "example.com/gen/v2"}},
+			tree:    []string{"gen/gen.go", "tools/main.go"},
+			want:    []string{"", "tools/main.go"},
+		},
+		{
+			name:    "no line data, a module decides before the common root",
+			entries: []Entry{{"example.com/mod/a/b.js", ""}},
+			modules: []Module{{Dir: "tools", Path: "example.com/mod"}},
+			tree:    []string{"a/b.js"},
+			want:    []string{""},
+		},
+		{
+			name:    "no line data, a module decides before the ending rule",
+			entries: []Entry{{"example.com/mod/a/b.js", ""}},
+			modules: []Module{{Dir: "tools", Path: "example.com/mod"}},
+			tree:    []string{"vendor/example.com/mod/a/b.js"},
+			want:    []string{""},
+		},
+		{
 			name:    "working directory not applied to an absolute path",
 			entries: []Entry{{"/src/app.js", lines.KindLines}},
 			workDir: "packages/web",
