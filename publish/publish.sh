@@ -127,6 +127,15 @@ source_fetch() {
   git -C "$dir" cat-file -e "${sha}^{commit}"
 }
 
+forget_tokens() {
+  local dir status=0
+  for dir in "$@"; do
+    [[ -n $dir ]] || continue
+    data_forget_token "$dir" || status=1
+  done
+  return "$status"
+}
+
 data_head() {
   git -C "$1" rev-parse --verify -q HEAD || true
 }
@@ -229,7 +238,7 @@ find_pull_request() {
 }
 
 find_merged_pr() {
-  local sha=$1 file=$2 pulls merged sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
+  local sha=$1 file=$2 merged sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
   if [[ ! $sha =~ $sha_pattern ]]; then
     annotate error "The pushed commit is not a 40 or 64 character hex SHA"
     return 1
@@ -240,8 +249,8 @@ find_merged_pr() {
     fi
     return 0
   fi
-  pulls=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" -f per_page=100) || return 1
-  merged=$(jq -c --arg sha "$sha" '[.[] | select(.merged_at != null)] | map(select(.merge_commit_sha == $sha)) + sort_by(.number) | .[0] // empty | {number, title}' <<< "$pulls") || return 1
+  merged=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" -f per_page=100 \
+    --jq '[.[] | select(.merged_at != null)] | map(select(.merge_commit_sha == "'"$sha"'")) + sort_by(.number) | .[0] // empty | {number, title} | tojson') || return 1
   [[ -n $merged ]] || return 0
   printf '%s\n' "$merged" > "$file"
 }
