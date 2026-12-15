@@ -181,8 +181,7 @@ func computeLineBasedSummary(merged map[string]*FileLineDetail) *CoverageResult 
 }
 
 // mergeSummaries combines results from different format families (e.g., line-based
-// and block-based) by additively combining their summary metrics. Since files from
-// different formats never overlap, no deduplication is needed.
+// and block-based) by additively combining their summary metrics.
 func mergeSummaries(results []*CoverageResult) *CoverageResult {
 	merged := &CoverageResult{}
 
