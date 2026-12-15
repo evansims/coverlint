@@ -1,4 +1,4 @@
-{"schema":1,"sha":"b4062a0be22139660f54774390a21da9a4571d0f","at":"2026-12-15T20:40:52Z","files":[
+{"schema":1,"sha":"5c879b695aa3d4f212b4ea887678436596c90e89","at":"2026-12-15T21:31:41Z","files":[
 {"path":"cmd/coverlint/main.go","report_path":"github.com/evansims/coverlint/cmd/coverlint/main.go","kind":"go","line":[9,10],"page":{"sha":"bd428267a82644abdbed0f5e83f8903c6948d50d","inputs":"0ce1948d7f6669d4b94d032db4a740a132b498e56b128604f78350370d66e96f"}},
 {"path":"internal/chart/chart.go","report_path":"github.com/evansims/coverlint/internal/chart/chart.go","kind":"go","line":[107,107],"page":{"sha":"bd428267a82644abdbed0f5e83f8903c6948d50d","inputs":"b4e04fc67b2e5adef570862681a1fbe1d221f5acedb8ead6a32cca89f6c27906"}},
 {"path":"internal/chart/trend.go","report_path":"github.com/evansims/coverlint/internal/chart/trend.go","kind":"go","line":[45,45],"page":{"sha":"bd428267a82644abdbed0f5e83f8903c6948d50d","inputs":"690c59c4d98b47754fa657029f31ea128d9bf6470c98e4ef3d1ea95150b6cf40"}},
