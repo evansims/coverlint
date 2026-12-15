@@ -120,7 +120,7 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 		},
 	}
 
-	var results []SARIFResult
+	results := []SARIFResult{}
 
 	if fileDetails != nil {
 		results = append(results, generateLineResults(fileDetails)...)

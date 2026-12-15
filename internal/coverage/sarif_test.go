@@ -1,7 +1,9 @@
 package coverage
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -114,6 +116,18 @@ func TestGenerateSARIF_Empty(t *testing.T) {
 	}
 	if len(doc.Runs[0].Results) != 0 {
 		t.Errorf("expected 0 results, got %d", len(doc.Runs[0].Results))
+	}
+}
+
+func TestGenerateSARIFFullyCoveredWritesEmptyResults(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{"a.go": {Lines: map[int]int64{1: 1, 2: 3}}}
+
+	data, err := json.MarshalIndent(GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev"), "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"results": []`) {
+		t.Errorf("document = %s, want it to contain an empty results array", data)
 	}
 }
 
