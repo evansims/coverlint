@@ -2,18 +2,19 @@
 
 # `internal/publish/store.go`
 
-**94.3%** of statements covered: 379 of 402. 44 lines not covered.
+**94.5%** of statements covered: 392 of 415. 44 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go) at `9966883`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go) at `b4062a0`
 
 ## Uncovered lines
 
-[234-235](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L234-L235), [245-246](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L245-L246), [250-251](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L250-L251), [286-287](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L286-L287), [290-291](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L290-L291), [326-327](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L326-L327), [334-335](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L334-L335), [361-362](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L361-L362), [367-368](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L367-L368), [436-437](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L436-L437), [446-447](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L446-L447), [455-456](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L455-L456), [468-469](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L468-L469), [475-476](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L475-L476), [555-556](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L555-L556), [575-577](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L575-L577), [579-581](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L579-L581), [583-584](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L583-L584), [645-646](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L645-L646), [700-701](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L700-L701), [723-724](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/store.go#L723-L724)
+[237-238](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L237-L238), [248-249](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L248-L249), [253-254](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L253-L254), [289-290](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L289-L290), [293-294](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L293-L294), [329-330](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L329-L330), [337-338](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L337-L338), [364-365](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L364-L365), [370-371](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L370-L371), [455-456](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L455-L456), [465-466](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L465-L466), [474-475](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L474-L475), [487-488](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L487-L488), [494-495](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L494-L495), [576-577](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L576-L577), [596-598](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L596-L598), [600-602](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L600-L602), [604-605](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L604-L605), [666-667](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L666-L667), [721-722](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L721-L722), [744-745](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/publish/store.go#L744-L745)
 
 ## History
 
 | Date | Change | Coverage | Pull request |
 | :--- | ---: | ---: | :--- |
+| 2026-12-15 | ▲ 0.2 | 94.5% | [#60 fix: correct findings from the README audit](https://github.com/evansims/coverlint/pull/60) |
 | 2026-12-15 | ▲ 0.5 | 94.3% | [#58 feat\(publish\): branch badges and pruning of deleted branches](https://github.com/evansims/coverlint/pull/58) |
 
 ## Source
@@ -168,681 +169,702 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
     145      Changed  bool
     146      Message  string
     147      Warnings []string
-    148  }
-    149
-    150  func UpdateData(in DataInput) (DataResult, error) {
-+   151      if err := in.validate(); err != nil {
-+   152          return DataResult{}, err
-+   153      }
-+   154      result := DataResult{Message: in.message(), Warnings: slices.Clone(in.Warnings)}
-+   155      branchDir, err := EncodeBranch(in.Branch)
-+   156      if err != nil {
-+   157          result.Warnings = append(result.Warnings, fmt.Sprintf("The branch name %q is too long to record: its directory name would pass %d bytes, so nothing was published", in.Branch, maxBranchDirBytes))
-+   158          return result, nil
-+   159      }
-+   160      root, err := os.OpenRoot(in.Dir)
-+   161      if err != nil {
-+   162          return DataResult{}, fmt.Errorf("opening the data directory: %w", err)
-+   163      }
-+   164      defer func() { _ = root.Close() }()
-    165
-+   166      s := &store{root: root, branchDir: filepath.Join("branches", branchDir), in: in}
-+   167      if in.Kind == "push" {
-+   168          err = s.push()
-+   169      } else {
-+   170          err = s.pullRequest()
-+   171      }
-+   172      if err != nil {
-+   173          return DataResult{}, err
-+   174      }
-+   175      result.Changed = s.changed
-+   176      result.Warnings = append(result.Warnings, s.warnings...)
-+   177      return result, nil
-    178  }
-    179
-    180  func (in DataInput) validate() error {
-+   181      switch {
-    182      case in.Dir == "":
-+   183          return errors.New("the data directory is not set")
-    184      case in.Kind != "push" && in.Kind != "pull_request":
-+   185          return errors.New("the run kind is not push or pull_request")
-    186      case !validBranch(in.Branch):
-+   187          return errors.New("the branch name is not valid")
-    188      case in.Kind == "push" && !validBranch(in.DefaultBranch):
-+   189          return errors.New("the default branch name is not valid")
-    190      case !shaPattern.MatchString(in.SHA):
-+   191          return errors.New("the commit is not a 40 or 64 character hex SHA")
-    192      case in.At.IsZero():
-+   193          return errors.New("the run time is not set")
-    194      case in.Kind == "pull_request" && in.PR <= 0:
-+   195          return errors.New("the pull request number is not a positive integer")
-    196      case in.Record == nil:
-+   197          return errors.New("the record is missing")
-    198      case in.Report && !validRepo(in.Repo):
-+   199          return errors.New("the repository is not an owner/name repository")
-    200      case in.Report && !validServerURL(in.ServerURL):
-+   201          return errors.New("the server URL is not an https URL with only a host")
-    202      }
-+   203      return in.Record.Validate()
-    204  }
-    205
-    206  func (in DataInput) message() string {
-+   207      if in.Kind == "pull_request" {
-+   208          return fmt.Sprintf("Update coverage chart for #%d", in.PR)
-+   209      }
-+   210      return fmt.Sprintf("Record coverage for %s at %s", in.Branch, in.SHA[:7])
-    211  }
-    212
-    213  type store struct {
-    214      root      *os.Root
-    215      branchDir string
-    216      in        DataInput
-    217      changed   bool
-    218      warnings  []string
-    219  }
-    220
-    221  func (s *store) push() error {
-+   222      stored, err := readLatest(s.root, s.branchDir)
-+   223      invalid := errors.Is(err, errInvalidLatest)
-+   224      if err != nil && !invalid {
-+   225          return err
-+   226      }
-+   227      late := stored != nil && stored.SHA != s.in.SHA && latestTime(stored).After(s.in.At)
-+   228      reporting := s.in.Report && !late
-+   229      var encodedLines []byte
-+   230      if reporting && s.in.Lines != nil {
-+   231          encodedLines = s.encodeLines()
-+   232      }
-+   233      if err := s.writeIfAbsent(readmeFile, []byte(readmeText)); err != nil {
--   234          return err
--   235      }
-+   236      h, err := s.recordHistory()
-+   237      if err != nil {
-+   238          return err
-+   239      }
-+   240      if invalid {
-+   241          s.warnings = append(s.warnings, "The latest record for this branch could not be read and was replaced")
+    148      Notices  []string
+    149  }
+    150
+    151  func UpdateData(in DataInput) (DataResult, error) {
++   152      if err := in.validate(); err != nil {
++   153          return DataResult{}, err
++   154      }
++   155      result := DataResult{Message: in.message(), Warnings: slices.Clone(in.Warnings)}
++   156      branchDir, err := EncodeBranch(in.Branch)
++   157      if err != nil {
++   158          result.Warnings = append(result.Warnings, fmt.Sprintf("The branch name %q is too long to record: its directory name would pass %d bytes, so nothing was published", in.Branch, maxBranchDirBytes))
++   159          return result, nil
++   160      }
++   161      root, err := os.OpenRoot(in.Dir)
++   162      if err != nil {
++   163          return DataResult{}, fmt.Errorf("opening the data directory: %w", err)
++   164      }
++   165      defer func() { _ = root.Close() }()
+    166
++   167      s := &store{root: root, branchDir: filepath.Join("branches", branchDir), in: in}
++   168      if in.Kind == "push" {
++   169          err = s.push()
++   170      } else {
++   171          err = s.pullRequest()
++   172      }
++   173      if err != nil {
++   174          return DataResult{}, err
++   175      }
++   176      result.Changed = s.changed
++   177      result.Warnings = append(result.Warnings, s.warnings...)
++   178      result.Notices = s.notices
++   179      return result, nil
+    180  }
+    181
+    182  func (in DataInput) validate() error {
++   183      switch {
+    184      case in.Dir == "":
++   185          return errors.New("the data directory is not set")
+    186      case in.Kind != "push" && in.Kind != "pull_request":
++   187          return errors.New("the run kind is not push or pull_request")
+    188      case !validBranch(in.Branch):
++   189          return errors.New("the branch name is not valid")
+    190      case in.Kind == "push" && !validBranch(in.DefaultBranch):
++   191          return errors.New("the default branch name is not valid")
+    192      case !shaPattern.MatchString(in.SHA):
++   193          return errors.New("the commit is not a 40 or 64 character hex SHA")
+    194      case in.At.IsZero():
++   195          return errors.New("the run time is not set")
+    196      case in.Kind == "pull_request" && in.PR <= 0:
++   197          return errors.New("the pull request number is not a positive integer")
+    198      case in.Record == nil:
++   199          return errors.New("the record is missing")
+    200      case in.Report && !validRepo(in.Repo):
++   201          return errors.New("the repository is not an owner/name repository")
+    202      case in.Report && !validServerURL(in.ServerURL):
++   203          return errors.New("the server URL is not an https URL with only a host")
+    204      }
++   205      return in.Record.Validate()
+    206  }
+    207
+    208  func (in DataInput) message() string {
++   209      if in.Kind == "pull_request" {
++   210          return fmt.Sprintf("Update coverage chart for #%d", in.PR)
++   211      }
++   212      return fmt.Sprintf("Record coverage for %s at %s", in.Branch, in.SHA[:7])
+    213  }
+    214
+    215  type store struct {
+    216      root      *os.Root
+    217      branchDir string
+    218      in        DataInput
+    219      changed   bool
+    220      warnings  []string
+    221      notices   []string
+    222  }
+    223
+    224  func (s *store) push() error {
++   225      stored, err := readLatest(s.root, s.branchDir)
++   226      invalid := errors.Is(err, errInvalidLatest)
++   227      if err != nil && !invalid {
++   228          return err
++   229      }
++   230      late := stored != nil && stored.SHA != s.in.SHA && latestTime(stored).After(s.in.At)
++   231      reporting := s.in.Report && !late
++   232      var encodedLines []byte
++   233      if reporting && s.in.Lines != nil {
++   234          encodedLines = s.encodeLines()
++   235      }
++   236      if err := s.writeIfAbsent(readmeFile, []byte(readmeText)); err != nil {
+-   237          return err
+-   238      }
++   239      h, err := s.recordHistory()
++   240      if err != nil {
++   241          return err
 +   242      }
-+   243      if !late {
-+   244          if err := s.recordLatest(); err != nil {
--   245              return err
--   246          }
-    247      }
-+   248      if reporting {
-+   249          if err := s.recordLines(encodedLines); err != nil {
--   250              return err
--   251          }
-    252      }
-+   253      if s.in.Branch != s.in.DefaultBranch {
-+   254          return s.recordBranchBadge(h)
-+   255      }
-+   256      if s.in.Record.Passed {
-+   257          if err := s.recordBadge(); err != nil {
-+   258              return err
-+   259          }
-    260      }
-+   261      if err := s.copyRootBadge(); err != nil {
-+   262          return err
-+   263      }
-+   264      if reporting {
-+   265          if err := s.recordReport(stored, h); err != nil {
-+   266              return err
-+   267          }
-    268      }
-+   269      if s.in.BranchesKnown {
-+   270          s.pruneBranches()
-+   271      }
-+   272      if s.in.OpenPRsKnown {
-+   273          return s.pruneClosed()
++   243      if invalid {
++   244          s.warnings = append(s.warnings, "The latest record for this branch could not be read and was replaced")
++   245      }
++   246      if !late {
++   247          if err := s.recordLatest(); err != nil {
+-   248              return err
+-   249          }
+    250      }
++   251      if reporting {
++   252          if err := s.recordLines(encodedLines); err != nil {
+-   253              return err
+-   254          }
+    255      }
++   256      if s.in.Branch != s.in.DefaultBranch {
++   257          return s.recordBranchBadge(h)
++   258      }
++   259      if s.in.Record.Passed {
++   260          if err := s.recordBadge(); err != nil {
++   261              return err
++   262          }
+    263      }
++   264      if err := s.copyRootBadge(); err != nil {
++   265          return err
++   266      }
++   267      if reporting {
++   268          if err := s.recordReport(stored, h); err != nil {
++   269              return err
++   270          }
+    271      }
++   272      if s.in.BranchesKnown {
++   273          s.pruneBranches()
 +   274      }
-+   275      return nil
-    276  }
-    277
-    278  func (s *store) recordHistory() (history, error) {
-+   279      h, err := loadHistory(s.root, s.branchDir)
-+   280      if err != nil {
-+   281          return nil, err
-+   282      }
-+   283      at := s.in.At.UTC()
-+   284      h, err = h.record(newHistoryLine(s.in.SHA, at, s.in.Record), at)
-+   285      if err != nil {
--   286          return nil, err
--   287      }
-+   288      s.warnMalformed(h)
-+   289      if err := s.root.MkdirAll(s.branchDir, 0o755); err != nil {
--   290          return nil, err
--   291      }
-+   292      return h, s.write(filepath.Join(s.branchDir, historyFile), h.bytes())
-    293  }
-    294
-    295  func (s *store) recordBranchBadge(h history) error {
-+   296      lines := h.lines()
-+   297      for i := len(lines) - 1; i >= 0; i-- {
-+   298          if !lines[i].Passed {
-+   299              continue
-    300          }
-+   301          score := lines[i].Score
-+   302          if err := s.write(filepath.Join(s.branchDir, badgeFile), []byte(coverage.GenerateBadgeSVG(score))); err != nil {
-+   303              return err
-+   304          }
-+   305          return s.write(filepath.Join(s.branchDir, endpointFile), []byte(coverage.GenerateBadgeJSON(score)))
-    306      }
-+   307      return nil
-    308  }
-    309
-    310  func (s *store) copyRootBadge() error {
-+   311      for _, name := range []string{badgeFile, endpointFile} {
-+   312          data, err := s.root.ReadFile(name)
-+   313          if err != nil {
-+   314              continue
-    315          }
-+   316          if err := s.write(filepath.Join(s.branchDir, name), data); err != nil {
-+   317              return err
-+   318          }
-    319      }
-+   320      return nil
-    321  }
-    322
-    323  func (s *store) recordLatest() error {
-+   324      var rec bytes.Buffer
-+   325      if err := s.in.Record.Encode(&rec); err != nil {
--   326          return err
--   327      }
-+   328      data, err := json.Marshal(struct {
-+   329          SHA    string          `json:"sha"`
-+   330          At     string          `json:"at"`
-+   331          Record json.RawMessage `json:"record"`
-+   332      }{s.in.SHA, s.in.At.UTC().Format(time.RFC3339), bytes.TrimSpace(rec.Bytes())})
-+   333      if err != nil {
--   334          return err
--   335      }
-+   336      return s.write(filepath.Join(s.branchDir, latestFile), append(data, '\n'))
-    337  }
-    338
-    339  func latestTime(l *Latest) time.Time {
-+   340      t, _ := time.Parse(time.RFC3339, l.At)
-+   341      return t
-+   342  }
-    343
-    344  func (s *store) recordBadge() error {
-+   345      if data, err := s.root.ReadFile(baselineFile); err == nil {
-+   346          if old, err := coverage.LoadBaseline(string(data)); err == nil {
-+   347              if t, err := time.Parse(time.RFC3339, old.Timestamp); err == nil && t.After(s.in.At) {
-+   348                  return nil
-+   349              }
-    350          }
-    351      }
-+   352      rec := s.in.Record
-+   353      baseline, err := json.Marshal(coverage.BaselineData{
-+   354          Score:     rec.Score,
-+   355          Line:      percent(rec.Line),
-+   356          Branch:    percent(rec.Branch),
-+   357          Function:  percent(rec.Function),
-+   358          Timestamp: s.in.At.UTC().Format(time.RFC3339),
-+   359      })
-+   360      if err != nil {
--   361          return err
--   362      }
-+   363      if err := s.write(badgeFile, []byte(coverage.GenerateBadgeSVG(rec.Score))); err != nil {
-+   364          return err
-+   365      }
-+   366      if err := s.write(endpointFile, []byte(coverage.GenerateBadgeJSON(rec.Score))); err != nil {
--   367          return err
--   368      }
-+   369      return s.write(baselineFile, append(baseline, '\n'))
-    370  }
-    371
-    372  func percent(m *record.Metric) *float64 {
-+   373      if m == nil {
-+   374          return nil
-+   375      }
-+   376      pct := (&coverage.Metric{Hit: m.Hit, Total: m.Total}).Pct()
-+   377      return &pct
-    378  }
-    379
-    380  func (s *store) pruneClosed() error {
-+   381      entries, err := fs.ReadDir(s.root.FS(), "pulls")
-+   382      if errors.Is(err, fs.ErrNotExist) {
-+   383          return nil
-+   384      }
-+   385      if err != nil {
-+   386          return err
++   275      if s.in.OpenPRsKnown {
++   276          return s.pruneClosed()
++   277      }
++   278      return nil
+    279  }
+    280
+    281  func (s *store) recordHistory() (history, error) {
++   282      h, err := loadHistory(s.root, s.branchDir)
++   283      if err != nil {
++   284          return nil, err
++   285      }
++   286      at := s.in.At.UTC()
++   287      h, err = h.record(newHistoryLine(s.in.SHA, at, s.in.Record), at)
++   288      if err != nil {
+-   289          return nil, err
+-   290      }
++   291      s.warnMalformed(h)
++   292      if err := s.root.MkdirAll(s.branchDir, 0o755); err != nil {
+-   293          return nil, err
+-   294      }
++   295      return h, s.write(filepath.Join(s.branchDir, historyFile), h.bytes())
+    296  }
+    297
+    298  func (s *store) recordBranchBadge(h history) error {
++   299      lines := h.lines()
++   300      for i := len(lines) - 1; i >= 0; i-- {
++   301          if !lines[i].Passed {
++   302              continue
+    303          }
++   304          score := lines[i].Score
++   305          if err := s.write(filepath.Join(s.branchDir, badgeFile), []byte(coverage.GenerateBadgeSVG(score))); err != nil {
++   306              return err
++   307          }
++   308          return s.write(filepath.Join(s.branchDir, endpointFile), []byte(coverage.GenerateBadgeJSON(score)))
+    309      }
++   310      return nil
+    311  }
+    312
+    313  func (s *store) copyRootBadge() error {
++   314      for _, name := range []string{badgeFile, endpointFile} {
++   315          data, err := s.root.ReadFile(name)
++   316          if err != nil {
++   317              continue
+    318          }
++   319          if err := s.write(filepath.Join(s.branchDir, name), data); err != nil {
++   320              return err
++   321          }
+    322      }
++   323      return nil
+    324  }
+    325
+    326  func (s *store) recordLatest() error {
++   327      var rec bytes.Buffer
++   328      if err := s.in.Record.Encode(&rec); err != nil {
+-   329          return err
+-   330      }
++   331      data, err := json.Marshal(struct {
++   332          SHA    string          `json:"sha"`
++   333          At     string          `json:"at"`
++   334          Record json.RawMessage `json:"record"`
++   335      }{s.in.SHA, s.in.At.UTC().Format(time.RFC3339), bytes.TrimSpace(rec.Bytes())})
++   336      if err != nil {
+-   337          return err
+-   338      }
++   339      return s.write(filepath.Join(s.branchDir, latestFile), append(data, '\n'))
+    340  }
+    341
+    342  func latestTime(l *Latest) time.Time {
++   343      t, _ := time.Parse(time.RFC3339, l.At)
++   344      return t
++   345  }
+    346
+    347  func (s *store) recordBadge() error {
++   348      if data, err := s.root.ReadFile(baselineFile); err == nil {
++   349          if old, err := coverage.LoadBaseline(string(data)); err == nil {
++   350              if t, err := time.Parse(time.RFC3339, old.Timestamp); err == nil && t.After(s.in.At) {
++   351                  return nil
++   352              }
+    353          }
+    354      }
++   355      rec := s.in.Record
++   356      baseline, err := json.Marshal(coverage.BaselineData{
++   357          Score:     rec.Score,
++   358          Line:      percent(rec.Line),
++   359          Branch:    percent(rec.Branch),
++   360          Function:  percent(rec.Function),
++   361          Timestamp: s.in.At.UTC().Format(time.RFC3339),
++   362      })
++   363      if err != nil {
+-   364          return err
+-   365      }
++   366      if err := s.write(badgeFile, []byte(coverage.GenerateBadgeSVG(rec.Score))); err != nil {
++   367          return err
++   368      }
++   369      if err := s.write(endpointFile, []byte(coverage.GenerateBadgeJSON(rec.Score))); err != nil {
+-   370          return err
+-   371      }
++   372      return s.write(baselineFile, append(baseline, '\n'))
+    373  }
+    374
+    375  func percent(m *record.Metric) *float64 {
++   376      if m == nil {
++   377          return nil
++   378      }
++   379      pct := (&coverage.Metric{Hit: m.Hit, Total: m.Total}).Pct()
++   380      return &pct
+    381  }
+    382
+    383  func (s *store) pruneClosed() error {
++   384      entries, err := fs.ReadDir(s.root.FS(), "pulls")
++   385      if errors.Is(err, fs.ErrNotExist) {
++   386          return nil
 +   387      }
-+   388      for _, e := range entries {
-+   389          if !e.IsDir() {
-+   390              continue
-    391          }
-+   392          n, ok := parsePRNumber(e.Name())
-+   393          if !ok || slices.Contains(s.in.OpenPRs, n) {
-+   394              continue
-    395          }
-+   396          if err := s.removeCharts(filepath.Join("pulls", e.Name())); err != nil {
-+   397              return err
-+   398          }
-    399      }
-+   400      return nil
-    401  }
-    402
-    403  func (s *store) pruneBranches() {
-+   404      if !slices.Contains(s.in.Branches, s.in.DefaultBranch) {
-+   405          s.warnings = append(s.warnings, "The branch list does not include the default branch, so coverage data of deleted branches was kept")
-+   406          return
-+   407      }
-+   408      entries, err := fs.ReadDir(s.root.FS(), "branches")
-+   409      failed := err != nil
-+   410      for _, e := range entries {
-+   411          if !e.IsDir() {
-+   412              continue
-    413          }
-+   414          name, err := DecodeBranch(e.Name())
-+   415          if err != nil || name == s.in.DefaultBranch || slices.Contains(s.in.Branches, name) || s.sameAsLiveBranch(e.Name()) {
-+   416              continue
-    417          }
-+   418          if err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles); err != nil {
-+   419              failed = true
-+   420          }
-    421      }
-+   422      if failed {
-+   423          s.warnings = append(s.warnings, "Coverage data of a deleted branch could not be removed, so it was kept")
-+   424      }
-    425  }
-    426
-    427  func (s *store) sameAsLiveBranch(dir string) bool {
-+   428      for _, branch := range s.in.Branches {
-+   429          live, err := EncodeBranch(branch)
-+   430          if err != nil || !strings.EqualFold(live, dir) {
-+   431              continue
-    432          }
-+   433          a, errA := s.root.Stat(filepath.Join("branches", dir))
-+   434          b, errB := s.root.Stat(filepath.Join("branches", live))
-+   435          if errA == nil && errB == nil && os.SameFile(a, b) {
--   436              return true
--   437          }
++   388      if err != nil {
++   389          return err
++   390      }
++   391      for _, e := range entries {
++   392          if !e.IsDir() {
++   393              continue
+    394          }
++   395          n, ok := parsePRNumber(e.Name())
++   396          if !ok || slices.Contains(s.in.OpenPRs, n) {
++   397              continue
+    398          }
++   399          if err := s.removeCharts(filepath.Join("pulls", e.Name())); err != nil {
++   400              return err
++   401          }
+    402      }
++   403      return nil
+    404  }
+    405
+    406  func (s *store) pruneBranches() {
++   407      listed := make(map[string]bool, len(s.in.Branches))
++   408      live := make(map[string][]string, len(s.in.Branches))
++   409      for _, branch := range s.in.Branches {
++   410          listed[branch] = true
++   411          if encoded, err := EncodeBranch(branch); err == nil {
++   412              key := strings.ToLower(encoded)
++   413              live[key] = append(live[key], encoded)
++   414          }
+    415      }
++   416      if !listed[s.in.DefaultBranch] {
++   417          s.warnings = append(s.warnings, "The branch list does not include the default branch, so coverage data of deleted branches was kept")
++   418          return
++   419      }
++   420      entries, err := fs.ReadDir(s.root.FS(), "branches")
++   421      failed := err != nil
++   422      removed := 0
++   423      for _, e := range entries {
++   424          if !e.IsDir() {
++   425              continue
+    426          }
++   427          name, err := DecodeBranch(e.Name())
++   428          if err != nil || name == s.in.DefaultBranch || listed[name] || s.sameAsLiveBranch(e.Name(), live[strings.ToLower(e.Name())]) {
++   429              continue
+    430          }
++   431          deleted, err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles)
++   432          switch {
+    433          case err != nil:
++   434              failed = true
+    435          case deleted:
++   436              removed++
+    437          }
     438      }
-+   439      return false
-    440  }
-    441
-    442  func (s *store) pullRequest() error {
-+   443      dir := filepath.Join("pulls", strconv.Itoa(s.in.PR))
-+   444      light, dark, err := s.charts()
-+   445      if err != nil {
--   446          return err
--   447      }
-+   448      if light == nil || dark == nil {
-+   449          return s.removeCharts(dir)
-+   450      }
-+   451      if err := s.root.MkdirAll(dir, 0o755); err != nil {
-+   452          return err
-+   453      }
-+   454      if err := s.write(filepath.Join(dir, lightChart), light); err != nil {
--   455          return err
--   456      }
-+   457      return s.write(filepath.Join(dir, darkChart), dark)
-    458  }
-    459
-    460  func (s *store) charts() (light, dark []byte, err error) {
-+   461      if !s.in.Charts {
-+   462          return nil, nil, nil
-+   463      }
-+   464      base, err := readLatest(s.root, s.branchDir)
-+   465      if errors.Is(err, errInvalidLatest) {
-+   466          s.warnings = append(s.warnings, "The latest record for the base branch could not be read and was left out")
-+   467      } else if err != nil {
--   468          return nil, nil, err
--   469      }
-+   470      if Assess(s.in.Record, base) == Clean {
-+   471          return nil, nil, nil
++   439      if failed {
++   440          s.warnings = append(s.warnings, "Coverage data of a deleted branch could not be removed, so it was kept")
++   441      }
++   442      switch {
+    443      case removed == 1:
++   444          s.notices = append(s.notices, "Removed the coverage data of 1 deleted branch")
+    445      case removed > 1:
++   446          s.notices = append(s.notices, fmt.Sprintf("Removed the coverage data of %d deleted branches", removed))
+    447      }
+    448  }
+    449
+    450  func (s *store) sameAsLiveBranch(dir string, candidates []string) bool {
++   451      for _, live := range candidates {
++   452          a, errA := s.root.Stat(filepath.Join("branches", dir))
++   453          b, errB := s.root.Stat(filepath.Join("branches", live))
++   454          if errA == nil && errB == nil && os.SameFile(a, b) {
+-   455              return true
+-   456          }
+    457      }
++   458      return false
+    459  }
+    460
+    461  func (s *store) pullRequest() error {
++   462      dir := filepath.Join("pulls", strconv.Itoa(s.in.PR))
++   463      light, dark, err := s.charts()
++   464      if err != nil {
+-   465          return err
+-   466      }
++   467      if light == nil || dark == nil {
++   468          return s.removeCharts(dir)
++   469      }
++   470      if err := s.root.MkdirAll(dir, 0o755); err != nil {
++   471          return err
 +   472      }
-+   473      h, err := loadHistory(s.root, s.branchDir)
-+   474      if err != nil {
--   475          return nil, nil, err
--   476      }
-+   477      s.warnMalformed(h)
-+   478      spec := trendSpec(s.in.Branch, h.lines(), s.in.Record)
-+   479      if len(spec.Points) < 2 {
-+   480          return nil, nil, nil
-+   481      }
-+   482      return chart.Render(spec, chart.Light), chart.Render(spec, chart.Dark), nil
-    483  }
-    484
-    485  func trendSpec(branch string, lines []HistoryLine, rec *record.Record) chart.Spec {
-+   486      return chart.Spec{
-+   487          Branch: branch,
-+   488          Points: trendPoints(lines),
-+   489          PR:     rec.Score,
-+   490          Min:    rec.Thresholds.MinCoverage,
++   473      if err := s.write(filepath.Join(dir, lightChart), light); err != nil {
+-   474          return err
+-   475      }
++   476      return s.write(filepath.Join(dir, darkChart), dark)
+    477  }
+    478
+    479  func (s *store) charts() (light, dark []byte, err error) {
++   480      if !s.in.Charts {
++   481          return nil, nil, nil
++   482      }
++   483      base, err := readLatest(s.root, s.branchDir)
++   484      if errors.Is(err, errInvalidLatest) {
++   485          s.warnings = append(s.warnings, "The latest record for the base branch could not be read and was left out")
++   486      } else if err != nil {
+-   487          return nil, nil, err
+-   488      }
++   489      if Assess(s.in.Record, base) == Clean {
++   490          return nil, nil, nil
 +   491      }
-    492  }
-    493
-    494  func trendPoints(lines []HistoryLine) []chart.Point {
-+   495      points := historyPoints(lines)
-+   496      return points[max(0, len(points)-chart.MaxPoints):]
-+   497  }
-    498
-    499  func historyPoints(lines []HistoryLine) []chart.Point {
-+   500      var points []chart.Point
-+   501      for _, l := range lines {
-+   502          at, err := time.Parse(time.RFC3339, l.At)
-+   503          if err != nil {
-+   504              continue
-    505          }
-+   506          points = append(points, chart.Point{At: at, Value: l.Score})
-    507      }
-+   508      return points
-    509  }
-    510
-    511  func (s *store) removeCharts(dir string) error {
-+   512      return s.removeFiles(dir, []string{lightChart, darkChart})
-+   513  }
-    514
-    515  func (s *store) removeFiles(dir string, names []string) error {
-+   516      for _, name := range names {
-+   517          err := s.root.Remove(filepath.Join(dir, name))
-+   518          switch {
-    519          case err == nil:
-+   520              s.changed = true
-    521          case !errors.Is(err, fs.ErrNotExist):
-+   522              return err
-    523          }
-    524      }
-+   525      _ = s.root.Remove(dir)
-+   526      return nil
-    527  }
-    528
-    529  func (s *store) warnMalformed(h history) {
-+   530      lines := h.malformed()
-+   531      if len(lines) == 0 {
-+   532          return
-+   533      }
-+   534      listed := make([]string, 0, maxListedLines)
-+   535      for _, n := range lines[:min(len(lines), maxListedLines)] {
-+   536          listed = append(listed, strconv.Itoa(n))
-+   537      }
-+   538      list := strings.Join(listed, ", ")
-+   539      if more := len(lines) - len(listed); more > 0 {
-+   540          list += fmt.Sprintf(" and %d more", more)
-+   541      }
-+   542      if len(lines) == 1 {
-+   543          s.warnings = append(s.warnings, "Coverage history line "+list+" is malformed; it was kept as it is and left out of charts and comparisons")
-+   544          return
-+   545      }
-+   546      s.warnings = append(s.warnings, "Coverage history lines "+list+" are malformed; they were kept as they are and left out of charts and comparisons")
-    547  }
-    548
-    549  func (s *store) writeIfAbsent(name string, data []byte) error {
-+   550      _, err := s.root.Lstat(name)
-+   551      if err == nil {
-+   552          return nil
-+   553      }
-+   554      if !errors.Is(err, fs.ErrNotExist) {
--   555          return err
--   556      }
-+   557      return s.write(name, data)
-    558  }
-    559
-    560  func (s *store) write(name string, data []byte) (err error) {
-+   561      if old, err := s.root.ReadFile(name); err == nil && bytes.Equal(old, data) {
-+   562          return nil
-+   563      }
-+   564      tmp := name + ".tmp-" + rand.Text()
-+   565      f, err := s.root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-+   566      if err != nil {
-+   567          return err
-+   568      }
-+   569      defer func() {
-+   570          if err != nil {
-+   571              _ = s.root.Remove(tmp)
-+   572          }
-    573      }()
-+   574      if _, err := f.Write(data); err != nil {
--   575          _ = f.Close()
++   492      h, err := loadHistory(s.root, s.branchDir)
++   493      if err != nil {
+-   494          return nil, nil, err
+-   495      }
++   496      s.warnMalformed(h)
++   497      spec := trendSpec(s.in.Branch, h.lines(), s.in.Record)
++   498      if len(spec.Points) < 2 {
++   499          return nil, nil, nil
++   500      }
++   501      return chart.Render(spec, chart.Light), chart.Render(spec, chart.Dark), nil
+    502  }
+    503
+    504  func trendSpec(branch string, lines []HistoryLine, rec *record.Record) chart.Spec {
++   505      return chart.Spec{
++   506          Branch: branch,
++   507          Points: trendPoints(lines),
++   508          PR:     rec.Score,
++   509          Min:    rec.Thresholds.MinCoverage,
++   510      }
+    511  }
+    512
+    513  func trendPoints(lines []HistoryLine) []chart.Point {
++   514      points := historyPoints(lines)
++   515      return points[max(0, len(points)-chart.MaxPoints):]
++   516  }
+    517
+    518  func historyPoints(lines []HistoryLine) []chart.Point {
++   519      var points []chart.Point
++   520      for _, l := range lines {
++   521          at, err := time.Parse(time.RFC3339, l.At)
++   522          if err != nil {
++   523              continue
+    524          }
++   525          points = append(points, chart.Point{At: at, Value: l.Score})
+    526      }
++   527      return points
+    528  }
+    529
+    530  func (s *store) removeCharts(dir string) error {
++   531      _, err := s.removeFiles(dir, []string{lightChart, darkChart})
++   532      return err
++   533  }
+    534
+    535  func (s *store) removeFiles(dir string, names []string) (bool, error) {
++   536      removed := false
++   537      for _, name := range names {
++   538          err := s.root.Remove(filepath.Join(dir, name))
++   539          switch {
+    540          case err == nil:
++   541              s.changed, removed = true, true
+    542          case !errors.Is(err, fs.ErrNotExist):
++   543              return removed, err
+    544          }
+    545      }
++   546      _ = s.root.Remove(dir)
++   547      return removed, nil
+    548  }
+    549
+    550  func (s *store) warnMalformed(h history) {
++   551      lines := h.malformed()
++   552      if len(lines) == 0 {
++   553          return
++   554      }
++   555      listed := make([]string, 0, maxListedLines)
++   556      for _, n := range lines[:min(len(lines), maxListedLines)] {
++   557          listed = append(listed, strconv.Itoa(n))
++   558      }
++   559      list := strings.Join(listed, ", ")
++   560      if more := len(lines) - len(listed); more > 0 {
++   561          list += fmt.Sprintf(" and %d more", more)
++   562      }
++   563      if len(lines) == 1 {
++   564          s.warnings = append(s.warnings, "Coverage history line "+list+" is malformed; it was kept as it is and left out of charts and comparisons")
++   565          return
++   566      }
++   567      s.warnings = append(s.warnings, "Coverage history lines "+list+" are malformed; they were kept as they are and left out of charts and comparisons")
+    568  }
+    569
+    570  func (s *store) writeIfAbsent(name string, data []byte) error {
++   571      _, err := s.root.Lstat(name)
++   572      if err == nil {
++   573          return nil
++   574      }
++   575      if !errors.Is(err, fs.ErrNotExist) {
 -   576          return err
 -   577      }
-+   578      if err := f.Sync(); err != nil {
--   579          _ = f.Close()
--   580          return err
--   581      }
-+   582      if err := f.Close(); err != nil {
--   583          return err
--   584      }
-+   585      if err := s.root.Rename(tmp, name); err != nil {
-+   586          return err
-+   587      }
-+   588      s.changed = true
-+   589      return nil
-    590  }
-    591
-    592  type historyEntry struct {
-    593      raw  []byte
-    594      line *HistoryLine
-    595      at   time.Time
-    596  }
-    597
-    598  type history []historyEntry
-    599
-    600  func loadHistory(root *os.Root, branchDir string) (history, error) {
-+   601      data, err := root.ReadFile(filepath.Join(branchDir, historyFile))
-+   602      if errors.Is(err, fs.ErrNotExist) {
-+   603          return nil, nil
-+   604      }
-+   605      if err != nil {
-+   606          return nil, err
-+   607      }
-+   608      raw := bytes.Split(data, []byte("\n"))
-+   609      if len(raw[len(raw)-1]) == 0 {
-+   610          raw = raw[:len(raw)-1]
-+   611      }
-+   612      h := make(history, len(raw))
-+   613      for i, r := range raw {
-+   614          h[i] = parseHistoryLine(r)
-+   615      }
-+   616      return h, nil
++   578      return s.write(name, data)
+    579  }
+    580
+    581  func (s *store) write(name string, data []byte) (err error) {
++   582      if old, err := s.root.ReadFile(name); err == nil && bytes.Equal(old, data) {
++   583          return nil
++   584      }
++   585      tmp := name + ".tmp-" + rand.Text()
++   586      f, err := s.root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
++   587      if err != nil {
++   588          return err
++   589      }
++   590      defer func() {
++   591          if err != nil {
++   592              _ = s.root.Remove(tmp)
++   593          }
+    594      }()
++   595      if _, err := f.Write(data); err != nil {
+-   596          _ = f.Close()
+-   597          return err
+-   598      }
++   599      if err := f.Sync(); err != nil {
+-   600          _ = f.Close()
+-   601          return err
+-   602      }
++   603      if err := f.Close(); err != nil {
+-   604          return err
+-   605      }
++   606      if err := s.root.Rename(tmp, name); err != nil {
++   607          return err
++   608      }
++   609      s.changed = true
++   610      return nil
+    611  }
+    612
+    613  type historyEntry struct {
+    614      raw  []byte
+    615      line *HistoryLine
+    616      at   time.Time
     617  }
     618
-    619  func parseHistoryLine(raw []byte) historyEntry {
-+   620      entry := historyEntry{raw: raw}
-+   621      dec := json.NewDecoder(bytes.NewReader(raw))
-+   622      dec.DisallowUnknownFields()
-+   623      var line HistoryLine
-+   624      if err := dec.Decode(&line); err != nil {
-+   625          return entry
-+   626      }
-+   627      if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-+   628          return entry
-+   629      }
-+   630      at, err := time.Parse(time.RFC3339, line.At)
-+   631      if err != nil || !(line.Score >= 0 && line.Score <= 100) || !shaPattern.MatchString(line.SHA) || !historyCountsValid(raw, line) {
-+   632          return entry
-+   633      }
-+   634      entry.line, entry.at = &line, at
-+   635      return entry
-    636  }
-    637
-    638  func historyCountsValid(raw []byte, line HistoryLine) bool {
-+   639      var shape struct {
-+   640          Line     json.RawMessage `json:"line"`
-+   641          Branch   json.RawMessage `json:"branch"`
-+   642          Function json.RawMessage `json:"function"`
-+   643      }
-+   644      if err := json.Unmarshal(raw, &shape); err != nil {
--   645          return false
--   646      }
-+   647      fields := []struct {
-+   648          raw    json.RawMessage
-+   649          counts *[2]int64
-+   650      }{{shape.Line, line.Line}, {shape.Branch, line.Branch}, {shape.Function, line.Function}}
-+   651      for _, f := range fields {
-+   652          if f.counts == nil {
-+   653              continue
-    654          }
-+   655          var elements []json.RawMessage
-+   656          if err := json.Unmarshal(f.raw, &elements); err != nil || len(elements) != 2 {
-+   657              return false
-+   658          }
-+   659          for _, e := range elements {
-+   660              if string(e) == "null" {
-+   661                  return false
-+   662              }
-    663          }
-+   664          if f.counts[0] < 0 || f.counts[0] > f.counts[1] {
-+   665              return false
-+   666          }
-    667      }
-+   668      return true
-    669  }
-    670
-    671  func newHistoryLine(sha string, at time.Time, rec *record.Record) HistoryLine {
-+   672      pair := func(m *record.Metric) *[2]int64 {
-+   673          if m == nil {
-+   674              return nil
-+   675          }
-+   676          return &[2]int64{m.Hit, m.Total}
-    677      }
-+   678      return HistoryLine{
-+   679          SHA:      sha,
-+   680          At:       at.Format(time.RFC3339),
-+   681          Score:    rec.Score,
-+   682          Line:     pair(rec.Line),
-+   683          Branch:   pair(rec.Branch),
-+   684          Function: pair(rec.Function),
-+   685          Passed:   rec.Passed,
-+   686      }
-    687  }
-    688
-    689  func (h history) record(line HistoryLine, at time.Time) (history, error) {
-+   690      for i, e := range h {
-+   691          if e.line != nil && e.line.SHA == line.SHA {
-+   692              line.At = e.line.At
-+   693              entry, err := encodeHistoryLine(line, e.at)
-+   694              h[i] = entry
-+   695              return h, err
+    619  type history []historyEntry
+    620
+    621  func loadHistory(root *os.Root, branchDir string) (history, error) {
++   622      data, err := root.ReadFile(filepath.Join(branchDir, historyFile))
++   623      if errors.Is(err, fs.ErrNotExist) {
++   624          return nil, nil
++   625      }
++   626      if err != nil {
++   627          return nil, err
++   628      }
++   629      raw := bytes.Split(data, []byte("\n"))
++   630      if len(raw[len(raw)-1]) == 0 {
++   631          raw = raw[:len(raw)-1]
++   632      }
++   633      h := make(history, len(raw))
++   634      for i, r := range raw {
++   635          h[i] = parseHistoryLine(r)
++   636      }
++   637      return h, nil
+    638  }
+    639
+    640  func parseHistoryLine(raw []byte) historyEntry {
++   641      entry := historyEntry{raw: raw}
++   642      dec := json.NewDecoder(bytes.NewReader(raw))
++   643      dec.DisallowUnknownFields()
++   644      var line HistoryLine
++   645      if err := dec.Decode(&line); err != nil {
++   646          return entry
++   647      }
++   648      if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
++   649          return entry
++   650      }
++   651      at, err := time.Parse(time.RFC3339, line.At)
++   652      if err != nil || !(line.Score >= 0 && line.Score <= 100) || !shaPattern.MatchString(line.SHA) || !historyCountsValid(raw, line) {
++   653          return entry
++   654      }
++   655      entry.line, entry.at = &line, at
++   656      return entry
+    657  }
+    658
+    659  func historyCountsValid(raw []byte, line HistoryLine) bool {
++   660      var shape struct {
++   661          Line     json.RawMessage `json:"line"`
++   662          Branch   json.RawMessage `json:"branch"`
++   663          Function json.RawMessage `json:"function"`
++   664      }
++   665      if err := json.Unmarshal(raw, &shape); err != nil {
+-   666          return false
+-   667      }
++   668      fields := []struct {
++   669          raw    json.RawMessage
++   670          counts *[2]int64
++   671      }{{shape.Line, line.Line}, {shape.Branch, line.Branch}, {shape.Function, line.Function}}
++   672      for _, f := range fields {
++   673          if f.counts == nil {
++   674              continue
+    675          }
++   676          var elements []json.RawMessage
++   677          if err := json.Unmarshal(f.raw, &elements); err != nil || len(elements) != 2 {
++   678              return false
++   679          }
++   680          for _, e := range elements {
++   681              if string(e) == "null" {
++   682                  return false
++   683              }
+    684          }
++   685          if f.counts[0] < 0 || f.counts[0] > f.counts[1] {
++   686              return false
++   687          }
+    688      }
++   689      return true
+    690  }
+    691
+    692  func newHistoryLine(sha string, at time.Time, rec *record.Record) HistoryLine {
++   693      pair := func(m *record.Metric) *[2]int64 {
++   694          if m == nil {
++   695              return nil
 +   696          }
-    697      }
-+   698      entry, err := encodeHistoryLine(line, at)
-+   699      if err != nil {
--   700          return h, err
--   701      }
-+   702      pos, first, found := len(h), -1, false
-+   703      for i, e := range h {
-+   704          if e.line == nil {
-+   705              continue
-    706          }
-+   707          if first < 0 {
-+   708              first = i
-+   709          }
-+   710          if !e.at.After(at) {
-+   711              pos, found = i+1, true
-+   712          }
-    713      }
-+   714      if !found && first >= 0 {
-+   715          pos = first
-+   716      }
-+   717      return slices.Insert(h, pos, entry), nil
-    718  }
-    719
-    720  func encodeHistoryLine(line HistoryLine, at time.Time) (historyEntry, error) {
-+   721      raw, err := json.Marshal(line)
-+   722      if err != nil {
--   723          return historyEntry{}, err
--   724      }
-+   725      return historyEntry{raw: raw, line: &line, at: at}, nil
-    726  }
-    727
-    728  func (h history) bytes() []byte {
-+   729      var b bytes.Buffer
-+   730      for _, e := range h {
-+   731          b.Write(e.raw)
-+   732          b.WriteByte('\n')
-+   733      }
-+   734      return b.Bytes()
-    735  }
-    736
-    737  func (h history) lines() []HistoryLine {
-+   738      var lines []HistoryLine
-+   739      for _, e := range h {
-+   740          if e.line != nil {
-+   741              lines = append(lines, *e.line)
-+   742          }
-    743      }
-+   744      return lines
-    745  }
-    746
-    747  func (h history) malformed() []int {
-+   748      var lines []int
-+   749      for i, e := range h {
-+   750          if e.line == nil {
-+   751              lines = append(lines, i+1)
-+   752          }
-    753      }
-+   754      return lines
-    755  }
-    756
-    757  func readLatest(root *os.Root, branchDir string) (*Latest, error) {
-+   758      f, err := root.Open(filepath.Join(branchDir, latestFile))
-+   759      if errors.Is(err, fs.ErrNotExist) {
-+   760          return nil, nil
-+   761      }
-+   762      if err != nil {
-+   763          return nil, err
-+   764      }
-+   765      defer func() { _ = f.Close() }()
-+   766      data, err := io.ReadAll(io.LimitReader(f, maxLatestBytes+1))
-+   767      if err != nil {
-+   768          return nil, err
-+   769      }
-+   770      if len(data) > maxLatestBytes {
-+   771          return nil, errInvalidLatest
-+   772      }
-+   773      return decodeLatest(data)
-    774  }
-    775
-    776  func decodeLatest(data []byte) (*Latest, error) {
-+   777      var stored struct {
-+   778          SHA    string          `json:"sha"`
-+   779          At     string          `json:"at"`
-+   780          Record json.RawMessage `json:"record"`
-+   781      }
-+   782      dec := json.NewDecoder(bytes.NewReader(data))
-+   783      dec.DisallowUnknownFields()
-+   784      if err := dec.Decode(&stored); err != nil {
-+   785          return nil, errInvalidLatest
-+   786      }
-+   787      if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-+   788          return nil, errInvalidLatest
-+   789      }
-+   790      if !shaPattern.MatchString(stored.SHA) {
-+   791          return nil, errInvalidLatest
-+   792      }
-+   793      if _, err := time.Parse(time.RFC3339, stored.At); err != nil {
-+   794          return nil, errInvalidLatest
-+   795      }
-+   796      rec, err := record.Decode(bytes.NewReader(stored.Record))
-+   797      if err != nil {
-+   798          return nil, fmt.Errorf("%w: %w", errInvalidLatest, err)
-+   799      }
-+   800      return &Latest{SHA: stored.SHA, At: stored.At, Record: rec}, nil
-    801  }
-    802
-    803  func parsePRNumber(s string) (int, bool) {
-+   804      n, ok := parsePositive(s, strconv.IntSize)
-+   805      return int(n), ok
-+   806  }
-    807
-    808  func parsePositive(s string, bits int) (int64, bool) {
-+   809      if s == "" || s[0] < '1' || s[0] > '9' {
-+   810          return 0, false
-+   811      }
-+   812      for _, c := range s {
-+   813          if c < '0' || c > '9' {
-+   814              return 0, false
-+   815          }
-    816      }
-+   817      n, err := strconv.ParseInt(s, 10, bits)
++   697          return &[2]int64{m.Hit, m.Total}
+    698      }
++   699      return HistoryLine{
++   700          SHA:      sha,
++   701          At:       at.Format(time.RFC3339),
++   702          Score:    rec.Score,
++   703          Line:     pair(rec.Line),
++   704          Branch:   pair(rec.Branch),
++   705          Function: pair(rec.Function),
++   706          Passed:   rec.Passed,
++   707      }
+    708  }
+    709
+    710  func (h history) record(line HistoryLine, at time.Time) (history, error) {
++   711      for i, e := range h {
++   712          if e.line != nil && e.line.SHA == line.SHA {
++   713              line.At = e.line.At
++   714              entry, err := encodeHistoryLine(line, e.at)
++   715              h[i] = entry
++   716              return h, err
++   717          }
+    718      }
++   719      entry, err := encodeHistoryLine(line, at)
++   720      if err != nil {
+-   721          return h, err
+-   722      }
++   723      pos, first, found := len(h), -1, false
++   724      for i, e := range h {
++   725          if e.line == nil {
++   726              continue
+    727          }
++   728          if first < 0 {
++   729              first = i
++   730          }
++   731          if !e.at.After(at) {
++   732              pos, found = i+1, true
++   733          }
+    734      }
++   735      if !found && first >= 0 {
++   736          pos = first
++   737      }
++   738      return slices.Insert(h, pos, entry), nil
+    739  }
+    740
+    741  func encodeHistoryLine(line HistoryLine, at time.Time) (historyEntry, error) {
++   742      raw, err := json.Marshal(line)
++   743      if err != nil {
+-   744          return historyEntry{}, err
+-   745      }
++   746      return historyEntry{raw: raw, line: &line, at: at}, nil
+    747  }
+    748
+    749  func (h history) bytes() []byte {
++   750      var b bytes.Buffer
++   751      for _, e := range h {
++   752          b.Write(e.raw)
++   753          b.WriteByte('\n')
++   754      }
++   755      return b.Bytes()
+    756  }
+    757
+    758  func (h history) lines() []HistoryLine {
++   759      var lines []HistoryLine
++   760      for _, e := range h {
++   761          if e.line != nil {
++   762              lines = append(lines, *e.line)
++   763          }
+    764      }
++   765      return lines
+    766  }
+    767
+    768  func (h history) malformed() []int {
++   769      var lines []int
++   770      for i, e := range h {
++   771          if e.line == nil {
++   772              lines = append(lines, i+1)
++   773          }
+    774      }
++   775      return lines
+    776  }
+    777
+    778  func readLatest(root *os.Root, branchDir string) (*Latest, error) {
++   779      f, err := root.Open(filepath.Join(branchDir, latestFile))
++   780      if errors.Is(err, fs.ErrNotExist) {
++   781          return nil, nil
++   782      }
++   783      if err != nil {
++   784          return nil, err
++   785      }
++   786      defer func() { _ = f.Close() }()
++   787      data, err := io.ReadAll(io.LimitReader(f, maxLatestBytes+1))
++   788      if err != nil {
++   789          return nil, err
++   790      }
++   791      if len(data) > maxLatestBytes {
++   792          return nil, errInvalidLatest
++   793      }
++   794      return decodeLatest(data)
+    795  }
+    796
+    797  func decodeLatest(data []byte) (*Latest, error) {
++   798      var stored struct {
++   799          SHA    string          `json:"sha"`
++   800          At     string          `json:"at"`
++   801          Record json.RawMessage `json:"record"`
++   802      }
++   803      dec := json.NewDecoder(bytes.NewReader(data))
++   804      dec.DisallowUnknownFields()
++   805      if err := dec.Decode(&stored); err != nil {
++   806          return nil, errInvalidLatest
++   807      }
++   808      if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
++   809          return nil, errInvalidLatest
++   810      }
++   811      if !shaPattern.MatchString(stored.SHA) {
++   812          return nil, errInvalidLatest
++   813      }
++   814      if _, err := time.Parse(time.RFC3339, stored.At); err != nil {
++   815          return nil, errInvalidLatest
++   816      }
++   817      rec, err := record.Decode(bytes.NewReader(stored.Record))
 +   818      if err != nil {
-+   819          return 0, false
++   819          return nil, fmt.Errorf("%w: %w", errInvalidLatest, err)
 +   820      }
-+   821      return n, true
++   821      return &Latest{SHA: stored.SHA, At: stored.At, Record: rec}, nil
     822  }
+    823
+    824  func parsePRNumber(s string) (int, bool) {
++   825      n, ok := parsePositive(s, strconv.IntSize)
++   826      return int(n), ok
++   827  }
+    828
+    829  func parsePositive(s string, bits int) (int64, bool) {
++   830      if s == "" || s[0] < '1' || s[0] > '9' {
++   831          return 0, false
++   832      }
++   833      for _, c := range s {
++   834          if c < '0' || c > '9' {
++   835              return 0, false
++   836          }
+    837      }
++   838      n, err := strconv.ParseInt(s, 10, bits)
++   839      if err != nil {
++   840          return 0, false
++   841      }
++   842      return n, true
+    843  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

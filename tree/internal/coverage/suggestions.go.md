@@ -4,7 +4,7 @@
 
 **100.0%** of statements covered: 38 of 38.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/suggestions.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/suggestions.go) at `b4062a0`
 
 ## Uncovered lines
 
@@ -71,11 +71,11 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
      54  // suggestionHeap is a min-heap ordered by UncoveredLines (smallest at root).
      55  type suggestionHeap []Suggestion
      56
-+    57  func (h suggestionHeap) Len() int            { return len(h) }
-+    58  func (h suggestionHeap) Less(i, j int) bool  { return h[i].UncoveredLines < h[j].UncoveredLines }
-+    59  func (h suggestionHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-+    60  func (h *suggestionHeap) Push(x any)         { *h = append(*h, x.(Suggestion)) }
-+    61  func (h *suggestionHeap) Pop() any           { old := *h; n := len(old); x := old[n-1]; *h = old[:n-1]; return x }
++    57  func (h suggestionHeap) Len() int           { return len(h) }
++    58  func (h suggestionHeap) Less(i, j int) bool { return h[i].UncoveredLines < h[j].UncoveredLines }
++    59  func (h suggestionHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
++    60  func (h *suggestionHeap) Push(x any)        { *h = append(*h, x.(Suggestion)) }
++    61  func (h *suggestionHeap) Pop() any          { old := *h; n := len(old); x := old[n-1]; *h = old[:n-1]; return x }
      62
      63  // FormatSuggestions renders the suggestions as a markdown section for the job summary.
      64  func FormatSuggestions(suggestions []Suggestion) string {

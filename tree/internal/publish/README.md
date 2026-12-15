@@ -2,16 +2,16 @@
 
 # `internal/publish/`
 
-**96.3%** covered: 1,029 of 1,069.
+**96.3%** covered: 1,051 of 1,091.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
 | [branchdir.go](branchdir.go.md) | 100.0% | ██████████ | 29 | 29 | 0 |
 | [comment.go](comment.go.md) | 99.6% | █████████░ | 227 | 228 | 1 |
 | [event.go](event.go.md) | 100.0% | ██████████ | 45 | 45 | 0 |
-| [main.go](main.go.md) | 99.5% | █████████░ | 221 | 222 | 1 |
+| [main.go](main.go.md) | 99.6% | █████████░ | 230 | 231 | 1 |
 | [reportstore.go](reportstore.go.md) | 89.5% | ████████░░ | 128 | 143 | 15 |
-| [store.go](store.go.md) | 94.3% | █████████░ | 379 | 402 | 23 |
+| [store.go](store.go.md) | 94.5% | █████████░ | 392 | 415 | 23 |
 
 Go files are counted in statements, as `go test` counts them.
 

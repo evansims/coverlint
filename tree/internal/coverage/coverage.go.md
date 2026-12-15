@@ -4,11 +4,11 @@
 
 **97.0%** of statements covered: 224 of 231. 14 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go) at `b4062a0`
 
 ## Uncovered lines
 
-[24-25](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L24-L25), [30-31](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L30-L31), [38-39](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L38-L39), [105-106](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L105-L106), [242-243](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L242-L243), [275-276](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L275-L276), [357-358](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/coverage.go#L357-L358)
+[24-25](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L24-L25), [30-31](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L30-L31), [38-39](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L38-L39), [105-106](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L105-L106), [242-243](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L242-L243), [275-276](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L275-L276), [357-358](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/coverage.go#L357-L358)
 
 ## Source
 
@@ -161,7 +161,7 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
 +   144      }
     145
 +   146      for _, s := range cr.Skipped {
-+   147          annotator.Emit("notice", fmt.Sprintf("%s: %s threshold configured but not reported by %s format — skipped",
++   147          annotator.Emit("notice", fmt.Sprintf("%s: %s threshold configured but not reported by %s format, so it was skipped",
 +   148              s.Entry, s.Metric, strings.Join(formatNames, ", ")))
 +   149      }
     150
@@ -193,7 +193,7 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
 +   176              parts = append(parts, fmt.Sprintf("function %.1f%%", *totalEntry.Function))
 +   177          }
 +   178          if hasThresholds && len(parts) > 0 {
-+   179              msg := fmt.Sprintf("coverage: %s — all minimums met", strings.Join(parts, ", "))
++   179              msg := fmt.Sprintf("coverage: %s (all minimums met)", strings.Join(parts, ", "))
 +   180              annotator.Emit("notice", msg)
 +   181          } else if len(parts) > 0 {
 +   182              annotator.Emit("notice", fmt.Sprintf("coverage: %s", strings.Join(parts, ", ")))
@@ -216,7 +216,7 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
     199              }
     200          }
 +   201      } else if inp.MinDelta != nil {
-+   202          annotator.Emit("warning", "min-delta is set but no baseline provided — delta comparison skipped")
++   202          annotator.Emit("warning", "min-delta is set but no baseline was provided, so the delta comparison was skipped")
 +   203      }
     204
 +   205      if patchErr != nil {
@@ -253,7 +253,7 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
     236      // Generate SARIF report if configured
 +   237      var sarifJSON string
 +   238      if inp.SARIFMaxResults > 0 {
-+   239          sarifDoc := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults)
++   239          sarifDoc := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion)
 +   240          sarifBytes, merr := json.MarshalIndent(sarifDoc, "", "  ")
 +   241          if merr != nil {
 -   242              annotator.Emit("warning", fmt.Sprintf("failed to marshal SARIF: %v", merr))

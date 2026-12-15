@@ -4,7 +4,7 @@
 
 **100.0%** of statements covered: 24 of 24.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/baseline.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/baseline.go) at `b4062a0`
 
 ## Uncovered lines
 
@@ -83,7 +83,7 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
 +    66      }
      67
 +    68      delta := currentScore - prev.Score
-+    69      if delta < *minDelta {
++    69      if BelowMinimum(delta, *minDelta) {
 +    70          return []Violation{
 +    71              {
 +    72                  Entry:    "coverage",

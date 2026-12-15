@@ -2,13 +2,19 @@
 
 # `internal/coverage/sarif.go`
 
-**96.7%** of statements covered: 89 of 92. 5 lines not covered.
+**97.0%** of statements covered: 97 of 100. 5 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/sarif.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/sarif.go) at `b4062a0`
 
 ## Uncovered lines
 
-[231](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/sarif.go#L231), [298-299](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/sarif.go#L298-L299), [307-308](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/sarif.go#L307-L308)
+[243](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/sarif.go#L243), [310-311](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/sarif.go#L310-L311), [319-320](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/sarif.go#L319-L320)
+
+## History
+
+| Date | Change | Coverage | Pull request |
+| :--- | ---: | ---: | :--- |
+| 2026-12-15 | ▲ 0.3 | 97.0% | [#60 fix: correct findings from the README audit](https://github.com/evansims/coverlint/pull/60) |
 
 ## Source
 
@@ -121,216 +127,227 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
     104  }
     105
     106  // GenerateSARIF creates a SARIF 2.1.0 document from coverage data.
-    107  // For line-based formats (fileDetails != nil), it emits one result per uncovered line.
-    108  // For block-based formats (blockDetails != nil), it emits one result per uncovered block.
-    109  // Results are capped at maxResults and sorted for deterministic output.
-    110  func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[string]map[string]*BlockEntry, maxResults int) SARIFDocument {
-+   111      rules := []SARIFRule{
-+   112          {
-+   113              ID:               "coverage/uncovered-line",
-+   114              ShortDescription: SARIFMessage{Text: "Line not covered by tests"},
-+   115              DefaultConfig:    SARIFRuleConfig{Level: "note"},
-+   116          },
-+   117          {
-+   118              ID:               "coverage/uncovered-block",
-+   119              ShortDescription: SARIFMessage{Text: "Block not covered by tests"},
-+   120              DefaultConfig:    SARIFRuleConfig{Level: "note"},
-+   121          },
-+   122      }
-    123
-+   124      var results []SARIFResult
-+   125
-+   126      if fileDetails != nil {
-+   127          results = generateLineResults(fileDetails)
-+   128      } else if blockDetails != nil {
-+   129          results = generateBlockResults(blockDetails)
+    107  // It emits one result per uncovered line in fileDetails and one result per uncovered block in blockDetails.
+    108  // Results are sorted by path, then start line, then line results before block results, and then capped at maxResults.
+    109  func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[string]map[string]*BlockEntry, maxResults int, toolVersion string) SARIFDocument {
++   110      rules := []SARIFRule{
++   111          {
++   112              ID:               "coverage/uncovered-line",
++   113              ShortDescription: SARIFMessage{Text: "Line not covered by tests"},
++   114              DefaultConfig:    SARIFRuleConfig{Level: "note"},
++   115          },
++   116          {
++   117              ID:               "coverage/uncovered-block",
++   118              ShortDescription: SARIFMessage{Text: "Block not covered by tests"},
++   119              DefaultConfig:    SARIFRuleConfig{Level: "note"},
++   120          },
++   121      }
+    122
++   123      results := []SARIFResult{}
++   124
++   125      if fileDetails != nil {
++   126          results = append(results, generateLineResults(fileDetails)...)
++   127      }
++   128      if blockDetails != nil {
++   129          results = append(results, generateBlockResults(blockDetails)...)
 +   130      }
     131
-    132      // Cap results
-+   133      if maxResults > 0 && len(results) > maxResults {
-+   134          results = results[:maxResults]
-+   135      }
-    136
-+   137      return SARIFDocument{
-+   138          Schema:  "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
-+   139          Version: "2.1.0",
-+   140          Runs: []SARIFRun{
-+   141              {
-+   142                  Tool: SARIFTool{
-+   143                      Driver: SARIFDriver{
-+   144                          Name:    "coverlint",
-+   145                          Version: "1.0.0",
-+   146                          Rules:   rules,
-+   147                      },
-+   148                  },
-+   149                  Results: results,
-+   150              },
-+   151          },
-+   152      }
-    153  }
-    154
-    155  // generateLineResults produces SARIF results for uncovered lines from line-based formats.
-    156  func generateLineResults(fileDetails map[string]*FileLineDetail) []SARIFResult {
-    157      // Collect all file paths and sort for deterministic order
-+   158      paths := make([]string, 0, len(fileDetails))
-+   159      for p := range fileDetails {
-+   160          paths = append(paths, p)
-+   161      }
-+   162      sort.Strings(paths)
-+   163
-+   164      var results []SARIFResult
-+   165      for _, path := range paths {
-+   166          detail := fileDetails[path]
-+   167          if detail.Lines == nil {
-+   168              continue
-    169          }
-    170
-    171          // Collect uncovered line numbers and sort
-+   172          var uncovered []int
-+   173          for line, count := range detail.Lines {
-+   174              if count == 0 {
-+   175                  uncovered = append(uncovered, line)
-+   176              }
-    177          }
-+   178          sort.Ints(uncovered)
-+   179
-+   180          safeURI := sanitizeSARIFPath(path)
-+   181          for _, line := range uncovered {
-+   182              results = append(results, SARIFResult{
-+   183                  RuleID:  "coverage/uncovered-line",
-+   184                  Message: SARIFMessage{Text: fmt.Sprintf("Line %d is not covered by tests", line)},
-+   185                  Locations: []SARIFLocation{
-+   186                      {
-+   187                          PhysicalLocation: SARIFPhysicalLocation{
-+   188                              ArtifactLocation: SARIFArtifactLocation{URI: safeURI},
-+   189                              Region:           &SARIFRegion{StartLine: line},
-+   190                          },
-+   191                      },
-+   192                  },
-+   193              })
-+   194          }
-    195      }
-    196
-+   197      return results
-    198  }
-    199
-    200  // generateBlockResults produces SARIF results for uncovered blocks from gocover format.
-    201  func generateBlockResults(blockDetails map[string]map[string]*BlockEntry) []SARIFResult {
-    202      // Collect all file paths and sort for deterministic order
-+   203      paths := make([]string, 0, len(blockDetails))
-+   204      for p := range blockDetails {
-+   205          paths = append(paths, p)
-+   206      }
-+   207      sort.Strings(paths)
-+   208
-+   209      type blockResult struct {
-+   210          path      string
-+   211          startLine int
-+   212          endLine   int
-+   213          key       string
-+   214      }
-    215
-+   216      var uncovered []blockResult
-+   217      for _, path := range paths {
-+   218          blocks := blockDetails[path]
-+   219          // Collect and sort block keys for this file
-+   220          keys := make([]string, 0, len(blocks))
-+   221          for k := range blocks {
-+   222              keys = append(keys, k)
-+   223          }
-+   224          sort.Strings(keys)
-+   225
-+   226          for _, key := range keys {
-+   227              entry := blocks[key]
-+   228              if entry.Count == 0 {
-+   229                  start, end, err := parseBlockRange(key)
-+   230                  if err != nil {
--   231                      continue
-    232                  }
-+   233                  uncovered = append(uncovered, blockResult{
-+   234                      path:      path,
-+   235                      startLine: start,
-+   236                      endLine:   end,
-+   237                      key:       key,
-+   238                  })
-    239              }
-    240          }
-    241      }
-    242
-    243      // Sort by path, then by start line
-+   244      sort.Slice(uncovered, func(i, j int) bool {
-+   245          if uncovered[i].path != uncovered[j].path {
-+   246              return uncovered[i].path < uncovered[j].path
-+   247          }
-+   248          return uncovered[i].startLine < uncovered[j].startLine
-    249      })
-    250
-+   251      results := make([]SARIFResult, 0, len(uncovered))
-+   252      for _, u := range uncovered {
-+   253          region := &SARIFRegion{StartLine: u.startLine}
-+   254          if u.endLine != u.startLine {
-+   255              region.EndLine = u.endLine
-+   256          }
-+   257          results = append(results, SARIFResult{
-+   258              RuleID:  "coverage/uncovered-block",
-+   259              Message: SARIFMessage{Text: blockMessage(u.startLine, u.endLine)},
-+   260              Locations: []SARIFLocation{
-+   261                  {
-+   262                      PhysicalLocation: SARIFPhysicalLocation{
-+   263                          ArtifactLocation: SARIFArtifactLocation{URI: sanitizeSARIFPath(u.path)},
-+   264                          Region:           region,
-+   265                      },
-+   266                  },
-+   267              },
-+   268          })
-    269      }
-    270
-+   271      return results
-    272  }
-    273
-    274  // blockMessage returns a human-readable message for an uncovered block.
-    275  // Uses singular "line" when startLine == endLine, plural "lines" otherwise.
-    276  func blockMessage(startLine, endLine int) string {
-+   277      if startLine == endLine {
-+   278          return fmt.Sprintf("Block at line %d is not covered by tests", startLine)
-+   279      }
-+   280      return fmt.Sprintf("Block at lines %d-%d is not covered by tests", startLine, endLine)
-    281  }
++   132      sort.SliceStable(results, func(i, j int) bool {
++   133          a := results[i].Locations[0].PhysicalLocation
++   134          b := results[j].Locations[0].PhysicalLocation
++   135          if a.ArtifactLocation.URI != b.ArtifactLocation.URI {
++   136              return a.ArtifactLocation.URI < b.ArtifactLocation.URI
++   137          }
++   138          if a.Region.StartLine != b.Region.StartLine {
++   139              return a.Region.StartLine < b.Region.StartLine
++   140          }
++   141          return results[i].RuleID == "coverage/uncovered-line" && results[j].RuleID != "coverage/uncovered-line"
+    142      })
+    143
+    144      // Cap results
++   145      if maxResults > 0 && len(results) > maxResults {
++   146          results = results[:maxResults]
++   147      }
+    148
++   149      return SARIFDocument{
++   150          Schema:  "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
++   151          Version: "2.1.0",
++   152          Runs: []SARIFRun{
++   153              {
++   154                  Tool: SARIFTool{
++   155                      Driver: SARIFDriver{
++   156                          Name:    "coverlint",
++   157                          Version: toolVersion,
++   158                          Rules:   rules,
++   159                      },
++   160                  },
++   161                  Results: results,
++   162              },
++   163          },
++   164      }
+    165  }
+    166
+    167  // generateLineResults produces SARIF results for uncovered lines from line-based formats.
+    168  func generateLineResults(fileDetails map[string]*FileLineDetail) []SARIFResult {
+    169      // Collect all file paths and sort for deterministic order
++   170      paths := make([]string, 0, len(fileDetails))
++   171      for p := range fileDetails {
++   172          paths = append(paths, p)
++   173      }
++   174      sort.Strings(paths)
++   175
++   176      var results []SARIFResult
++   177      for _, path := range paths {
++   178          detail := fileDetails[path]
++   179          if detail.Lines == nil {
++   180              continue
+    181          }
+    182
+    183          // Collect uncovered line numbers and sort
++   184          var uncovered []int
++   185          for line, count := range detail.Lines {
++   186              if count == 0 {
++   187                  uncovered = append(uncovered, line)
++   188              }
+    189          }
++   190          sort.Ints(uncovered)
++   191
++   192          safeURI := sanitizeSARIFPath(path)
++   193          for _, line := range uncovered {
++   194              results = append(results, SARIFResult{
++   195                  RuleID:  "coverage/uncovered-line",
++   196                  Message: SARIFMessage{Text: fmt.Sprintf("Line %d is not covered by tests", line)},
++   197                  Locations: []SARIFLocation{
++   198                      {
++   199                          PhysicalLocation: SARIFPhysicalLocation{
++   200                              ArtifactLocation: SARIFArtifactLocation{URI: safeURI},
++   201                              Region:           &SARIFRegion{StartLine: line},
++   202                          },
++   203                      },
++   204                  },
++   205              })
++   206          }
+    207      }
+    208
++   209      return results
+    210  }
+    211
+    212  // generateBlockResults produces SARIF results for uncovered blocks from gocover format.
+    213  func generateBlockResults(blockDetails map[string]map[string]*BlockEntry) []SARIFResult {
+    214      // Collect all file paths and sort for deterministic order
++   215      paths := make([]string, 0, len(blockDetails))
++   216      for p := range blockDetails {
++   217          paths = append(paths, p)
++   218      }
++   219      sort.Strings(paths)
++   220
++   221      type blockResult struct {
++   222          path      string
++   223          startLine int
++   224          endLine   int
++   225          key       string
++   226      }
+    227
++   228      var uncovered []blockResult
++   229      for _, path := range paths {
++   230          blocks := blockDetails[path]
++   231          // Collect and sort block keys for this file
++   232          keys := make([]string, 0, len(blocks))
++   233          for k := range blocks {
++   234              keys = append(keys, k)
++   235          }
++   236          sort.Strings(keys)
++   237
++   238          for _, key := range keys {
++   239              entry := blocks[key]
++   240              if entry.Count == 0 {
++   241                  start, end, err := parseBlockRange(key)
++   242                  if err != nil {
+-   243                      continue
+    244                  }
++   245                  uncovered = append(uncovered, blockResult{
++   246                      path:      path,
++   247                      startLine: start,
++   248                      endLine:   end,
++   249                      key:       key,
++   250                  })
+    251              }
+    252          }
+    253      }
+    254
+    255      // Sort by path, then by start line
++   256      sort.Slice(uncovered, func(i, j int) bool {
++   257          if uncovered[i].path != uncovered[j].path {
++   258              return uncovered[i].path < uncovered[j].path
++   259          }
++   260          return uncovered[i].startLine < uncovered[j].startLine
+    261      })
+    262
++   263      results := make([]SARIFResult, 0, len(uncovered))
++   264      for _, u := range uncovered {
++   265          region := &SARIFRegion{StartLine: u.startLine}
++   266          if u.endLine != u.startLine {
++   267              region.EndLine = u.endLine
++   268          }
++   269          results = append(results, SARIFResult{
++   270              RuleID:  "coverage/uncovered-block",
++   271              Message: SARIFMessage{Text: blockMessage(u.startLine, u.endLine)},
++   272              Locations: []SARIFLocation{
++   273                  {
++   274                      PhysicalLocation: SARIFPhysicalLocation{
++   275                          ArtifactLocation: SARIFArtifactLocation{URI: sanitizeSARIFPath(u.path)},
++   276                          Region:           region,
++   277                      },
++   278                  },
++   279              },
++   280          })
+    281      }
     282
-    283  // parseBlockRange parses a gocover block key like "file.go:5.1,10.1" and returns
-    284  // startLine=5 and endLine=10.
-    285  func parseBlockRange(key string) (startLine, endLine int, err error) {
-+   286      rangeStr := key
-+   287      if lastColon := strings.LastIndex(key, ":"); lastColon >= 0 {
-+   288          rangeStr = key[lastColon+1:]
-+   289      }
-    290
-+   291      parts := strings.SplitN(rangeStr, ",", 2)
-+   292      if len(parts) != 2 {
-+   293          return 0, 0, fmt.Errorf("no comma in range %q", rangeStr)
-+   294      }
-    295
-+   296      startParts := strings.SplitN(parts[0], ".", 2)
-+   297      if len(startParts) < 1 {
--   298          return 0, 0, fmt.Errorf("invalid start in range %q", rangeStr)
--   299      }
-+   300      startLine, err = strconv.Atoi(startParts[0])
-+   301      if err != nil {
-+   302          return 0, 0, fmt.Errorf("parsing start line in %q: %w", rangeStr, err)
-+   303      }
-    304
-+   305      endParts := strings.SplitN(parts[1], ".", 2)
-+   306      if len(endParts) < 1 {
--   307          return 0, 0, fmt.Errorf("invalid end in range %q", rangeStr)
--   308      }
-+   309      endLine, err = strconv.Atoi(endParts[0])
-+   310      if err != nil {
-+   311          return 0, 0, fmt.Errorf("parsing end line in %q: %w", rangeStr, err)
-+   312      }
-    313
-+   314      return startLine, endLine, nil
-    315  }
++   283      return results
+    284  }
+    285
+    286  // blockMessage returns a human-readable message for an uncovered block.
+    287  // Uses singular "line" when startLine == endLine, plural "lines" otherwise.
+    288  func blockMessage(startLine, endLine int) string {
++   289      if startLine == endLine {
++   290          return fmt.Sprintf("Block at line %d is not covered by tests", startLine)
++   291      }
++   292      return fmt.Sprintf("Block at lines %d-%d is not covered by tests", startLine, endLine)
+    293  }
+    294
+    295  // parseBlockRange parses a gocover block key like "file.go:5.1,10.1" and returns
+    296  // startLine=5 and endLine=10.
+    297  func parseBlockRange(key string) (startLine, endLine int, err error) {
++   298      rangeStr := key
++   299      if lastColon := strings.LastIndex(key, ":"); lastColon >= 0 {
++   300          rangeStr = key[lastColon+1:]
++   301      }
+    302
++   303      parts := strings.SplitN(rangeStr, ",", 2)
++   304      if len(parts) != 2 {
++   305          return 0, 0, fmt.Errorf("no comma in range %q", rangeStr)
++   306      }
+    307
++   308      startParts := strings.SplitN(parts[0], ".", 2)
++   309      if len(startParts) < 1 {
+-   310          return 0, 0, fmt.Errorf("invalid start in range %q", rangeStr)
+-   311      }
++   312      startLine, err = strconv.Atoi(startParts[0])
++   313      if err != nil {
++   314          return 0, 0, fmt.Errorf("parsing start line in %q: %w", rangeStr, err)
++   315      }
     316
++   317      endParts := strings.SplitN(parts[1], ".", 2)
++   318      if len(endParts) < 1 {
+-   319          return 0, 0, fmt.Errorf("invalid end in range %q", rangeStr)
+-   320      }
++   321      endLine, err = strconv.Atoi(endParts[0])
++   322      if err != nil {
++   323          return 0, 0, fmt.Errorf("parsing end line in %q: %w", rangeStr, err)
++   324      }
+    325
++   326      return startLine, endLine, nil
+    327  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

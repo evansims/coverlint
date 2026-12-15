@@ -4,7 +4,7 @@
 
 **100.0%** of statements covered: 19 of 19.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/types.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/types.go) at `b4062a0`
 
 ## Uncovered lines
 
@@ -47,93 +47,92 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
      30      Files    []FileCoverage
      31
      32      // Detail fields for merge support — populated by parsers.
-     33      // Only one of FileDetails or BlockDetails will be set.
-     34      FileDetails  map[string]*FileLineDetail        // file → detail (line-based formats)
-     35      BlockDetails map[string]map[string]*BlockEntry // file → block_key → entry (gocover)
-     36      GoSetMode    bool
-     37  }
-     38
-     39  // FileCoverage holds per-file coverage metrics for suggestions.
-     40  type FileCoverage struct {
-     41      Path     string
-     42      Line     *Metric
-     43      Branch   *Metric
-     44      Function *Metric
-     45  }
-     46
-     47  // FileLineDetail holds per-line coverage data for accurate merge operations.
-     48  // Used by LCOV, Cobertura, Clover, and JaCoCo parsers.
-     49  type FileLineDetail struct {
-     50      Lines     map[int]int64    // line number → execution count
-     51      Branches  map[string]int64 // branch key → taken count (format-specific key)
-     52      Functions map[string]int64 // function name → execution count
-     53      NoCounts  bool
-     54  }
-     55
-     56  // BlockEntry holds coverage data for a gocover statement block.
-     57  type BlockEntry struct {
-     58      Stmts int64
-     59      Count int64
-     60  }
-     61
-     62  // Metric holds hit/total counts for a coverage metric.
-     63  type Metric struct {
-     64      Hit   int64
-     65      Total int64
-     66  }
-     67
-     68  // Pct returns the coverage percentage, or 0 if total is 0.
-     69  func (m *Metric) Pct() float64 {
-+    70      if m.Total == 0 {
-+    71          return 0
-+    72      }
-+    73      return float64(m.Hit) / float64(m.Total) * 100
-     74  }
-     75
-     76  // CoverageScore computes a weighted coverage score from available metrics.
-     77  // Weights for unavailable metrics are redistributed proportionally.
-     78  // Returns 0 if no metrics are available.
-     79  func CoverageScore(line, branch, function *float64, w Weights) float64 {
-+    80      type entry struct {
-+    81          pct    float64
-+    82          weight float64
-+    83      }
-+    84      var entries []entry
-+    85      if line != nil && w.Line > 0 {
-+    86          entries = append(entries, entry{*line, w.Line})
-+    87      }
-+    88      if branch != nil && w.Branch > 0 {
-+    89          entries = append(entries, entry{*branch, w.Branch})
-+    90      }
-+    91      if function != nil && w.Function > 0 {
-+    92          entries = append(entries, entry{*function, w.Function})
-+    93      }
-+    94      if len(entries) == 0 {
-+    95          return 0
-+    96      }
-+    97      var totalWeight, weighted float64
-+    98      for _, e := range entries {
-+    99          totalWeight += e.weight
-+   100          weighted += e.pct * e.weight
-+   101      }
-+   102      return weighted / totalWeight
-    103  }
-    104
-    105  // Violation records a threshold that was not met.
-    106  type Violation struct {
-    107      Entry    string
-    108      Metric   string
-    109      Actual   float64
-    110      Required float64
-    111      Detail   string
-    112  }
-    113
-    114  // SkippedThreshold records a threshold that was configured but had no
-    115  // corresponding metric data from the coverage report.
-    116  type SkippedThreshold struct {
-    117      Entry  string
-    118      Metric string
-    119  }
+     33      FileDetails  map[string]*FileLineDetail        // file → detail (line-based formats)
+     34      BlockDetails map[string]map[string]*BlockEntry // file → block_key → entry (gocover)
+     35      GoSetMode    bool
+     36  }
+     37
+     38  // FileCoverage holds per-file coverage metrics for suggestions.
+     39  type FileCoverage struct {
+     40      Path     string
+     41      Line     *Metric
+     42      Branch   *Metric
+     43      Function *Metric
+     44  }
+     45
+     46  // FileLineDetail holds per-line coverage data for accurate merge operations.
+     47  // Used by LCOV, Cobertura, Clover, and JaCoCo parsers.
+     48  type FileLineDetail struct {
+     49      Lines     map[int]int64    // line number → execution count
+     50      Branches  map[string]int64 // branch key → taken count (format-specific key)
+     51      Functions map[string]int64 // function name → execution count
+     52      NoCounts  bool
+     53  }
+     54
+     55  // BlockEntry holds coverage data for a gocover statement block.
+     56  type BlockEntry struct {
+     57      Stmts int64
+     58      Count int64
+     59  }
+     60
+     61  // Metric holds hit/total counts for a coverage metric.
+     62  type Metric struct {
+     63      Hit   int64
+     64      Total int64
+     65  }
+     66
+     67  // Pct returns the coverage percentage, or 0 if total is 0.
+     68  func (m *Metric) Pct() float64 {
++    69      if m.Total == 0 {
++    70          return 0
++    71      }
++    72      return float64(m.Hit) * 100 / float64(m.Total)
+     73  }
+     74
+     75  // CoverageScore computes a weighted coverage score from available metrics.
+     76  // Weights for unavailable metrics are redistributed proportionally.
+     77  // Returns 0 if no metrics are available.
+     78  func CoverageScore(line, branch, function *float64, w Weights) float64 {
++    79      type entry struct {
++    80          pct    float64
++    81          weight float64
++    82      }
++    83      var entries []entry
++    84      if line != nil && w.Line > 0 {
++    85          entries = append(entries, entry{*line, w.Line})
++    86      }
++    87      if branch != nil && w.Branch > 0 {
++    88          entries = append(entries, entry{*branch, w.Branch})
++    89      }
++    90      if function != nil && w.Function > 0 {
++    91          entries = append(entries, entry{*function, w.Function})
++    92      }
++    93      if len(entries) == 0 {
++    94          return 0
++    95      }
++    96      var totalWeight, weighted float64
++    97      for _, e := range entries {
++    98          totalWeight += e.weight
++    99          weighted += e.pct * e.weight
++   100      }
++   101      return min(max(weighted/totalWeight, 0), 100)
+    102  }
+    103
+    104  // Violation records a threshold that was not met.
+    105  type Violation struct {
+    106      Entry    string
+    107      Metric   string
+    108      Actual   float64
+    109      Required float64
+    110      Detail   string
+    111  }
+    112
+    113  // SkippedThreshold records a threshold that was configured but had no
+    114  // corresponding metric data from the coverage report.
+    115  type SkippedThreshold struct {
+    116      Entry  string
+    117      Metric string
+    118  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

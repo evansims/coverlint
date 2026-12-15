@@ -2,13 +2,19 @@
 
 # `internal/coverage/output.go`
 
-**94.4%** of statements covered: 135 of 143. 16 lines not covered.
+**94.5%** of statements covered: 137 of 145. 16 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go) at `b4062a0`
 
 ## Uncovered lines
 
-[54-55](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L54-L55), [169-170](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L169-L170), [175-176](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L175-L176), [199-200](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L199-L200), [218-219](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L218-L219), [224-225](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L224-L225), [238-239](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L238-L239), [268-269](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/output.go#L268-L269)
+[54-55](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L54-L55), [171-172](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L171-L172), [177-178](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L177-L178), [201-202](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L201-L202), [220-221](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L220-L221), [226-227](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L226-L227), [240-241](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L240-L241), [270-271](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/output.go#L270-L271)
+
+## History
+
+| Date | Change | Coverage | Pull request |
+| :--- | ---: | ---: | :--- |
+| 2026-12-15 | ▲ 0.1 | 94.5% | [#60 fix: correct findings from the README audit](https://github.com/evansims/coverlint/pull/60) |
 
 ## Source
 
@@ -130,182 +136,184 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
     113
 +   114      for _, r := range regularRows {
 +   115          status := "Pass"
-+   116          if !r.Passed {
-+   117              status = "**Fail**"
-+   118          }
-    119
-+   120          fmt.Fprintf(&sb, "| %s | %s", sanitizeMarkdown(r.Name), fmtPct(r.Score))
-+   121          if hasLine {
-+   122              fmt.Fprintf(&sb, " | %s", fmtPct(r.Line))
-+   123          }
-+   124          if hasBranch {
-+   125              fmt.Fprintf(&sb, " | %s", fmtPct(r.Branch))
-+   126          }
-+   127          if hasFunction {
-+   128              fmt.Fprintf(&sb, " | %s", fmtPct(r.Function))
-+   129          }
-+   130          fmt.Fprintf(&sb, " | %s |\n", status)
-    131      }
-    132
-    133      // Render total footer row with bold formatting
-+   134      if totalRow != nil {
-+   135          status := "**Pass**"
-+   136          if !totalRow.Passed {
-+   137              status = "**Fail**"
-+   138          }
-    139
-+   140          fmt.Fprintf(&sb, "| **%s** | **%s** ", sanitizeMarkdown(totalRow.Name), fmtPct(totalRow.Score))
-+   141          if hasLine {
-+   142              fmt.Fprintf(&sb, "| **%s** ", fmtPct(totalRow.Line))
-+   143          }
-+   144          if hasBranch {
-+   145              fmt.Fprintf(&sb, "| **%s** ", fmtPct(totalRow.Branch))
-+   146          }
-+   147          if hasFunction {
-+   148              fmt.Fprintf(&sb, "| **%s** ", fmtPct(totalRow.Function))
-+   149          }
-+   150          fmt.Fprintf(&sb, "| %s |\n", status)
-    151      }
-    152
-+   153      sb.WriteString("\n")
-+   154
-+   155      for _, section := range sections {
-+   156          sb.WriteString(section)
-+   157      }
-    158
-+   159      if suggestionsSection := FormatSuggestions(suggestions); suggestionsSection != "" {
-+   160          sb.WriteString(suggestionsSection)
-+   161      }
-    162
-+   163      f, err := os.OpenFile(summaryPath, os.O_APPEND|os.O_WRONLY, 0644)
-+   164      if err != nil {
-+   165          return fmt.Errorf("opening step summary file: %w", err)
-+   166      }
-+   167      defer func() {
-+   168          if cerr := f.Close(); cerr != nil && err == nil {
--   169              err = fmt.Errorf("closing step summary file: %w", cerr)
--   170          }
-    171      }()
-    172
-+   173      _, err = f.WriteString(sb.String())
-+   174      if err != nil {
--   175          return fmt.Errorf("writing step summary: %w", err)
--   176      }
-    177
-+   178      return nil
-    179  }
-    180
-    181  // WriteOutputs writes action outputs to $GITHUB_OUTPUT.
-    182  // Uses randomized multiline delimiter syntax for all multi-value outputs to
-    183  // prevent injection via crafted coverage file paths or content.
-    184  // Badge outputs are generated from the last entry's line coverage (the total).
-    185  // If baseline is non-nil, baseline JSON is written as a multiline output.
-    186  // If sarifJSON is non-empty, SARIF JSON is written as a multiline output.
-    187  func WriteOutputs(passed bool, results []EntryResult, baseline *BaselineData, sarifJSON string) (err error) {
-+   188      outputPath := os.Getenv("GITHUB_OUTPUT")
-+   189      if outputPath == "" {
-+   190          return nil
-+   191      }
-    192
-+   193      f, err := os.OpenFile(outputPath, os.O_APPEND|os.O_WRONLY, 0644)
-+   194      if err != nil {
-+   195          return fmt.Errorf("opening output file: %w", err)
-+   196      }
-+   197      defer func() {
-+   198          if cerr := f.Close(); cerr != nil && err == nil {
--   199              err = fmt.Errorf("closing output file: %w", cerr)
--   200          }
-    201      }()
-    202
-+   203      return writeOutputsTo(f, passed, results, baseline, sarifJSON)
-    204  }
-    205
-    206  func WriteOutput(name, value string) (err error) {
-+   207      outputPath := os.Getenv("GITHUB_OUTPUT")
-+   208      if outputPath == "" {
-+   209          return nil
-+   210      }
-    211
-+   212      f, err := os.OpenFile(outputPath, os.O_APPEND|os.O_WRONLY, 0644)
-+   213      if err != nil {
-+   214          return fmt.Errorf("opening output file: %w", err)
-+   215      }
-+   216      defer func() {
-+   217          if cerr := f.Close(); cerr != nil && err == nil {
--   218              err = fmt.Errorf("closing output file: %w", cerr)
--   219          }
-    220      }()
-    221
-+   222      delimiter := randomDelimiter("COVERLINT_OUTPUT")
-+   223      if _, err = fmt.Fprintf(f, "%s<<%s\n%s\n%s\n", name, delimiter, value, delimiter); err != nil {
--   224          return fmt.Errorf("writing %s output: %w", name, err)
--   225      }
-+   226      return nil
-    227  }
-    228
-    229  // writeOutputsTo writes action outputs to the given writer.
-    230  // Extracted for testability — allows injecting a failing writer.
-    231  func writeOutputsTo(w io.Writer, passed bool, results []EntryResult, baseline *BaselineData, sarifJSON string) error {
-+   232      if _, err := fmt.Fprintf(w, "passed=%v\n", passed); err != nil {
-+   233          return fmt.Errorf("writing passed output: %w", err)
-+   234      }
-    235
-+   236      resultsJSON, err := json.Marshal(results)
-+   237      if err != nil {
--   238          return fmt.Errorf("marshaling results: %w", err)
--   239      }
-    240
-    241      // Use randomized multiline delimiter syntax to prevent output injection
-+   242      delimiter := randomDelimiter("COVERLINT_RESULTS")
-+   243      if _, err = fmt.Fprintf(w, "results<<%s\n%s\n%s\n", delimiter, string(resultsJSON), delimiter); err != nil {
-+   244          return fmt.Errorf("writing results output: %w", err)
-+   245      }
-    246
-    247      // Generate badge outputs from the total/last entry's coverage score
-+   248      if len(results) > 0 {
-+   249          total := results[len(results)-1]
-+   250          if total.Score != nil {
-+   251              svgDelimiter := randomDelimiter("COVERLINT_SVG")
-+   252              svg := GenerateBadgeSVG(*total.Score)
-+   253              if _, err = fmt.Fprintf(w, "badge-svg<<%s\n%s\n%s\n", svgDelimiter, svg, svgDelimiter); err != nil {
-+   254                  return fmt.Errorf("writing badge-svg output: %w", err)
-+   255              }
-    256
-+   257              jsonDelimiter := randomDelimiter("COVERLINT_JSON")
-+   258              badgeJSON := GenerateBadgeJSON(*total.Score)
-+   259              if _, err = fmt.Fprintf(w, "badge-json<<%s\n%s\n%s\n", jsonDelimiter, badgeJSON, jsonDelimiter); err != nil {
-+   260                  return fmt.Errorf("writing badge-json output: %w", err)
-+   261              }
-    262          }
-    263      }
-    264
-+   265      if baseline != nil {
-+   266          baselineJSON, merr := json.Marshal(baseline)
-+   267          if merr != nil {
--   268              return fmt.Errorf("marshaling baseline: %w", merr)
--   269          }
-+   270          baselineDelimiter := randomDelimiter("COVERLINT_BASELINE")
-+   271          if _, err = fmt.Fprintf(w, "baseline<<%s\n%s\n%s\n", baselineDelimiter, string(baselineJSON), baselineDelimiter); err != nil {
-+   272              return fmt.Errorf("writing baseline output: %w", err)
-+   273          }
-    274      }
-    275
-+   276      if sarifJSON != "" {
-+   277          sarifDelimiter := randomDelimiter("COVERLINT_SARIF")
-+   278          if _, err = fmt.Fprintf(w, "sarif<<%s\n%s\n%s\n", sarifDelimiter, sarifJSON, sarifDelimiter); err != nil {
-+   279              return fmt.Errorf("writing sarif output: %w", err)
-+   280          }
-    281      }
-    282
-+   283      return nil
-    284  }
-    285
-    286  func fmtPct(p *float64) string {
-+   287      if p == nil {
-+   288          return "N/A"
-+   289      }
-+   290      return fmt.Sprintf("%.1f%%", *p)
-    291  }
++   116          if totalRow != nil {
++   117              status = ""
++   118          } else if !r.Passed {
++   119              status = "**Fail**"
++   120          }
+    121
++   122          fmt.Fprintf(&sb, "| %s | %s", sanitizeMarkdown(r.Name), fmtPct(r.Score))
++   123          if hasLine {
++   124              fmt.Fprintf(&sb, " | %s", fmtPct(r.Line))
++   125          }
++   126          if hasBranch {
++   127              fmt.Fprintf(&sb, " | %s", fmtPct(r.Branch))
++   128          }
++   129          if hasFunction {
++   130              fmt.Fprintf(&sb, " | %s", fmtPct(r.Function))
++   131          }
++   132          fmt.Fprintf(&sb, " | %s |\n", status)
+    133      }
+    134
+    135      // Render total footer row with bold formatting
++   136      if totalRow != nil {
++   137          status := "**Pass**"
++   138          if !totalRow.Passed {
++   139              status = "**Fail**"
++   140          }
+    141
++   142          fmt.Fprintf(&sb, "| **%s** | **%s** ", sanitizeMarkdown(totalRow.Name), fmtPct(totalRow.Score))
++   143          if hasLine {
++   144              fmt.Fprintf(&sb, "| **%s** ", fmtPct(totalRow.Line))
++   145          }
++   146          if hasBranch {
++   147              fmt.Fprintf(&sb, "| **%s** ", fmtPct(totalRow.Branch))
++   148          }
++   149          if hasFunction {
++   150              fmt.Fprintf(&sb, "| **%s** ", fmtPct(totalRow.Function))
++   151          }
++   152          fmt.Fprintf(&sb, "| %s |\n", status)
+    153      }
+    154
++   155      sb.WriteString("\n")
++   156
++   157      for _, section := range sections {
++   158          sb.WriteString(section)
++   159      }
+    160
++   161      if suggestionsSection := FormatSuggestions(suggestions); suggestionsSection != "" {
++   162          sb.WriteString(suggestionsSection)
++   163      }
+    164
++   165      f, err := os.OpenFile(summaryPath, os.O_APPEND|os.O_WRONLY, 0644)
++   166      if err != nil {
++   167          return fmt.Errorf("opening step summary file: %w", err)
++   168      }
++   169      defer func() {
++   170          if cerr := f.Close(); cerr != nil && err == nil {
+-   171              err = fmt.Errorf("closing step summary file: %w", cerr)
+-   172          }
+    173      }()
+    174
++   175      _, err = f.WriteString(sb.String())
++   176      if err != nil {
+-   177          return fmt.Errorf("writing step summary: %w", err)
+-   178      }
+    179
++   180      return nil
+    181  }
+    182
+    183  // WriteOutputs writes action outputs to $GITHUB_OUTPUT.
+    184  // Uses randomized multiline delimiter syntax for all multi-value outputs to
+    185  // prevent injection via crafted coverage file paths or content.
+    186  // Badge outputs are generated from the last entry's line coverage (the total).
+    187  // If baseline is non-nil, baseline JSON is written as a multiline output.
+    188  // If sarifJSON is non-empty, SARIF JSON is written as a multiline output.
+    189  func WriteOutputs(passed bool, results []EntryResult, baseline *BaselineData, sarifJSON string) (err error) {
++   190      outputPath := os.Getenv("GITHUB_OUTPUT")
++   191      if outputPath == "" {
++   192          return nil
++   193      }
+    194
++   195      f, err := os.OpenFile(outputPath, os.O_APPEND|os.O_WRONLY, 0644)
++   196      if err != nil {
++   197          return fmt.Errorf("opening output file: %w", err)
++   198      }
++   199      defer func() {
++   200          if cerr := f.Close(); cerr != nil && err == nil {
+-   201              err = fmt.Errorf("closing output file: %w", cerr)
+-   202          }
+    203      }()
+    204
++   205      return writeOutputsTo(f, passed, results, baseline, sarifJSON)
+    206  }
+    207
+    208  func WriteOutput(name, value string) (err error) {
++   209      outputPath := os.Getenv("GITHUB_OUTPUT")
++   210      if outputPath == "" {
++   211          return nil
++   212      }
+    213
++   214      f, err := os.OpenFile(outputPath, os.O_APPEND|os.O_WRONLY, 0644)
++   215      if err != nil {
++   216          return fmt.Errorf("opening output file: %w", err)
++   217      }
++   218      defer func() {
++   219          if cerr := f.Close(); cerr != nil && err == nil {
+-   220              err = fmt.Errorf("closing output file: %w", cerr)
+-   221          }
+    222      }()
+    223
++   224      delimiter := randomDelimiter("COVERLINT_OUTPUT")
++   225      if _, err = fmt.Fprintf(f, "%s<<%s\n%s\n%s\n", name, delimiter, value, delimiter); err != nil {
+-   226          return fmt.Errorf("writing %s output: %w", name, err)
+-   227      }
++   228      return nil
+    229  }
+    230
+    231  // writeOutputsTo writes action outputs to the given writer.
+    232  // Extracted for testability — allows injecting a failing writer.
+    233  func writeOutputsTo(w io.Writer, passed bool, results []EntryResult, baseline *BaselineData, sarifJSON string) error {
++   234      if _, err := fmt.Fprintf(w, "passed=%v\n", passed); err != nil {
++   235          return fmt.Errorf("writing passed output: %w", err)
++   236      }
+    237
++   238      resultsJSON, err := json.Marshal(results)
++   239      if err != nil {
+-   240          return fmt.Errorf("marshaling results: %w", err)
+-   241      }
+    242
+    243      // Use randomized multiline delimiter syntax to prevent output injection
++   244      delimiter := randomDelimiter("COVERLINT_RESULTS")
++   245      if _, err = fmt.Fprintf(w, "results<<%s\n%s\n%s\n", delimiter, string(resultsJSON), delimiter); err != nil {
++   246          return fmt.Errorf("writing results output: %w", err)
++   247      }
+    248
+    249      // Generate badge outputs from the total/last entry's coverage score
++   250      if len(results) > 0 {
++   251          total := results[len(results)-1]
++   252          if total.Score != nil {
++   253              svgDelimiter := randomDelimiter("COVERLINT_SVG")
++   254              svg := GenerateBadgeSVG(*total.Score)
++   255              if _, err = fmt.Fprintf(w, "badge-svg<<%s\n%s\n%s\n", svgDelimiter, svg, svgDelimiter); err != nil {
++   256                  return fmt.Errorf("writing badge-svg output: %w", err)
++   257              }
+    258
++   259              jsonDelimiter := randomDelimiter("COVERLINT_JSON")
++   260              badgeJSON := GenerateBadgeJSON(*total.Score)
++   261              if _, err = fmt.Fprintf(w, "badge-json<<%s\n%s\n%s\n", jsonDelimiter, badgeJSON, jsonDelimiter); err != nil {
++   262                  return fmt.Errorf("writing badge-json output: %w", err)
++   263              }
+    264          }
+    265      }
+    266
++   267      if baseline != nil {
++   268          baselineJSON, merr := json.Marshal(baseline)
++   269          if merr != nil {
+-   270              return fmt.Errorf("marshaling baseline: %w", merr)
+-   271          }
++   272          baselineDelimiter := randomDelimiter("COVERLINT_BASELINE")
++   273          if _, err = fmt.Fprintf(w, "baseline<<%s\n%s\n%s\n", baselineDelimiter, string(baselineJSON), baselineDelimiter); err != nil {
++   274              return fmt.Errorf("writing baseline output: %w", err)
++   275          }
+    276      }
+    277
++   278      if sarifJSON != "" {
++   279          sarifDelimiter := randomDelimiter("COVERLINT_SARIF")
++   280          if _, err = fmt.Fprintf(w, "sarif<<%s\n%s\n%s\n", sarifDelimiter, sarifJSON, sarifDelimiter); err != nil {
++   281              return fmt.Errorf("writing sarif output: %w", err)
++   282          }
+    283      }
+    284
++   285      return nil
+    286  }
+    287
+    288  func fmtPct(p *float64) string {
++   289      if p == nil {
++   290          return "N/A"
++   291      }
++   292      return fmt.Sprintf("%.1f%%", *p)
+    293  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

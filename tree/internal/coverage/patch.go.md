@@ -4,7 +4,7 @@
 
 **100.0%** of statements covered: 85 of 85.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/patch.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/patch.go) at `b4062a0`
 
 ## Uncovered lines
 
@@ -85,7 +85,7 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
 +    68          return Violation{}, false
 +    69      }
 +    70      actual := float64(result.Covered) * 100 / float64(result.Total)
-+    71      if actual >= *minPatch {
++    71      if !BelowMinimum(actual, *minPatch) {
 +    72          return Violation{}, false
 +    73      }
 +    74      return Violation{

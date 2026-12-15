@@ -2,20 +2,20 @@
 
 # `internal/coverage/`
 
-**98.1%** covered: 1,558 of 1,588.
+**98.2%** covered: 1,592 of 1,622.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
 | [annotations.go](annotations.go.md) | 100.0% | ██████████ | 11 | 11 | 0 |
-| [badge.go](badge.go.md) | 100.0% | ██████████ | 49 | 49 | 0 |
+| [badge.go](badge.go.md) | 100.0% | ██████████ | 51 | 51 | 0 |
 | [baseline.go](baseline.go.md) | 100.0% | ██████████ | 24 | 24 | 0 |
-| [config.go](config.go.md) | 97.9% | █████████░ | 92 | 94 | 2 |
+| [config.go](config.go.md) | 98.0% | █████████░ | 96 | 98 | 2 |
 | [coverage.go](coverage.go.md) | 97.0% | █████████░ | 224 | 231 | 7 |
 | [discover.go](discover.go.md) | 89.6% | ████████░░ | 60 | 67 | 7 |
 | [errors.go](errors.go.md) | 100.0% | ██████████ | 3 | 3 | 0 |
 | [lines.go](lines.go.md) | 100.0% | ██████████ | 79 | 79 | 0 |
-| [merge.go](merge.go.md) | 100.0% | ██████████ | 145 | 145 | 0 |
-| [output.go](output.go.md) | 94.4% | █████████░ | 135 | 143 | 8 |
+| [merge.go](merge.go.md) | 100.0% | ██████████ | 162 | 162 | 0 |
+| [output.go](output.go.md) | 94.5% | █████████░ | 137 | 145 | 8 |
 | [parse\_clover.go](parse_clover.go.md) | 100.0% | ██████████ | 61 | 61 | 0 |
 | [parse\_cobertura.go](parse_cobertura.go.md) | 100.0% | ██████████ | 62 | 62 | 0 |
 | [parse\_gocover.go](parse_gocover.go.md) | 98.1% | █████████░ | 51 | 52 | 1 |
@@ -24,9 +24,9 @@
 | [parser.go](parser.go.md) | 100.0% | ██████████ | 7 | 7 | 0 |
 | [patch.go](patch.go.md) | 100.0% | ██████████ | 85 | 85 | 0 |
 | [record.go](record.go.md) | 95.3% | █████████░ | 41 | 43 | 2 |
-| [sarif.go](sarif.go.md) | 96.7% | █████████░ | 89 | 92 | 3 |
+| [sarif.go](sarif.go.md) | 97.0% | █████████░ | 97 | 100 | 3 |
 | [suggestions.go](suggestions.go.md) | 100.0% | ██████████ | 38 | 38 | 0 |
-| [threshold.go](threshold.go.md) | 100.0% | ██████████ | 33 | 33 | 0 |
+| [threshold.go](threshold.go.md) | 100.0% | ██████████ | 34 | 34 | 0 |
 | [types.go](types.go.md) | 100.0% | ██████████ | 19 | 19 | 0 |
 | [validate.go](validate.go.md) | 100.0% | ██████████ | 14 | 14 | 0 |
 

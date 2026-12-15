@@ -2,13 +2,19 @@
 
 # `internal/coverage/threshold.go`
 
-**100.0%** of statements covered: 33 of 33.
+**100.0%** of statements covered: 34 of 34.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/threshold.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/threshold.go) at `b4062a0`
 
 ## Uncovered lines
 
 None.
+
+## History
+
+| Date | Change | Coverage | Pull request |
+| :--- | ---: | ---: | :--- |
+| 2026-12-15 | no change | 100.0% | [#60 fix: correct findings from the README audit](https://github.com/evansims/coverlint/pull/60) |
 
 ## Source
 
@@ -19,84 +25,90 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
       2
       3  import "fmt"
       4
-      5  // CheckResult holds the outcome of threshold checking for a single entry.
-      6  type CheckResult struct {
-      7      Passed     bool
-      8      Violations []Violation
-      9      Skipped    []SkippedThreshold
-     10      Score      float64 // weighted coverage score
-     11  }
-     12
-     13  func CheckThresholds(result *CoverageResult, threshold *Threshold) CheckResult {
-+    14      var cr CheckResult
-+    15
-     16      // Check individual per-metric thresholds (min-line, min-branch, min-function)
-+    17      checkMetric(&cr, "coverage", "line", result.Line, threshold.Line)
-+    18      checkMetric(&cr, "coverage", "branch", result.Branch, threshold.Branch)
-+    19      checkMetric(&cr, "coverage", "function", result.Function, threshold.Function)
-+    20
-     21      // Compute weighted coverage score from available metrics
-+    22      var linePct, branchPct, fnPct *float64
-+    23      if result.Line != nil {
-+    24          p := result.Line.Pct()
-+    25          linePct = &p
-+    26      }
-+    27      if result.Branch != nil {
-+    28          p := result.Branch.Pct()
-+    29          branchPct = &p
-+    30      }
-+    31      if result.Function != nil {
-+    32          p := result.Function.Pct()
-+    33          fnPct = &p
-+    34      }
-+    35      cr.Score = CoverageScore(linePct, branchPct, fnPct, threshold.Weights)
-+    36
-     37      // Check min-coverage against the weighted score
-+    38      if threshold.MinCoverage != nil {
-+    39          if cr.Score < *threshold.MinCoverage {
-+    40              cr.Violations = append(cr.Violations, Violation{
-+    41                  Entry:    "coverage",
-+    42                  Metric:   "score",
-+    43                  Actual:   cr.Score,
-+    44                  Required: *threshold.MinCoverage,
-+    45              })
-+    46          }
-     47      }
-     48
-+    49      cr.Passed = len(cr.Violations) == 0
-+    50      return cr
-     51  }
-     52
-     53  func checkMetric(cr *CheckResult, entry, metric string, m *Metric, threshold *float64) {
-+    54      if threshold == nil {
-+    55          return
-+    56      }
-+    57      if m == nil {
-+    58          cr.Skipped = append(cr.Skipped, SkippedThreshold{Entry: entry, Metric: metric})
-+    59          return
-+    60      }
-     61
-+    62      pct := m.Pct()
-+    63      if pct < *threshold {
-+    64          cr.Violations = append(cr.Violations, Violation{
-+    65              Entry:    entry,
-+    66              Metric:   metric,
-+    67              Actual:   pct,
-+    68              Required: *threshold,
-+    69          })
-+    70      }
-     71  }
-     72
-     73  func FormatViolation(v Violation) string {
-+    74      if v.Metric == "delta" {
-+    75          return fmt.Sprintf("%s: score changed by %.1f points, minimum allowed change is %.1f", v.Entry, v.Actual, v.Required)
+      5  const gateTolerance = 1e-9
+      6
+      7  func BelowMinimum(actual, minimum float64) bool {
++     8      return actual < minimum-gateTolerance
++     9  }
+     10
+     11  // CheckResult holds the outcome of threshold checking for a single entry.
+     12  type CheckResult struct {
+     13      Passed     bool
+     14      Violations []Violation
+     15      Skipped    []SkippedThreshold
+     16      Score      float64 // weighted coverage score
+     17  }
+     18
+     19  func CheckThresholds(result *CoverageResult, threshold *Threshold) CheckResult {
++    20      var cr CheckResult
++    21
+     22      // Check individual per-metric thresholds (min-line, min-branch, min-function)
++    23      checkMetric(&cr, "coverage", "line", result.Line, threshold.Line)
++    24      checkMetric(&cr, "coverage", "branch", result.Branch, threshold.Branch)
++    25      checkMetric(&cr, "coverage", "function", result.Function, threshold.Function)
++    26
+     27      // Compute weighted coverage score from available metrics
++    28      var linePct, branchPct, fnPct *float64
++    29      if result.Line != nil {
++    30          p := result.Line.Pct()
++    31          linePct = &p
++    32      }
++    33      if result.Branch != nil {
++    34          p := result.Branch.Pct()
++    35          branchPct = &p
++    36      }
++    37      if result.Function != nil {
++    38          p := result.Function.Pct()
++    39          fnPct = &p
++    40      }
++    41      cr.Score = CoverageScore(linePct, branchPct, fnPct, threshold.Weights)
++    42
+     43      // Check min-coverage against the weighted score
++    44      if threshold.MinCoverage != nil {
++    45          if BelowMinimum(cr.Score, *threshold.MinCoverage) {
++    46              cr.Violations = append(cr.Violations, Violation{
++    47                  Entry:    "coverage",
++    48                  Metric:   "score",
++    49                  Actual:   cr.Score,
++    50                  Required: *threshold.MinCoverage,
++    51              })
++    52          }
+     53      }
+     54
++    55      cr.Passed = len(cr.Violations) == 0
++    56      return cr
+     57  }
+     58
+     59  func checkMetric(cr *CheckResult, entry, metric string, m *Metric, threshold *float64) {
++    60      if threshold == nil {
++    61          return
++    62      }
++    63      if m == nil {
++    64          cr.Skipped = append(cr.Skipped, SkippedThreshold{Entry: entry, Metric: metric})
++    65          return
++    66      }
+     67
++    68      pct := m.Pct()
++    69      if BelowMinimum(pct, *threshold) {
++    70          cr.Violations = append(cr.Violations, Violation{
++    71              Entry:    entry,
++    72              Metric:   metric,
++    73              Actual:   pct,
++    74              Required: *threshold,
++    75          })
 +    76      }
-+    77      if v.Metric == "patch" {
-+    78          return fmt.Sprintf("%s: changed lines %.1f%% < %.1f%% required (%s)", v.Entry, v.Actual, v.Required, v.Detail)
-+    79      }
-+    80      return fmt.Sprintf("%s: %s coverage %.1f%% < %.1f%% required",
-+    81          v.Entry, v.Metric, v.Actual, v.Required)
-     82  }
+     77  }
+     78
+     79  func FormatViolation(v Violation) string {
++    80      if v.Metric == "delta" {
++    81          return fmt.Sprintf("%s: score changed by %.1f points, minimum allowed change is %.1f", v.Entry, v.Actual, v.Required)
++    82      }
++    83      if v.Metric == "patch" {
++    84          return fmt.Sprintf("%s: changed lines %.1f%% < %.1f%% required (%s)", v.Entry, v.Actual, v.Required, v.Detail)
++    85      }
++    86      return fmt.Sprintf("%s: %s coverage %.1f%% < %.1f%% required",
++    87          v.Entry, v.Metric, v.Actual, v.Required)
+     88  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>
