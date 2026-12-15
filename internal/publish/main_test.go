@@ -1057,7 +1057,7 @@ func TestMainDataBranches(t *testing.T) {
 
 func TestMainDataNoticesFollowWarnings(t *testing.T) {
 	dataDir, _, _ := dataEnv(t, "push")
-	for _, name := range []string{"branches/gone/latest.json/x", "branches/other/history.jsonl"} {
+	for _, name := range []string{"branches/gone/history.jsonl", "branches/gone/latest.json/x", "branches/other/history.jsonl"} {
 		path := filepath.Join(dataDir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
