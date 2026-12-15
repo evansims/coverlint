@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The `report` input of the publish action writes a coverage report for the default branch to the data branch on each push to it: a home page with coverage, each metric, the minimums, trend charts, directories, the files with the most uncovered lines and the latest pushes, a page for every directory and measured file, a list of every file, and a list of pushes. A file's page shows its uncovered lines, its last 20 changes and its source coloured by coverage.
+- The report keeps a history for each file and a table of what each push to the default branch did to coverage, with the pull request GitHub associates with the pushed commit.
+- The report's home page draws trend charts for the last 3 months, the last 30 pushes, the last 12 months and all time.
+- When a report exists, the pull request comment's footer and the job summary of a push run link to it.
+
 ### Changed
 
 - With `record: true`, the record artifact also holds `coverlint-lines.json`, the run's line-level coverage.

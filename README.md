@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/evansims/coverlint?sort=semver)](https://github.com/evansims/coverlint/releases/latest)
 [![Marketplace](https://img.shields.io/badge/marketplace-coverlint-blue?logo=github)](https://github.com/marketplace/actions/coverlint)
-[![Coverage](https://raw.githubusercontent.com/evansims/coverlint/coverlint/coverage.svg)](https://evansims.github.io/coverlint/)
+[![Coverage](https://raw.githubusercontent.com/evansims/coverlint/coverlint/coverage.svg)](https://github.com/evansims/coverlint/blob/coverlint/README.md)
 [![Go Reference](https://pkg.go.dev/badge/github.com/evansims/coverlint.svg)](https://pkg.go.dev/github.com/evansims/coverlint)
 
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](#verifying-releases)
@@ -75,9 +75,10 @@ Codecov and Coveralls are hosted services. Coverlint is an alternative for teams
 | Credentials                    | None for the check. The workflow's `GITHUB_TOKEN` for [`min-patch`](#changed-lines) and [Coverage Insights](#coverage-insights) | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
 | History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push                                           | Hosted dashboards and trend charts                                         |
 | Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service                                                      |
+| Browsable report               | Markdown pages on the data branch with each file's source marked by coverage, from the [publish action](#the-coverage-report)   | Hosted pages with each file's source                                       |
 | Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                                                            | A service feature, such as Codecov's patch coverage                        |
 
-A hosted service is the better choice when you want a browsable coverage UI or one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, and a pull request comment without adding a vendor to your pipeline.
+A hosted service is the better choice when you want one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, a pull request comment, and a coverage report without adding a vendor to your pipeline.
 
 ### Migrating from Codecov or Coveralls
 
@@ -320,7 +321,7 @@ When the checked-out commit is neither, or GitHub does not return the diff (it m
 
 ## Coverage Insights
 
-Coverlint can keep coverage history in your own repository and post one comment on each pull request with its coverage, a trend chart, and the changed lines that tests miss. It takes two workflows: your test workflow records each run, and a second workflow publishes it. No data leaves your repository.
+Coverlint can keep coverage history in your own repository and post one comment on each pull request with its coverage, a trend chart, and the changed lines that tests miss. It can also write a [coverage report](#the-coverage-report) that you browse on GitHub. It takes two workflows: your test workflow records each run, and a second workflow publishes it. No data leaves your repository.
 
 In your test workflow, set `record: true` on the Coverlint step:
 
@@ -334,7 +335,7 @@ In your test workflow, set `record: true` on the Coverlint step:
 
 The step uploads a record of the run as a workflow artifact, whether its checks pass or fail. The test job needs only `contents: read`, plus `pull-requests: read` if you check out the pull request's head commit (see [Changed Lines](#changed-lines)).
 
-Your test workflow must also run on pushes to your base branch. The comparison, the chart, and the baseline come from push runs, not from pull request runs.
+Your test workflow must also run on pushes to your base branch. The comparison, the chart, the baseline, and the report come from push runs, not from pull request runs.
 
 Then add a workflow that runs when your test workflow completes. Set `workflows` to your test workflow's `name`:
 
@@ -358,7 +359,11 @@ jobs:
       queue: max
     steps:
       - uses: evansims/coverlint/publish@v1
+        with:
+          report: true
 ```
+
+`report: true` writes the [coverage report](#the-coverage-report). If your repository is private, read the warning in that section first.
 
 The publish job needs three permissions:
 
@@ -368,28 +373,37 @@ The publish job needs three permissions:
 | `contents: write`      | Push the data branch                                         |
 | `pull-requests: write` | Post or update the pull request comment                      |
 
-The concurrency group stops two publish runs from pushing the data branch at the same time or out of order, and `queue: max` keeps waiting runs instead of cancelling them. `timeout-minutes: 5` ends a stuck run, which would otherwise hold the queue and every publish run waiting in it.
+The concurrency group stops two publish runs from pushing the data branch at the same time or out of order, and `queue: max` keeps waiting runs instead of cancelling them. `timeout-minutes: 5` ends a stuck run, which would otherwise hold the queue and every publish run waiting in it. A very large repository with the report on may need a longer `timeout-minutes`.
 
 If your organization allows only selected actions, every job that uses Coverlint needs `actions/upload-artifact` to be allowed, whether or not you set `record`. Coverlint is a composite action with an `actions/upload-artifact` step, and the runner fetches every action a composite action uses when the job starts, whatever that step's `if:` says. The publish action also needs `actions/download-artifact`.
 
 ### What Gets Published
 
 - A push records the branch's totals in its history and keeps its latest record. A push to the default branch also removes the chart images of pull requests that are no longer open and, when its checks passed, updates the badge and the baseline.
+- With `report: true`, a push to any branch also stores the line data its record holds, and a push to the default branch updates the [coverage report](#the-coverage-report).
 - A pull request run updates the pull request's comment and its chart images. It writes nothing else.
 - A run that recorded nothing publishes nothing, and the publish job still succeeds. This happens when `record` is off, or when the test job failed before the Coverlint step uploaded its record.
 - A run with two records is an error. Coverlint publishes one record per run: merge the reports and run Coverlint once, or set `record: true` on a single step.
 
 Everything is stored on a data branch, `coverlint` by default, which the publish action creates when it does not exist:
 
-| Path                                               | Contents                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `README.md`                                        | Says that the branch is generated and not to edit it by hand                   |
-| `coverage.svg`                                     | Badge for the default branch                                                   |
-| `coverage.json`                                    | [shields.io](https://shields.io) endpoint JSON for the default branch          |
-| `coverage-baseline.json`                           | Baseline for the `baseline` input                                              |
-| `branches/<branch>/history.jsonl`                  | One line of totals per recorded push to that branch                            |
-| `branches/<branch>/latest.json`                    | The latest record for that branch, which pull request comments compare against |
-| `pulls/<number>/trend-light.svg`, `trend-dark.svg` | The pull request's trend chart, in light and dark                              |
+| Path                                               | Contents                                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `README.md`                                        | The report's home page once a report is written. Until then, a notice that the branch is generated and not to be edited by hand      |
+| `coverage.svg`                                     | Badge for the default branch                                                                                                         |
+| `coverage.json`                                    | [shields.io](https://shields.io) endpoint JSON for the default branch                                                                |
+| `coverage-baseline.json`                           | Baseline for the `baseline` input                                                                                                    |
+| `files.md`, `changes.md`                           | The report's list of files and its list of pushes                                                                                    |
+| `charts/trend-<range>-light.svg`, `-dark.svg`      | The report's trend charts, in light and dark                                                                                         |
+| `tree/`                                            | The report's directory and file pages                                                                                                |
+| `branches/<branch>/history.jsonl`                  | One line of totals per recorded push to that branch                                                                                  |
+| `branches/<branch>/latest.json`                    | The latest record for that branch, which pull request comments compare against                                                       |
+| `branches/<branch>/lines.json`                     | Line data from the latest record for that branch                                                                                     |
+| `branches/<branch>/report.json`                    | Each file in the default branch's latest report, which the next push compares against                                                |
+| `branches/<branch>/changes.jsonl`                  | One line per recorded push to the default branch: the score before and after, the pull request, and the files whose coverage changed |
+| `pulls/<number>/trend-light.svg`, `trend-dark.svg` | The pull request's trend chart, in light and dark                                                                                    |
+
+The report's pages and charts, `lines.json`, `report.json`, and `changes.jsonl` are written only while `report` is on. `history.jsonl` and `changes.jsonl` grow by one line per push and are not trimmed.
 
 Branch names are escaped so that each one maps to a single directory. The badge URLs in [Coverage Badges](#coverage-badges) and the baseline URL in [Baseline & Regression Detection](#baseline--regression-detection) read from the same files, so they work with the publish action unchanged.
 
@@ -412,6 +426,46 @@ It goes on with a trend chart of the last 30 recorded pushes to the base branch 
 
 Charts are on by default. `charts: false` gives a text-only comment and stores no images. `comment: false` posts no comment. Either way, the publish job's summary shows the same content as the comment.
 
+### The Coverage Report
+
+Set `report: true` on the publish step to write a coverage report for your default branch to the data branch:
+
+```yaml
+- uses: evansims/coverlint/publish@v1
+  with:
+    report: true
+```
+
+Each push to the default branch updates the report. Pull request runs write no report pages. Once a report exists, the pull request comment's footer and the job summary of each push run link to its home page, which you open on GitHub at `https://github.com/OWNER/REPO/blob/coverlint/README.md`.
+
+| Page                         | What it shows                                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `README.md`                  | Coverage, each metric, whether each minimum is met, trend charts, a table of directories, the 10 files with the most uncovered lines, and the 5 most recent pushes |
+| `files.md`                   | Every measured file, most uncovered first                                                                                                                          |
+| `changes.md`                 | One row per recorded push, newest first, with the pull request GitHub associates with the pushed commit, or "direct push"                                          |
+| `tree/<directory>/README.md` | One page per directory that holds measured files, with the coverage of each subdirectory and file in it                                                            |
+| `tree/<path>.md`             | One page per measured file: its totals, links to its uncovered lines, its last 20 changes, and its source                                                          |
+
+A file's source is shown in a `diff` block, which GitHub colours. A line that starts with `+` ran during the tests, a line that starts with `-` never ran, and an unmarked line holds nothing to run.
+
+The home page draws trend charts for the last 3 months, the last 30 pushes, the last 12 months, and all time, in that order. A range is drawn only when it has at least two points and reaches further back than the ranges before it. The first chart drawn is shown and the others sit in collapsed blocks. Points are spaced evenly, one per push, not by date, and a long range is thinned to 60 points. Each chart has a light and a dark version.
+
+Go files are counted in statements, as `go test` counts them. Other formats are counted in lines.
+
+Source views need the Coverlint step with `record: true` and the publish action both at v1.6.0 or later, because the record carries the line data they are made from. With an older Coverlint step, the report has every page but shows no source.
+
+Limits:
+
+- A source view is shown for a file up to 10,000 lines whose page stays under 400,000 bytes. A line longer than 1,000 characters is cut. A larger file's page has a sentence in place of its source.
+- `files.md` lists up to 3,000 files, and `changes.md` up to 1,000 pushes.
+- A file in the coverage report that matches no file in the repository, such as a generated file that is not committed, is listed without a page, and the home page names up to 100 of them. A file whose name, or the name of one of its directories, is longer than 200 bytes is also listed without a page.
+- If the publish action cannot fetch the pushed commit, it still publishes the history, the badge, and the baseline, leaves the report as it was, and adds a warning.
+
+A file's page is rewritten only when something it shows has changed, so each push adds to the data branch only what it changed. Setting `report` back to `false` leaves the report as it was after the last push that wrote it. The publish action reads the pushed commit's files as data and never runs them. See [Security](#security).
+
+> [!WARNING]
+> The report puts a copy of each measured source file on the data branch. If your repository is private and a public GitHub Pages site is built from the data branch, for example to serve the badge, that site publishes those copies.
+
 ### Security
 
 - The test job, which runs the pull request's code, holds no write token: it needs only read permissions. The write permissions belong to the `workflow_run` workflow, which GitHub always runs from the workflow file on your default branch.
@@ -419,6 +473,8 @@ Charts are on by default. `charts: false` gives a text-only comment and stores n
 - A pull request can make its own comment show false numbers, and nothing else. A pull request run writes only that pull request's chart images and comment, never the history, the badge, or the baseline.
 - A ruleset or branch protection that covers the data branch must let GitHub Actions push to it. Otherwise the publish job fails and says so.
 - The `workflow_run` workflow starts working once it is on your default branch, so it does not run for the pull request that adds it.
+- With `report: true`, the publish action fetches the pushed commit's objects and reads its files through git plumbing as data. It never checks out or runs the commit.
+- The line data, like the record, is untrusted input and is validated before use. Text from your repository, such as paths, pull request titles, and source, is escaped or placed in a code block before it reaches a page.
 - The publish action needs the GitHub CLI (`gh`). GitHub-hosted runners include it.
 
 ### Publish Inputs
@@ -428,6 +484,7 @@ Charts are on by default. `charts: false` gives a text-only comment and stores n
 | `branch`  | Branch that holds coverage history, badges, and pull request charts. Created as an orphan branch when it does not exist (default: `coverlint`)                                                                      |
 | `charts`  | Show trend charts in the pull request comment: `true` or `false` (default: `true`)                                                                                                                                  |
 | `comment` | Post or update the pull request comment (default: `true`)                                                                                                                                                           |
+| `report`  | Write a [coverage report](#the-coverage-report) for the default branch to the data branch: `true` or `false`. The report holds a copy of each measured source file (default: `false`)                               |
 | `token`   | Token that reads the triggering run's artifacts, pushes the data branch, and writes the pull request comment. Needs `actions: read`, `contents: write`, and `pull-requests: write` (default: `${{ github.token }}`) |
 
 ### Publish Outputs
@@ -714,6 +771,12 @@ Prefer [shields.io](https://shields.io) styling? Use `badge-json` instead:
 
 ```markdown
 ![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.json)
+```
+
+With the [coverage report](#the-coverage-report) on, link the badge to the report's home page:
+
+```markdown
+[![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)](https://github.com/OWNER/REPO/blob/coverlint/README.md)
 ```
 
 ## Inputs
