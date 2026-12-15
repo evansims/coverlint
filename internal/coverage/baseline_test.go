@@ -146,6 +146,22 @@ func TestCompareBaseline(t *testing.T) {
 		}
 	})
 
+	t.Run("drop of a rounding error passes min-delta 0", func(t *testing.T) {
+		prev := &BaselineData{Score: 7.000000000000001}
+		minDelta := 0.0
+		if violations := CompareBaseline(prev, 7, &minDelta); len(violations) != 0 {
+			t.Errorf("expected no violations, got %v", violations)
+		}
+	})
+
+	t.Run("drop of 0.01 fails min-delta 0", func(t *testing.T) {
+		prev := &BaselineData{Score: 7.01}
+		minDelta := 0.0
+		if violations := CompareBaseline(prev, 7, &minDelta); len(violations) != 1 {
+			t.Errorf("expected 1 violation, got %v", violations)
+		}
+	})
+
 	t.Run("nil min-delta skips comparison", func(t *testing.T) {
 		prev := &BaselineData{Score: 80.0}
 		violations := CompareBaseline(prev, 75.0, nil)
