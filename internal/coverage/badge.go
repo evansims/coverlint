@@ -15,8 +15,12 @@ func clampPct(pct float64) float64 {
 	return pct
 }
 
-func badgePercent(pct float64) string {
-	return fmt.Sprintf("%.0f%%", math.Floor(clampPct(pct)+1e-9))
+func badgeScore(pct float64) float64 {
+	return clampPct(pct) + gateTolerance
+}
+
+func badgePercent(score float64) string {
+	return fmt.Sprintf("%.0f%%", math.Floor(score))
 }
 
 // badgeColor returns a color based on coverage percentage,
@@ -67,12 +71,12 @@ type shieldsEndpoint struct {
 // GenerateBadgeJSON returns a shields.io endpoint-compatible JSON string
 // for the given coverage percentage.
 func GenerateBadgeJSON(pct float64) string {
-	pct = clampPct(pct)
+	score := badgeScore(pct)
 	endpoint := shieldsEndpoint{
 		SchemaVersion: 1,
 		Label:         "coverage",
-		Message:       badgePercent(pct),
-		Color:         badgeColor(pct),
+		Message:       badgePercent(score),
+		Color:         badgeColor(score),
 	}
 	data, _ := json.Marshal(endpoint)
 	return string(data)
@@ -82,10 +86,10 @@ func GenerateBadgeJSON(pct float64) string {
 // All interpolated values are derived from controlled sources (numeric formatting
 // and hardcoded strings) — no user-controlled text reaches the SVG template.
 func GenerateBadgeSVG(pct float64) string {
-	pct = clampPct(pct)
+	score := badgeScore(pct)
 	label := "coverage"
-	value := badgePercent(pct)
-	color := badgeColorHex(pct)
+	value := badgePercent(score)
+	color := badgeColorHex(score)
 
 	// Approximate text widths using Verdana 11px metrics.
 	// Average character width ~6.8px, with padding.
