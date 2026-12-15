@@ -1,4 +1,4 @@
-[evansims/coverlint](../README.md) / notes.txt
+[evansims/coverlint](../README.md) / `notes.txt`
 
 # `notes.txt`
 

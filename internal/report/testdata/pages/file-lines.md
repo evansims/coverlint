@@ -1,4 +1,4 @@
-[evansims/coverlint](../../README.md) / [web](README.md) / app.ts
+[evansims/coverlint](../../README.md) / [web](README.md) / `app.ts`
 
 # `web/app.ts`
 

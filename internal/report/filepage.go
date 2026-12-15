@@ -3,7 +3,6 @@ package report
 import (
 	"bytes"
 	"fmt"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -134,19 +133,19 @@ func breadcrumb(p FilePage) string {
 	for i, dir := range dirs {
 		parts = append(parts, "["+md.Text(dir)+"]("+relLink(p.PagePath, DirPage(strings.Join(dirs[:i+1], "/")))+")")
 	}
-	return strings.Join(append(parts, md.Text(name)), " / ")
+	return strings.Join(append(parts, md.Code(name)), " / ")
 }
 
 func headline(p FilePage) string {
-	tenths, ok := percentTenths(p.Line)
+	pct, ok := percentTenths(p.Line)
 	if !ok {
 		return noTotalsText
 	}
-	share := "**" + percentText(tenths) + "**"
+	text := "**" + percentText(pct) + "**"
 	tally := countText(p.Line[0]) + " of " + countText(p.Line[1]) + "."
 	switch {
 	case p.Lines != nil && p.Kind == lines.KindGo:
-		text := share + " of statements covered: " + tally
+		text += " of statements covered: " + tally
 		switch n := p.Lines.UncoveredLines(); n {
 		case 0:
 		case 1:
@@ -156,9 +155,9 @@ func headline(p FilePage) string {
 		}
 		return text
 	case p.Lines != nil && p.Kind == lines.KindLines:
-		return share + " of lines covered: " + tally
+		return text + " of lines covered: " + tally
 	}
-	return share + " covered: " + tally
+	return text + " covered: " + tally
 }
 
 func uncoveredSection(p FilePage, fits bool) string {
@@ -313,7 +312,7 @@ func sourceText(s string) string {
 	var b strings.Builder
 	col := 0
 	for _, r := range s {
-		if col == MaxLineRunes {
+		if col >= MaxLineRunes {
 			return b.String() + "…"
 		}
 		switch {
@@ -324,7 +323,7 @@ func sourceText(s string) string {
 				b.WriteByte(' ')
 				col++
 			}
-		case unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r):
+		case unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == '\u2028' || r == '\u2029':
 			b.WriteRune(utf8.RuneError)
 			col++
 		default:
@@ -339,11 +338,11 @@ func percentTenths(v *[2]int64) (int64, bool) {
 	if v == nil || v[1] <= 0 {
 		return 0, false
 	}
-	return int64(math.Round(float64(v[0]) * 1000 / float64(v[1]))), true
+	return tenths(*v), true
 }
 
-func percentText(tenths int64) string {
-	return tenthsText(tenths) + "%"
+func percentText(n int64) string {
+	return tenthsText(n) + "%"
 }
 
 func tenthsText(n int64) string {
