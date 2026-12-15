@@ -14,9 +14,9 @@
 
 | Date | Change | Coverage | Pull request |
 | :--- | ---: | ---: | :--- |
-| 2026-12-14 | ▲ 8.9 | 71.4% | [#55 Speed up the store](https://github.com/evansims/coverlint/pull/55) `9bf3a4c` |
-| 2026-12-10 | no change | 62.5% | direct push `37a4e26` |
-| 2026-12-01 | added | 62.5% | [#47 Add the store](https://github.com/evansims/coverlint/pull/47) `7622c8c` |
+| 2026-12-14 | ▲ 8.9 | 71.4% | [#55 Speed up the store](https://github.com/evansims/coverlint/pull/55) |
+| 2026-12-10 | no change | 62.5% | direct push [`37a4e26`](https://github.com/evansims/coverlint/commit/37a4e2611111111111111111111111111111111a) |
+| 2026-12-01 | added | 62.5% | [#47 Add the store](https://github.com/evansims/coverlint/pull/47) |
 
 ## Source
 

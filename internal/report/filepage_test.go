@@ -386,12 +386,12 @@ func TestHistoryRows(t *testing.T) {
 	}
 	page := string(RenderFile(FilePage{Site: pageSite, Path: "a.go", PagePath: "tree/a.go.md", SHA: pageSHA, Line: pair(1, 2), History: rows}))
 	for _, want := range []string{
-		"| 2026-12-14 | ▼ 7.0 | 83.0% | direct push `9bf3a4c` |\n",
+		"| 2026-12-14 | ▼ 7.0 | 83.0% | direct push [`9bf3a4c`](https://github.com/evansims/coverlint/commit/9bf3a4c658f686ce23cdfe09bb3d38a2e4e3f552) |\n",
 		"|  | no change | 33.3% | direct push unknown |\n",
 		"| 2026-12-12 | removed |  | direct push unknown |\n",
-		"| 2026-12-11 |  | 50.0% | [#3](https://github.com/evansims/coverlint/pull/3) `bbbbbbb` |\n",
-		"| 2026-12-09 | ▲ 0.1 | 81.3% | direct push `9bf3a4c` |\n",
-		"| 2026-12-08 | ▲ 31.2 | 81.2% | direct push `9bf3a4c` |\n",
+		"| 2026-12-11 |  | 50.0% | [#3](https://github.com/evansims/coverlint/pull/3) |\n",
+		"| 2026-12-09 | ▲ 0.1 | 81.3% | direct push [`9bf3a4c`](https://github.com/evansims/coverlint/commit/9bf3a4c658f686ce23cdfe09bb3d38a2e4e3f552) |\n",
+		"| 2026-12-08 | ▲ 31.2 | 81.2% | direct push [`9bf3a4c`](https://github.com/evansims/coverlint/commit/9bf3a4c658f686ce23cdfe09bb3d38a2e4e3f552) |\n",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page does not contain %q:\n%s", want, page)
