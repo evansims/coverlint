@@ -2,6 +2,7 @@ package coverage
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -163,7 +164,7 @@ func ParseInputs() (*Input, error) {
 	minDeltaStr := strings.TrimSpace(os.Getenv("INPUT_MIN-DELTA"))
 	if minDeltaStr != "" {
 		v, err := strconv.ParseFloat(minDeltaStr, 64)
-		if err != nil {
+		if err != nil || math.IsNaN(v) {
 			return nil, fmt.Errorf("input validation: min-delta: %q is not a valid number", minDeltaStr)
 		}
 		if v < -100 || v > 100 {
@@ -188,7 +189,7 @@ func parseOptionalFloat(s string) (*float64, error) {
 		return nil, nil
 	}
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(v) {
 		return nil, fmt.Errorf("%q is not a valid number", s)
 	}
 	if v < 0 || v > 100 {
