@@ -32,29 +32,35 @@ var fixtureFiles = []fixtureFile{
 const submoduleCommit = "0123456789abcdef0123456789abcdef01234567"
 
 type fixture struct {
+	git   gitEnv
 	dir   string
 	sha   string
 	blobs map[string]string
 }
 
-func setGitEnv(t *testing.T) {
+type gitEnv []string
+
+func newGitEnv(t *testing.T) gitEnv {
 	t.Helper()
 	global := filepath.Join(t.TempDir(), "gitconfig")
 	if err := os.WriteFile(global, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_AUTHOR_NAME", "Fixture")
-	t.Setenv("GIT_AUTHOR_EMAIL", "fixture@example.com")
-	t.Setenv("GIT_COMMITTER_NAME", "Fixture")
-	t.Setenv("GIT_COMMITTER_EMAIL", "fixture@example.com")
+	return append(environWithoutGit(),
+		"GIT_CONFIG_GLOBAL="+global,
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=Fixture",
+		"GIT_AUTHOR_EMAIL=fixture@example.com",
+		"GIT_COMMITTER_NAME=Fixture",
+		"GIT_COMMITTER_EMAIL=fixture@example.com",
+	)
 }
 
-func runGit(t *testing.T, dir, stdin string, args ...string) string {
+func (env gitEnv) run(t *testing.T, dir, stdin string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
+	cmd.Env = env
 	cmd.Stdin = strings.NewReader(stdin)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
@@ -67,18 +73,18 @@ func runGit(t *testing.T, dir, stdin string, args ...string) string {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
-	setGitEnv(t)
+	git := newGitEnv(t)
 	dir := t.TempDir()
-	runGit(t, dir, "", "init", "-q")
+	git.run(t, dir, "", "init", "-q")
 	blobs := make(map[string]string)
 	for _, f := range fixtureFiles {
-		oid := runGit(t, dir, f.content, "hash-object", "-w", "--stdin")
-		runGit(t, dir, "", "update-index", "--add", "--cacheinfo", f.mode+","+oid+","+f.path)
+		oid := git.run(t, dir, f.content, "hash-object", "-w", "--stdin")
+		git.run(t, dir, "", "update-index", "--add", "--cacheinfo", f.mode+","+oid+","+f.path)
 		blobs[f.path] = oid
 	}
-	runGit(t, dir, "", "update-index", "--add", "--cacheinfo", "160000,"+submoduleCommit+",sub")
-	runGit(t, dir, "", "commit", "-q", "-m", "fixture")
-	return fixture{dir: dir, sha: runGit(t, dir, "", "rev-parse", "HEAD"), blobs: blobs}
+	git.run(t, dir, "", "update-index", "--add", "--cacheinfo", "160000,"+submoduleCommit+",sub")
+	git.run(t, dir, "", "commit", "-q", "-m", "fixture")
+	return fixture{git: git, dir: dir, sha: git.run(t, dir, "", "rev-parse", "HEAD"), blobs: blobs}
 }
 
 func (fx fixture) open(t *testing.T) *Repo {
@@ -118,7 +124,7 @@ func TestFiles(t *testing.T) {
 	if want := fx.wantFiles(); !slices.Equal(got, want) {
 		t.Fatalf("Files = %#v, want %#v", got, want)
 	}
-	tree := strings.Split(strings.TrimSuffix(runGit(t, fx.dir, "", "ls-tree", "-r", "-z", "--name-only", fx.sha), "\x00"), "\x00")
+	tree := strings.Split(strings.TrimSuffix(fx.git.run(t, fx.dir, "", "ls-tree", "-r", "-z", "--name-only", fx.sha), "\x00"), "\x00")
 	if len(tree) != len(fixtureFiles)+1 {
 		t.Fatalf("fixture tree holds %d entries, want %d", len(tree), len(fixtureFiles)+1)
 	}
@@ -324,8 +330,8 @@ func TestOpenRejects(t *testing.T) {
 func TestNoCheckout(t *testing.T) {
 	fx := newFixture(t)
 	dir := t.TempDir()
-	runGit(t, dir, "", "init", "-q")
-	runGit(t, dir, "", "fetch", "-q", "--depth=1", fx.dir, fx.sha)
+	fx.git.run(t, dir, "", "init", "-q")
+	fx.git.run(t, dir, "", "fetch", "-q", "--depth=1", fx.dir, fx.sha)
 
 	repo, err := Open(dir, fx.sha)
 	if err != nil {
@@ -360,5 +366,92 @@ func TestNoCheckout(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{".git"}) {
 		t.Fatalf("working directory holds %q, want only .git", names)
+	}
+}
+
+func (fx fixture) checkReads(t *testing.T) {
+	t.Helper()
+	repo := fx.open(t)
+	files, err := repo.Files()
+	if err != nil {
+		t.Fatalf("Files: %v", err)
+	}
+	if want := fx.wantFiles(); !slices.Equal(files, want) {
+		t.Fatalf("Files = %#v, want %#v", files, want)
+	}
+	var oids []string
+	var want []visited
+	for _, f := range fixtureFiles {
+		if f.mode != "120000" {
+			oids = append(oids, fx.blobs[f.path])
+			want = append(want, visited{fx.blobs[f.path], f.content})
+		}
+	}
+	got, err := readAll(repo, oids)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Read visited %q, want %q", got, want)
+	}
+}
+
+func TestIgnoresInheritedGitEnvironment(t *testing.T) {
+	t.Run("another repository", func(t *testing.T) {
+		fx := newFixture(t)
+		other := t.TempDir()
+		fx.git.run(t, other, "", "init", "-q")
+		t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+		t.Setenv("GIT_WORK_TREE", other)
+		t.Setenv("GIT_INDEX_FILE", filepath.Join(other, ".git", "index"))
+		fx.checkReads(t)
+		if _, err := os.Stat(filepath.Join(other, ".git", "index")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("the other repository gained an index: %v", err)
+		}
+	})
+
+	t.Run("missing paths", func(t *testing.T) {
+		fx := newFixture(t)
+		absent := filepath.Join(t.TempDir(), "absent")
+		t.Setenv("GIT_DIR", absent)
+		t.Setenv("GIT_WORK_TREE", absent)
+		t.Setenv("GIT_INDEX_FILE", filepath.Join(absent, "index"))
+		fx.checkReads(t)
+	})
+}
+
+func TestReadIgnoresReplaceRefs(t *testing.T) {
+	fx := newFixture(t)
+	fx.git.run(t, fx.dir, "", "replace", fx.blobs["go.mod"], fx.blobs["run.sh"])
+	got, err := readAll(fx.open(t), []string{fx.blobs["go.mod"]})
+	if want := []visited{{fx.blobs["go.mod"], fixtureFiles[0].content}}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("Read = %q, %v, want %q", got, err, want)
+	}
+	fx.checkReads(t)
+}
+
+func TestCommandEnvironment(t *testing.T) {
+	t.Setenv("GIT_DIR", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", "/inherited")
+	t.Setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", t.TempDir())
+	repo, err := Open(t.TempDir(), strings.Repeat("a", 40))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	var got []string
+	for _, kv := range repo.command("version").Env {
+		if strings.HasPrefix(kv, "GIT_") {
+			got = append(got, kv)
+		}
+	}
+	want := []string{
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_NO_LAZY_FETCH=1",
+		"GIT_NO_REPLACE_OBJECTS=1",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("git environment = %q, want %q", got, want)
 	}
 }
