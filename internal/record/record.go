@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/evansims/coverlint/internal/strictjson"
 )
 
 const (
@@ -74,9 +76,9 @@ type Record struct {
 
 var ErrTooLarge = fmt.Errorf("record: larger than %d bytes", MaxBytes)
 
-var toolPattern = regexp.MustCompile(`^(dev|v\d+\.\d+\.\d+)$`)
+var strict = strictjson.Decoder{Prefix: "record", MaxBytes: MaxBytes, TooLarge: ErrTooLarge}
 
-var fieldPattern = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
+var toolPattern = regexp.MustCompile(`^(dev|v\d+\.\d+\.\d+)$`)
 
 func (r *Record) Validate() error {
 	if err := r.validate(); err != nil {
@@ -101,24 +103,10 @@ func (r *Record) Encode(w io.Writer) error {
 }
 
 func Decode(r io.Reader) (*Record, error) {
-	data, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("record: %w", err)
-	}
-	if len(data) > MaxBytes {
-		return nil, ErrTooLarge
-	}
-	if !utf8.Valid(data) {
-		return nil, errors.New("record: not valid UTF-8")
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var rec Record
-	if err := dec.Decode(&rec); err != nil {
-		return nil, decodeError(err)
-	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return nil, errors.New("record: trailing data after the object")
+	data, err := strict.Decode(r, &rec)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkPairs(data); err != nil {
 		return nil, err
@@ -127,21 +115,6 @@ func Decode(r io.Reader) (*Record, error) {
 		return nil, err
 	}
 	return &rec, nil
-}
-
-func decodeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	switch {
-	case errors.As(err, &typeErr):
-		field := "a value"
-		if len(typeErr.Field) <= 100 && fieldPattern.MatchString(strings.ToLower(typeErr.Field)) {
-			field = strings.ToLower(typeErr.Field)
-		}
-		return fmt.Errorf("record: %s has the wrong type", field)
-	case strings.HasPrefix(err.Error(), "json: unknown field"):
-		return errors.New("record: unknown field")
-	}
-	return errors.New("record: not valid JSON")
 }
 
 func checkPairs(data []byte) error {
@@ -153,7 +126,7 @@ func checkPairs(data []byte) error {
 		} `json:"patch"`
 	}
 	if err := json.Unmarshal(data, &shape); err != nil {
-		return decodeError(err)
+		return strict.Error(err)
 	}
 	if shape.Patch == nil {
 		return nil
