@@ -241,7 +241,7 @@ func checkFiles(files []File) error {
 	}
 	seen := make(map[string]bool, len(files))
 	for i, f := range files {
-		if err := checkText(f.Path, MaxPathBytes); err != nil {
+		if err := CheckPath(f.Path); err != nil {
 			return fmt.Errorf("files[%d].path %w", i, err)
 		}
 		if seen[f.Path] {
@@ -288,10 +288,10 @@ func (p *Patch) validate() error {
 }
 
 func (f PatchFile) validate() error {
-	if err := checkRepoPath(f.Path); err != nil {
+	if err := CheckRepoPath(f.Path); err != nil {
 		return fmt.Errorf("path %w", err)
 	}
-	if err := checkText(f.ReportPath, MaxPathBytes); err != nil {
+	if err := CheckPath(f.ReportPath); err != nil {
 		return fmt.Errorf("report_path %w", err)
 	}
 	if err := checkCounts(f.Covered, f.Total); err != nil {
@@ -324,8 +324,12 @@ func checkRanges(ranges [][2]int, want int) error {
 	return nil
 }
 
-func checkRepoPath(path string) error {
-	if err := checkText(path, MaxPathBytes); err != nil {
+func CheckPath(path string) error {
+	return checkText(path, MaxPathBytes)
+}
+
+func CheckRepoPath(path string) error {
+	if err := CheckPath(path); err != nil {
 		return err
 	}
 	if strings.HasPrefix(path, "/") {

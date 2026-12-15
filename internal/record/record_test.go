@@ -352,3 +352,21 @@ func TestEncodeRefusesInvalid(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckPath(t *testing.T) {
+	if err := CheckPath("/home/runner/work/app/src/a.go"); err != nil {
+		t.Errorf("CheckPath of an absolute report path = %v, want nil", err)
+	}
+	if err := CheckPath("a\nb.go"); err == nil || !strings.Contains(err.Error(), "control character") {
+		t.Errorf("CheckPath of a path with a newline = %v, want a control character error", err)
+	}
+}
+
+func TestCheckRepoPath(t *testing.T) {
+	if err := CheckRepoPath("internal/record/record.go"); err != nil {
+		t.Errorf("CheckRepoPath of a repository path = %v, want nil", err)
+	}
+	if err := CheckRepoPath("internal/../../etc/passwd"); err == nil || !strings.Contains(err.Error(), "segment") {
+		t.Errorf("CheckRepoPath of a path leaving the repository = %v, want a segment error", err)
+	}
+}
