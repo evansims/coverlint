@@ -130,10 +130,10 @@ func blockRuns(blocks map[string]*BlockEntry, keepCounts bool) [][3]int64 {
 }
 
 func runCount(count int64, keepCounts bool) int64 {
-	if keepCounts {
-		return count
+	if !keepCounts {
+		count = min(count, 1)
 	}
-	return min(count, 1)
+	return max(count, 0)
 }
 
 func appendRun(runs [][3]int64, start, end, count int64) [][3]int64 {

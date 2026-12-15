@@ -103,6 +103,32 @@ func TestBuildLinesOutOfRange(t *testing.T) {
 	}
 }
 
+func TestBuildLinesNegativeCount(t *testing.T) {
+	combined := &CoverageResult{
+		FileDetails: map[string]*FileLineDetail{
+			"src/a.ts": {Lines: map[int]int64{1: -1, 2: -5, 3: 2}},
+			"src/b.kt": {Lines: map[int]int64{1: -1, 2: 7}, NoCounts: true},
+		},
+		BlockDetails: map[string]map[string]*BlockEntry{
+			"m/a.go": goBlocks(map[string]int64{"1.1,2.2": -3, "2.3,3.1": 0, "5.1,5.2": 1}),
+		},
+	}
+
+	got := buildLines(&Input{}, combined)
+
+	want := &lines.Data{Schema: lines.Schema, Files: []lines.File{
+		{Path: "m/a.go", Kind: lines.KindGo, Counts: true, Lines: [][3]int64{{1, 3, 0}, {5, 5, 1}}},
+		{Path: "src/a.ts", Kind: lines.KindLines, Counts: true, Lines: [][3]int64{{1, 2, 0}, {3, 3, 2}}},
+		{Path: "src/b.kt", Kind: lines.KindLines, Lines: [][3]int64{{1, 1, 0}, {2, 2, 1}}},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("buildLines() = %+v, want %+v", got, want)
+	}
+	if err := got.Validate(); err != nil {
+		t.Errorf("Validate() = %v, want nil", err)
+	}
+}
+
 func TestBuildLinesLineFormats(t *testing.T) {
 	tests := []struct {
 		name   string
