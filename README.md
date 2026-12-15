@@ -379,7 +379,7 @@ If your organization allows only selected actions, every job that uses Coverlint
 
 ### What Gets Published
 
-- A push records the branch's totals in its history and keeps its latest record. A push to the default branch also removes the chart images of pull requests that are no longer open and, when its checks passed, updates the badge and the baseline.
+- A push records the branch's totals in its history, keeps its latest record, and writes the branch's badge once a push to it has passed its checks. A push to the default branch also removes the chart images of pull requests that are no longer open and the data of branches that no longer exist, and, when its checks passed, updates the root badge and the baseline.
 - With `report: true`, a push to any branch also stores the line data uploaded with its record, and a push to the default branch updates the [coverage report](#the-coverage-report).
 - A pull request run updates the pull request's comment and its chart images. It writes nothing else.
 - A run that recorded nothing publishes nothing, and the publish job still succeeds. This happens when `record` is off, or when the test job failed before the Coverlint step uploaded its record.
@@ -398,6 +398,8 @@ Everything is stored on a data branch, `coverlint` by default, which the publish
 | `tree/`                                            | The report's directory and file pages                                                                                                |
 | `branches/<branch>/history.jsonl`                  | One line of totals per recorded push to that branch                                                                                  |
 | `branches/<branch>/latest.json`                    | The latest record for that branch, which pull request comments compare against                                                       |
+| `branches/<branch>/coverage.svg`                   | Badge for that branch: the score of its most recent push that passed its checks                                                      |
+| `branches/<branch>/coverage.json`                  | [shields.io](https://shields.io) endpoint JSON for that branch                                                                       |
 | `branches/<branch>/lines.json`                     | The line data uploaded with the latest record for that branch                                                                        |
 | `branches/<branch>/report.json`                    | Each file in the default branch's latest report, which the next push compares against                                                |
 | `branches/<branch>/changes.jsonl`                  | One line per recorded push to the default branch: the score before and after, the pull request, and the files whose coverage changed |
@@ -405,7 +407,9 @@ Everything is stored on a data branch, `coverlint` by default, which the publish
 
 The report's pages and charts, `lines.json`, `report.json`, and `changes.jsonl` are written only while `report` is on. `history.jsonl` and `changes.jsonl` grow by one line per push and are not trimmed.
 
-Branch names are escaped so that each one maps to a single directory. The badge URLs in [Coverage Badges](#coverage-badges) and the baseline URL in [Baseline & Regression Detection](#baseline--regression-detection) read from the same files, so they work with the publish action unchanged.
+The first push to the default branch after a branch is deleted removes that branch's data, and a branch created again after that starts a new history. When that push cannot list the repository's branches, the run warns and keeps the data for a later push to the default branch to remove.
+
+A branch's directory is its name with ASCII letters, digits, `-`, and `_` kept, a `.` kept unless it is first, last, or follows another `.`, and every other byte written as `~` and two uppercase hex digits, so `release/1.x` is stored under `branches/release~2F1.x/`. The badge URLs in [Coverage Badges](#coverage-badges) and the baseline URL in [Baseline & Regression Detection](#baseline--regression-detection) read from the same files, so they work with the publish action unchanged.
 
 ### The Pull Request Comment
 
@@ -779,6 +783,20 @@ With the [coverage report](#the-coverage-report) on, link the badge to the repor
 ```markdown
 [![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)](https://github.com/OWNER/REPO/blob/coverlint/README.md)
 ```
+
+The publish action also writes a badge for each branch it records, in that branch's directory on the data branch, named as described in [What Gets Published](#what-gets-published). The badge for `release/1.x`:
+
+```markdown
+![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/branches/release~2F1.x/coverage.svg)
+```
+
+With shields.io styling:
+
+```markdown
+![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/coverlint/branches/release~2F1.x/coverage.json)
+```
+
+A branch badge shows the score of the branch's most recent push that passed its checks, and a branch with no such push has no badge. Branch badges need the publish action at v1.6.0 or later and a test workflow with `record: true` that runs on pushes to that branch. The `update-badges` job above writes only the root badge.
 
 ## Inputs
 
