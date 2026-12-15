@@ -541,7 +541,7 @@ List several formats and paths to check more than one language in one step. The 
     min-coverage: 80
 ```
 
-Thresholds are checked against `Total` only. A format's own row always shows Pass, and its entry in the `results` output always has `passed: true`. The two lists are not paired by position: each file is tried against the listed formats in order, so list each format once, however many files it has.
+Thresholds are checked against `Total` only. A format's own row always shows Pass, and its entry in the `results` output always has `passed: true`. The two lists are not paired by position: each file is tried against the listed formats in order. A format listed twice counts once.
 
 ## Auto-Detection and Discovery
 
@@ -725,7 +725,7 @@ A deleted branch's badge is removed with its other data on the next push to the 
 
 | Input               | Description                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------ |
-| `format`            | Coverage format(s) from [Supported Formats](#supported-formats), one per line or comma-separated, each listed once. Auto-detected if omitted |
+| `format`            | Coverage format(s) from [Supported Formats](#supported-formats), one per line or comma-separated. Auto-detected if omitted |
 | `path`              | Path(s) to coverage files, one per line or comma-separated, relative to `working-directory` and inside it. `*`, `?`, and `[...]` match within one directory level, and `**` does not recurse. A file can be up to 50 MB. [Auto-discovered](#auto-detection-and-discovery) if omitted |
 | `min-coverage`      | Minimum weighted coverage score (0-100), computed from line, branch, and function coverage             |
 | `min-line`          | Minimum line coverage (0-100), checked independently of the weighted score                             |

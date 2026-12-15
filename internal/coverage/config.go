@@ -70,10 +70,15 @@ func ParseInputs() (*Input, error) {
 		inp.AutoFormat = true
 		inp.Formats = formatOrder
 	} else {
+		seen := map[string]bool{}
 		for _, f := range formats {
 			if _, ok := parsers[f]; !ok {
 				return nil, fmt.Errorf("input validation: format %q is not valid (valid: lcov, gocover, cobertura, clover, jacoco)", f)
 			}
+			if seen[f] {
+				continue
+			}
+			seen[f] = true
 			inp.Formats = append(inp.Formats, f)
 		}
 	}

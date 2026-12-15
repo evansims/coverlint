@@ -73,6 +73,20 @@ func TestParseInputs(t *testing.T) {
 			wantFormats: []string{"gocover", "lcov", "cobertura"},
 		},
 		{
+			name: "format listed twice",
+			env: map[string]string{
+				"INPUT_FORMAT": "lcov,lcov",
+			},
+			wantFormats: []string{"lcov"},
+		},
+		{
+			name: "repeated format across newlines and commas",
+			env: map[string]string{
+				"INPUT_FORMAT": "lcov, gocover\nlcov",
+			},
+			wantFormats: []string{"lcov", "gocover"},
+		},
+		{
 			name: "format auto-detected when omitted",
 			env: map[string]string{
 				"INPUT_PATH":           "cover.out",

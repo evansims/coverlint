@@ -245,6 +245,58 @@ func TestRunMultiFormat(t *testing.T) {
 	if !strings.Contains(content, "**Total**") {
 		t.Error("expected bold Total row in multi-format summary")
 	}
+
+	var results []EntryResult
+	if err := json.Unmarshal([]byte(outputValue(t, string(output), "results")), &results); err != nil {
+		t.Fatalf("results output is not JSON: %v", err)
+	}
+	var names []string
+	for _, r := range results {
+		names = append(names, r.Name)
+		if !r.Passed {
+			t.Errorf("results entry %q has passed: false, want true", r.Name)
+		}
+	}
+	if strings.Join(names, ",") != "gocover,lcov,Total" {
+		t.Errorf("results names = %v, want [gocover lcov Total]", names)
+	}
+}
+
+func TestRunFormatListedTwice(t *testing.T) {
+	outputFile, summaryFile := setupGitHubEnv(t)
+	out := captureStdout(t)
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "basic.info",
+		"INPUT_FORMAT":            "lcov,lcov",
+		"INPUT_WORKING-DIRECTORY": filepath.Join("..", "..", "testdata", "lcov"),
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	if strings.Contains(out.String(), "merged 2 coverage reports") {
+		t.Errorf("stdout should not report a merge of 2 reports, got:\n%s", out.String())
+	}
+
+	summary, _ := os.ReadFile(summaryFile)
+	content := string(summary)
+	if n := strings.Count(content, "| lcov |"); n != 1 {
+		t.Errorf("summary has %d lcov rows, want 1:\n%s", n, content)
+	}
+	if strings.Contains(content, "Total") {
+		t.Errorf("summary should have no Total row:\n%s", content)
+	}
+
+	output, _ := os.ReadFile(outputFile)
+	var results []EntryResult
+	if err := json.Unmarshal([]byte(outputValue(t, string(output), "results")), &results); err != nil {
+		t.Fatalf("results output is not JSON: %v", err)
+	}
+	if len(results) != 1 || results[0].Name != "lcov" {
+		t.Errorf("results has %d entries starting with %q, want one lcov entry", len(results), results[0].Name)
+	}
 }
 
 func TestRunWithSuggestions(t *testing.T) {
