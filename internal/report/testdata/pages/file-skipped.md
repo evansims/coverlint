@@ -1,4 +1,4 @@
-[evansims/coverlint](../../../README.md) / [internal](../README.md) / [store](README.md) / pick.go
+[evansims/coverlint](../../../README.md) / [internal](../README.md) / [store](README.md) / `pick.go`
 
 # `internal/store/pick.go`
 

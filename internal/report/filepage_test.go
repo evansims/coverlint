@@ -311,7 +311,7 @@ func TestLinks(t *testing.T) {
 	for _, want := range []string{
 		"[133](https://github.com/evansims/coverlint/blob/" + pageSHA + "/a/b/c.go#L133)",
 		"[199-200](https://github.com/evansims/coverlint/blob/" + pageSHA + "/a/b/c.go#L199-L200)",
-		"[evansims/coverlint](../../../README.md) / [a](../README.md) / [b](README.md) / c.go\n",
+		"[evansims/coverlint](../../../README.md) / [a](../README.md) / [b](README.md) / `c.go`\n",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page does not contain %q:\n%s", want, page)
@@ -358,6 +358,7 @@ func TestHeadline(t *testing.T) {
 		{"lines", lines.KindLines, pair(317, 339), &lines.File{Kind: lines.KindLines, Lines: [][3]int64{{1, 1, 0}}}, "**93.5%** of lines covered: 317 of 339."},
 		{"go without line data", lines.KindGo, pair(317, 339), nil, "**93.5%** covered: 317 of 339."},
 		{"no kind", "", pair(1234567, 2000000), nil, "**61.7%** covered: 1,234,567 of 2,000,000."},
+		{"tie rounds as the comment does", lines.KindLines, pair(13, 16), &lines.File{Kind: lines.KindLines, Lines: [][3]int64{{1, 1, 0}}}, "**81.2%** of lines covered: 13 of 16."},
 		{"no totals", lines.KindGo, nil, uncovered(3), "No totals were reported for this file."},
 		{"zero total", lines.KindLines, pair(0, 0), nil, "No totals were reported for this file."},
 	}
@@ -377,6 +378,8 @@ func TestHistoryRows(t *testing.T) {
 		{At: "not a time", SHA: "abc", PR: &PullRequest{Number: 0, Title: "ignored"}, Was: pair(1, 3), Now: pair(1, 3)},
 		{At: "2026-12-12T10:00:00+02:00", SHA: strings.Repeat("A", 40), PR: &PullRequest{Number: -4, Title: "ignored"}, Was: pair(1, 2)},
 		{At: "2026-12-11T10:00:00Z", SHA: strings.Repeat("b", 64), PR: &PullRequest{Number: 3}, Was: pair(0, 0), Now: pair(1, 2)},
+		{At: "2026-12-09T10:00:00Z", SHA: pageSHA, Was: pair(13, 16), Now: pair(813, 1000)},
+		{At: "2026-12-08T10:00:00Z", SHA: pageSHA, Was: pair(1, 2), Now: pair(13, 16)},
 	}
 	for range 30 {
 		rows = append(rows, HistoryRow{At: "2026-01-01T00:00:00Z", SHA: pageSHA, Was: pair(1, 2), Now: pair(1, 2)})
@@ -387,6 +390,8 @@ func TestHistoryRows(t *testing.T) {
 		"|  | no change | 33.3% | direct push unknown |\n",
 		"| 2026-12-12 | removed |  | direct push unknown |\n",
 		"| 2026-12-11 |  | 50.0% | [#3](https://github.com/evansims/coverlint/pull/3) `bbbbbbb` |\n",
+		"| 2026-12-09 | ▲ 0.1 | 81.3% | direct push `9bf3a4c` |\n",
+		"| 2026-12-08 | ▲ 31.2 | 81.2% | direct push `9bf3a4c` |\n",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page does not contain %q:\n%s", want, page)
@@ -400,5 +405,31 @@ func TestHistoryRows(t *testing.T) {
 	}
 	if strings.Contains(string(RenderFile(FilePage{Site: pageSite, Path: "a.go", PagePath: "tree/a.go.md", SHA: pageSHA})), "## History") {
 		t.Error("a page with no history rows has a History section")
+	}
+}
+
+func TestBareNameInBreadcrumb(t *testing.T) {
+	page := string(RenderFile(FilePage{Site: pageSite, Path: "a/www.example.rs", PagePath: "tree/a/www.example.rs.md", SHA: pageSHA, Line: pair(1, 2)}))
+	if want := "[evansims/coverlint](../../README.md) / [a](README.md) / `www.example.rs`\n"; !strings.HasPrefix(page, want) {
+		t.Errorf("breadcrumb is not %q:\n%s", want, page)
+	}
+}
+
+func TestSourceText(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"a\u2028b\u2029c", "a\ufffdb\ufffdc"},
+		{"a\x1bb\u202ec\rd", "a\ufffdb\ufffdc\ufffdd"},
+		{"x\ty", "x   y"},
+		{strings.Repeat("y", MaxLineRunes), strings.Repeat("y", MaxLineRunes)},
+		{strings.Repeat("y", MaxLineRunes+1), strings.Repeat("y", MaxLineRunes) + "…"},
+		{strings.Repeat("y", MaxLineRunes-1) + "\tz", strings.Repeat("y", MaxLineRunes-1) + " …"},
+	}
+	for _, tt := range tests {
+		if got := sourceText(tt.in); got != tt.want {
+			t.Errorf("sourceText(%q) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }

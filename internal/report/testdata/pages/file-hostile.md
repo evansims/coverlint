@@ -1,4 +1,4 @@
-[evansims/coverlint](../../README.md) / [x\]\(javascript:alert\(1\)\)](README.md) / \`tick\`\|&lt;b&gt;.go
+[evansims/coverlint](../../README.md) / [x\]\(javascript:alert\(1\)\)](README.md) / `` `tick`\|<b>.go ``
 
 # ``x](javascript:alert(1))/`tick`\|<b>.go``
 
