@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - With `sarif: true`, a run that combines a Go cover profile with another format reports the uncovered lines and the uncovered Go blocks. It reported only the lines.
 - The SARIF output names the Coverlint version that wrote it. It always said `1.0.0`.
+- A format listed twice in `format` is read once. Its files were counted twice.
 
 ## [1.5.0] - 2026-12-14
 
