@@ -85,39 +85,40 @@ func TestDecodeSnapshotRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		data string
+		want string
 	}{
-		{"not JSON", "not json"},
-		{"schema 2", `{"schema":2,"sha":"` + shaA + `","at":"","files":[]}`},
-		{"unknown field", `{"schema":1,"sha":"` + shaA + `","at":"","files":[],"s3cr3t-value":1}`},
-		{"short sha", `{"schema":1,"sha":"abc","at":"","files":[]}`},
-		{"upper sha", `{"schema":1,"sha":"` + strings.ToUpper(shaA) + `","at":"","files":[]}`},
-		{"bad at", `{"schema":1,"sha":"` + shaA + `","at":"s3cr3t-value","files":[]}`},
-		{"empty at", `{"schema":1,"sha":"` + shaA + `","at":"","files":[]}`},
-		{"secret sha", `{"schema":1,"sha":"s3cr3t-value","at":"","files":[]}`},
-		{"no path", head + `{"path":null,"report_path":"","line":null}]}`},
-		{"empty path", head + `{"path":"","report_path":"a.go","line":null}]}`},
-		{"absolute path", head + `{"path":"/s3cr3t-value","report_path":"a.go","line":null}]}`},
-		{"dot path", head + `{"path":"a/../s3cr3t-value","report_path":"a.go","line":null}]}`},
-		{"control report path", head + `{"path":"a.go","report_path":"s3cr3t-value\u0007","line":null}]}`},
-		{"bad kind", head + `{"path":"a.go","report_path":"a.go","kind":"s3cr3t-value","line":null}]}`},
-		{"negative", head + `{"path":"a.go","report_path":"a.go","line":[-1,2]}]}`},
-		{"over total", head + `{"path":"a.go","report_path":"a.go","line":[3,2]}]}`},
-		{"short pair", head + `{"path":"a.go","report_path":"a.go","line":[0]}]}`},
-		{"long pair", head + `{"path":"a.go","report_path":"a.go","line":[1,2,3]}]}`},
-		{"page sha", head + `{"path":"a.go","report_path":"a.go","line":null,"page":{"sha":"s3cr3t-value","inputs":""}}]}`},
+		{"not JSON", "not json", "not valid JSON"},
+		{"schema 2", `{"schema":2,"sha":"` + shaA + `","at":"2026-12-14T22:55:01Z","files":[]}`, "schema is not 1"},
+		{"unknown field", `{"schema":1,"sha":"` + shaA + `","at":"2026-12-14T22:55:01Z","files":[],"s3cr3t-value":1}`, "unknown field"},
+		{"short sha", `{"schema":1,"sha":"abc","at":"2026-12-14T22:55:01Z","files":[]}`, "sha is not a commit id"},
+		{"upper sha", `{"schema":1,"sha":"` + strings.ToUpper(shaA) + `","at":"2026-12-14T22:55:01Z","files":[]}`, "sha is not a commit id"},
+		{"secret sha", `{"schema":1,"sha":"s3cr3t-value","at":"2026-12-14T22:55:01Z","files":[]}`, "sha is not a commit id"},
+		{"bad at", `{"schema":1,"sha":"` + shaA + `","at":"s3cr3t-value","files":[]}`, "at is not an RFC 3339 time"},
+		{"empty at", `{"schema":1,"sha":"` + shaA + `","at":"","files":[]}`, "at is not an RFC 3339 time"},
+		{"no path", head + `{"path":null,"report_path":"","line":null}]}`, "files[0]: has neither a path nor a report path"},
+		{"empty path", head + `{"path":"","report_path":"a.go","line":null}]}`, "files[0]: path is empty"},
+		{"absolute path", head + `{"path":"/s3cr3t-value","report_path":"a.go","line":null}]}`, "files[0]: path is absolute"},
+		{"dot path", head + `{"path":"a/../s3cr3t-value","report_path":"a.go","line":null}]}`, "files[0]: path has an empty, . or .. segment"},
+		{"control report path", head + `{"path":"a.go","report_path":"s3cr3t-value\u0007","line":null}]}`, "files[0]: report_path contains a control character"},
+		{"bad kind", head + `{"path":"a.go","report_path":"a.go","kind":"s3cr3t-value","line":null}]}`, "files[0]: kind is not go or lines"},
+		{"negative", head + `{"path":"a.go","report_path":"a.go","line":[-1,2]}]}`, "files[0]: line has a negative count or covers more than its total"},
+		{"over total", head + `{"path":"a.go","report_path":"a.go","line":[3,2]}]}`, "files[0]: line has a negative count or covers more than its total"},
+		{"short pair", head + `{"path":"a.go","report_path":"a.go","line":[0]}]}`, "files[0]: line is not a pair of counts"},
+		{"long pair", head + `{"path":"a.go","report_path":"a.go","line":[1,2,3]}]}`, "files[0]: line is not a pair of counts"},
+		{"page sha", head + `{"path":"a.go","report_path":"a.go","line":null,"page":{"sha":"s3cr3t-value","inputs":""}}]}`, "files[0]: page sha is not a commit id"},
 		{"duplicate path", head + `{"path":"a.go","report_path":"x/a.go","line":null},
-{"path":"a.go","report_path":"y/a.go","line":null}]}`},
+{"path":"a.go","report_path":"y/a.go","line":null}]}`, "files[1]: is the same file as an earlier entry"},
 		{"duplicate report path", head + `{"path":null,"report_path":"a.go","line":null},
-{"path":null,"report_path":"a.go","line":null}]}`},
-		{"trailing data", `{"schema":1,"sha":"` + shaA + `","at":"","files":[]} {}`},
+{"path":null,"report_path":"a.go","line":null}]}`, "files[1]: is the same file as an earlier entry"},
+		{"trailing data", `{"schema":1,"sha":"` + shaA + `","at":"2026-12-14T22:55:01Z","files":[]} {}`, "trailing data after the object"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := DecodeSnapshot([]byte(tc.data))
 			if err == nil {
 				t.Fatalf("DecodeSnapshot = %+v, want an error", got)
 			}
-			if !strings.HasPrefix(err.Error(), "report: ") || strings.Contains(err.Error(), secret) {
-				t.Errorf("DecodeSnapshot error %q", err)
+			if want := "report: " + tc.want; err.Error() != want || strings.Contains(err.Error(), secret) {
+				t.Errorf("DecodeSnapshot error %q, want %q", err, want)
 			}
 		})
 	}
@@ -354,6 +355,12 @@ func TestAppendChange(t *testing.T) {
 
 	if _, err := AppendChange(nil, Change{Score: [2]*float64{nil, num(math.NaN())}}); err == nil {
 		t.Errorf("AppendChange of a NaN score did not fail")
+	}
+
+	twice := firstLine + "\n" + other + "\n" + firstLine + "\n"
+	out, err = AppendChange([]byte(twice), second)
+	if err != nil || string(out) != firstLine+"\n"+other+"\n"+string(secondLine)+"\n" {
+		t.Errorf("AppendChange with two lines for the sha = %q, %v", out, err)
 	}
 
 	changes := DecodeChanges([]byte(stored))
