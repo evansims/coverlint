@@ -30,7 +30,6 @@ type CoverageResult struct {
 	Files    []FileCoverage
 
 	// Detail fields for merge support — populated by parsers.
-	// Only one of FileDetails or BlockDetails will be set.
 	FileDetails  map[string]*FileLineDetail        // file → detail (line-based formats)
 	BlockDetails map[string]map[string]*BlockEntry // file → block_key → entry (gocover)
 	GoSetMode    bool
