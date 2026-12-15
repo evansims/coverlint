@@ -299,6 +299,75 @@ func TestRunLineCoverageAtItsMinimumPasses(t *testing.T) {
 	}
 }
 
+func TestRunMergesLcovTotalsWithoutLineDetails(t *testing.T) {
+	_, summaryFile := setupGitHubEnv(t)
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"a.info": "SF:src/a.js\nLF:10\nLH:7\nend_of_record\n",
+		"b.info": "SF:src/b.js\nLF:10\nLH:1\nend_of_record\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "a.info, b.info",
+		"INPUT_FORMAT":            "lcov",
+		"INPUT_WORKING-DIRECTORY": dir,
+		"INPUT_FAIL-ON-ERROR":     "true",
+		"INPUT_MIN-LINE":          "70",
+	})
+	out := captureStdout(t)
+
+	if err := Run(); err == nil {
+		t.Fatal("Run() passed, want it to fail line coverage of 8 of 20 against min-line: 70")
+	}
+	if want := "line coverage 40.0% < 70.0% required"; !strings.Contains(out.String(), want) {
+		t.Errorf("stdout = %q, want it to contain %q", out.String(), want)
+	}
+	summary, _ := os.ReadFile(summaryFile)
+	if !strings.Contains(string(summary), "40.0%") {
+		t.Errorf("summary should show 40.0%%, got %s", summary)
+	}
+}
+
+func TestRunMergesCoberturaBranchTotals(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "cobertura", "basic.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := strings.ReplaceAll(string(data), `filename="foo.go"`, `filename="bar.go"`)
+	if copied == string(data) {
+		t.Fatal("basic.xml has no filename=\"foo.go\" to rename")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a.xml"), data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "b.xml"), []byte(copied), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "a.xml, b.xml",
+		"INPUT_FORMAT":            "cobertura",
+		"INPUT_WORKING-DIRECTORY": dir,
+		"INPUT_FAIL-ON-ERROR":     "true",
+		"INPUT_MIN-BRANCH":        "99",
+	})
+	captureStdout(t)
+
+	if err := Run(); err == nil {
+		t.Fatal("Run() passed, want it to fail branch coverage of 70 of 100 against min-branch: 99")
+	}
+	output, _ := os.ReadFile(outputFile)
+	if results := outputValue(t, string(output), "results"); !strings.Contains(results, `"branch":70,`) && !strings.Contains(results, `"branch":70}`) {
+		t.Errorf("results output should carry \"branch\":70, got %s", results)
+	}
+}
+
 func TestRunFormatListedTwice(t *testing.T) {
 	outputFile, summaryFile := setupGitHubEnv(t)
 	out := captureStdout(t)
