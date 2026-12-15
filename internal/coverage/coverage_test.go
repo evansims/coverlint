@@ -381,9 +381,19 @@ func TestRunSkippedThresholds(t *testing.T) {
 		"INPUT_MIN-FUNCTION":      "50",
 	})
 
+	out := captureStdout(t)
+
 	// Should pass (skipped thresholds don't cause failures)
 	if err := Run(); err != nil {
 		t.Fatalf("Run() with skipped thresholds returned error: %v", err)
+	}
+	for _, want := range []string{
+		"::notice::coverage: branch threshold configured but not reported by gocover format, so it was skipped",
+		"::notice::coverage: function threshold configured but not reported by gocover format, so it was skipped",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("stdout = %q, want it to contain %q", out.String(), want)
+		}
 	}
 }
 
@@ -734,10 +744,15 @@ func TestRunMinDeltaWithoutBaseline(t *testing.T) {
 		"INPUT_WORKING-DIRECTORY": fixtureDir,
 		"INPUT_MIN-DELTA":         "-5",
 	})
+	out := captureStdout(t)
 
 	// Should succeed with a warning about min-delta without baseline
 	if err := Run(); err != nil {
 		t.Fatalf("Run() with min-delta but no baseline should warn, not error: %v", err)
+	}
+	want := "::warning::min-delta is set but no baseline was provided, so the delta comparison was skipped"
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("stdout = %q, want it to contain %q", out.String(), want)
 	}
 }
 

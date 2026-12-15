@@ -97,7 +97,7 @@ func TestRunMinPatchPasses(t *testing.T) {
 	if want := "(3 of 4). Minimum: 70.0%.\n"; !strings.Contains(r.summary, want) {
 		t.Errorf("summary = %q, want it to contain %q", r.summary, want)
 	}
-	if !strings.Contains(r.stdout, "all minimums met") {
+	if !strings.Contains(r.stdout, " (all minimums met)\n") {
 		t.Errorf("stdout = %q, want the all minimums met notice", r.stdout)
 	}
 }

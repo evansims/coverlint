@@ -78,7 +78,7 @@ if command -v sha256sum &>/dev/null; then
 elif command -v shasum &>/dev/null; then
   actual=$(shasum -a 256 "$binary" | cut -d' ' -f1)
 else
-  echo "::error::No sha256sum or shasum available — cannot verify the binary"
+  echo "::error::No sha256sum or shasum available, so the binary cannot be verified"
   exit 1
 fi
 if [[ "$actual" != "$expected" ]]; then
