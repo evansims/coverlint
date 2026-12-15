@@ -384,7 +384,7 @@ func AppendChange(stored []byte, c Change) ([]byte, error) {
 		}
 		return append(out, line...), nil
 	}
-	out := make([]byte, 0, len(stored)+len(line))
+	out := make([]byte, 0, len(stored))
 	for i, l := range lines {
 		if i == replace {
 			l = line
