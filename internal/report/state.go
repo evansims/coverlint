@@ -315,8 +315,12 @@ func (c *Change) tally(f FileChange) {
 }
 
 func tenths(p [2]int64) int64 {
-	percent := strconv.FormatFloat(float64(p[0])*100/float64(p[1]), 'f', 1, 64)
-	n, _ := strconv.ParseInt(strings.Replace(percent, ".", "", 1), 10, 64)
+	return roundTenths(float64(p[0]) * 100 / float64(p[1]))
+}
+
+func roundTenths(percent float64) int64 {
+	text := strconv.FormatFloat(percent, 'f', 1, 64)
+	n, _ := strconv.ParseInt(strings.Replace(text, ".", "", 1), 10, 64)
 	return n
 }
 
