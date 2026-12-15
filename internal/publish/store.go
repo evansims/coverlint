@@ -858,27 +858,38 @@ func (s *store) removeStale(keep []string) error {
 			}
 			continue
 		}
-		var dirs []string
-		err = fs.WalkDir(s.root.FS(), top, func(name string, d fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return err
-			case d.IsDir():
-				dirs = append(dirs, name)
-				return nil
-			case kept[name]:
-				return nil
-			}
-			return s.remove(filepath.FromSlash(name))
-		})
-		if err != nil {
+		if err := s.removeStaleIn(top, kept); err != nil {
 			return err
 		}
-		for _, dir := range slices.Backward(dirs) {
-			if s.root.Remove(filepath.FromSlash(dir)) == nil {
-				s.changed = true
+	}
+	return nil
+}
+
+func (s *store) removeStaleIn(dir string, kept map[string]bool) error {
+	f, err := s.root.Open(filepath.FromSlash(dir))
+	if err != nil {
+		return err
+	}
+	entries, err := f.ReadDir(-1)
+	_ = f.Close()
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		name := dir + "/" + e.Name()
+		switch {
+		case e.IsDir():
+			if err := s.removeStaleIn(name, kept); err != nil {
+				return err
+			}
+		case !kept[name]:
+			if err := s.remove(filepath.FromSlash(name)); err != nil {
+				return err
 			}
 		}
+	}
+	if s.root.Remove(filepath.FromSlash(dir)) == nil {
+		s.changed = true
 	}
 	return nil
 }
@@ -898,7 +909,29 @@ type reportSink struct {
 	s *store
 }
 
+var errNotReportPage = errors.New("the report tried to write outside its own pages")
+
+func reportPage(name string) bool {
+	switch name {
+	case report.HomePage, report.FilesPage, report.ChangesPage:
+		return true
+	}
+	parts := strings.Split(name, "/")
+	if len(parts) < 2 || !slices.Contains(reportDirs, parts[0]) {
+		return false
+	}
+	for _, part := range parts[1:] {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
 func (k reportSink) Exists(name string) bool {
+	if !reportPage(name) {
+		return false
+	}
 	parts := strings.Split(name, "/")
 	for i := range parts {
 		info, err := k.s.root.Lstat(filepath.Join(parts[:i+1]...))
@@ -916,6 +949,9 @@ func (k reportSink) Exists(name string) bool {
 }
 
 func (k reportSink) Write(name string, data []byte) error {
+	if !reportPage(name) {
+		return errNotReportPage
+	}
 	if err := k.clearWay(name); err != nil {
 		return err
 	}
