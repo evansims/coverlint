@@ -693,7 +693,7 @@ Add to your README:
 ![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)
 ```
 
-The badge shows the weighted score, rounded to a whole percent. Its colour follows the score before rounding: bright green from 90, green from 80, yellow-green from 70, yellow from 60, orange from 50, and red below 50.
+The badge shows the weighted score, rounded down to a whole percent, so it never shows a number the score has not reached. Its colour follows the score: bright green from 90, green from 80, yellow-green from 70, yellow from 60, orange from 50, and red below 50.
 
 For [shields.io](https://shields.io) styling, point its endpoint badge at `coverage.json`:
 
