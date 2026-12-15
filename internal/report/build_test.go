@@ -3,9 +3,13 @@ package report
 import (
 	"bytes"
 	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -613,7 +617,7 @@ func TestBuildRerun(t *testing.T) {
 	in2, _ := w.next(t, buildSHA2, buildAt.Add(time.Hour), first, 60)
 	second := mustBuild(t, in2, sink)
 
-	in3, _ := w.next(t, buildSHA2, buildAt.Add(2*time.Hour), second, 0)
+	in3, src := w.next(t, buildSHA2, buildAt.Add(2*time.Hour), second, 0)
 	in3.Comparable, in3.Before = false, nil
 	sink.writes = nil
 	res := mustBuild(t, in3, sink)
@@ -628,6 +632,12 @@ func TestBuildRerun(t *testing.T) {
 	}
 	if got := sink.wrote("tree/"); len(got) != 0 {
 		t.Errorf("a re-run of the same data rewrote %q", got)
+	}
+	if want := []string{oidOf(w.tree["go.mod"])}; !slices.Equal(src.asked(), want) {
+		t.Errorf("a re-run of the same data asked for %q, want only go.mod", src.asked())
+	}
+	if last.At != "2026-12-14T11:00:00Z" {
+		t.Errorf("re-run line at = %s, want the first run's time", last.At)
 	}
 	if pageOf(t, res, "a/one.go") != buildSHA2 || pageOf(t, res, "b/three.go") != buildSHA1 {
 		t.Errorf("page shas after a re-run: %s", res.Snapshot)
@@ -895,6 +905,32 @@ func TestBuildManyFiles(t *testing.T) {
 	}
 }
 
+var filePageGoldens = map[int]string{
+	1: "b10ce2a2eeabfb10d46fe188fb6801f7613399340ae0801d85b84d5300d742e1",
+}
+
+func TestFilePageFormat(t *testing.T) {
+	names, err := filepath.Glob(filepath.Join("testdata", "pages", "file-*.md"))
+	if err != nil || len(names) == 0 {
+		t.Fatalf("no file page golden files: %v", err)
+	}
+	slices.Sort(names)
+	h := sha256.New()
+	for _, name := range names {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fmt.Fprintf(h, "%d:%s\n%d:", len(filepath.Base(name)), filepath.Base(name), len(data)); err != nil {
+			t.Fatal(err)
+		}
+		h.Write(data)
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != filePageGoldens[pageFormat] {
+		t.Errorf("the file page changed: raise pageFormat and update this hash (%d: %q)", pageFormat, got)
+	}
+}
+
 func TestPageInputs(t *testing.T) {
 	base := func() *filePage {
 		return &filePage{
@@ -932,6 +968,11 @@ func TestPageInputs(t *testing.T) {
 	want := pageInputs(buildSite, base())
 	if want != pageInputs(buildSite, base()) || len(want) != 64 {
 		t.Fatalf("pageInputs = %q is not stable", want)
+	}
+	sameDay := base()
+	sameDay.history[0].At = "2026-12-14T23:59:59Z"
+	if pageInputs(buildSite, sameDay) != want {
+		t.Error("a history row's time of day changes the digest, though the page shows only the date")
 	}
 	other := base()
 	other.entry.Path, other.lines.Path = "elsewhere.go", "elsewhere.go"
