@@ -210,13 +210,9 @@ func historyRow(s Site, r HistoryRow) string {
 	}
 	pr, ok := pullLink(s, r.PR)
 	if !ok {
-		pr = "direct push"
+		pr = "direct push " + commitLink(s, r.SHA, md.Code)
 	}
-	sha := "unknown"
-	if commitPattern.MatchString(r.SHA) {
-		sha = md.Code(shortSHA(r.SHA))
-	}
-	return "| " + date + " | " + movementText(r.Was, r.Now) + " | " + coverage + " | " + pr + " " + sha + " |"
+	return "| " + date + " | " + movementText(r.Was, r.Now) + " | " + coverage + " | " + pr + " |"
 }
 
 func sourceLines(p FilePage) ([]string, string) {

@@ -372,6 +372,31 @@ func TestAppendChange(t *testing.T) {
 	}
 }
 
+func TestDecodeChangesDropsImpossibleValues(t *testing.T) {
+	stored := `{"sha":"` + shaA + `","score":[1,2],"files":[{"path":"a.go","was":[9,1],"now":[1,2]},{"path":"b.go","was":[-1,3],"now":[2,-3]},{"path":"c.go","was":[0,0],"now":[3,3]}],"more":-5,"up":-1,"down":-2,"added":-3,"removed":-4}` + "\n" +
+		`{"sha":"` + shaB + `","files":[],"more":7,"up":1,"down":2,"added":3,"removed":4}` + "\n"
+	changes := DecodeChanges([]byte(stored))
+	if len(changes) != 2 {
+		t.Fatalf("DecodeChanges = %+v", changes)
+	}
+	want := []FileChange{
+		{Path: "a.go", Now: pair(1, 2)},
+		{Path: "b.go"},
+		{Path: "c.go", Was: pair(0, 0), Now: pair(3, 3)},
+	}
+	if got := changes[0].Files; !reflect.DeepEqual(got, want) {
+		t.Errorf("Files = %s, want %s", show(got), show(want))
+	}
+	c := changes[0]
+	if c.More != 0 || c.Up != 0 || c.Down != 0 || c.Added != 0 || c.Removed != 0 {
+		t.Errorf("negative tallies kept: more %d up %d down %d added %d removed %d", c.More, c.Up, c.Down, c.Added, c.Removed)
+	}
+	c = changes[1]
+	if c.More != 7 || c.Up != 1 || c.Down != 2 || c.Added != 3 || c.Removed != 4 {
+		t.Errorf("valid tallies changed: more %d up %d down %d added %d removed %d", c.More, c.Up, c.Down, c.Added, c.Removed)
+	}
+}
+
 func TestNewPullRequest(t *testing.T) {
 	for _, n := range []int{0, -3} {
 		if got := NewPullRequest(n, "x"); got != nil {

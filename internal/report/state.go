@@ -408,7 +408,21 @@ func DecodeChanges(stored []byte) []Change {
 		if err := json.Unmarshal(line, &c); err != nil || c.SHA == "" {
 			continue
 		}
+		for i := range c.Files {
+			c.Files[i].Was = possiblePair(c.Files[i].Was)
+			c.Files[i].Now = possiblePair(c.Files[i].Now)
+		}
+		for _, n := range []*int{&c.More, &c.Up, &c.Down, &c.Added, &c.Removed} {
+			*n = max(*n, 0)
+		}
 		changes = append(changes, c)
 	}
 	return changes
+}
+
+func possiblePair(p *[2]int64) *[2]int64 {
+	if p == nil || p[0] < 0 || p[0] > p[1] {
+		return nil
+	}
+	return p
 }

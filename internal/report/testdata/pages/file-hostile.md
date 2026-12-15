@@ -14,7 +14,7 @@
 
 | Date | Change | Coverage | Pull request |
 | :--- | ---: | ---: | :--- |
-| 2026-12-14 | ▲ 16.7 | 50.0% | [#9 &lt;/details&gt; \| \[x\]\(javascript:alert\(1\)\) \`y\` &lt;\!-- ](https://github.com/evansims/coverlint/pull/9) `9bf3a4c` |
+| 2026-12-14 | ▲ 16.7 | 50.0% | [#9 &lt;/details&gt; \| \[x\]\(javascript:alert\(1\)\) \`y\` &lt;\!-- ](https://github.com/evansims/coverlint/pull/9) |
 
 ## Source
 
