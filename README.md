@@ -642,7 +642,7 @@ jobs:
 
 ## Code Scanning Integration
 
-With `sarif: true`, the `sarif` output holds one [SARIF](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support) result for each uncovered line, or for each uncovered block of a Go cover profile. Upload it to Code Scanning from a second job, so that the test job does not need `security-events: write`:
+With `sarif: true`, the `sarif` output holds one [SARIF](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support) result for each uncovered line, and one for each uncovered block of a Go cover profile. Upload it to Code Scanning from a second job, so that the test job does not need `security-events: write`:
 
 ```yaml
 jobs:
@@ -681,7 +681,7 @@ jobs:
 
 The output holds at most 500 results by default, taken in path order, so files that sort later are left out. Pass a number instead of `true` to set another cap, such as `sarif: 200`. The workflow above passes the SARIF between jobs as a job output, and GitHub limits a job's outputs to 1 MB, so a much higher cap can exceed it.
 
-Each result names its file as the coverage file writes it, with a leading `/` removed, and Code Scanning reads that as a path from the repository root. A Go cover profile names files by import path (`github.com/you/repo/pkg/a.go`) and some tools write absolute paths, and neither is a path from the repository root. In a run that combines a Go cover profile with another format, the output holds only the other format's uncovered lines.
+Each result names its file as the coverage file writes it, with a leading `/` removed, and Code Scanning reads that as a path from the repository root. A Go cover profile names files by import path (`github.com/you/repo/pkg/a.go`) and some tools write absolute paths, and neither is a path from the repository root.
 
 ## Coverage Badges
 
