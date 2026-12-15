@@ -17,6 +17,11 @@ output_value() {
   awk -v name="$1" 'found { print; exit } index($0, name "<<") == 1 { found = 1 }' "$2"
 }
 
+is_commit_sha() {
+  local pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
+  [[ $1 =~ $pattern ]]
+}
+
 select_record_artifact() {
   local attempt=$1 name found="" count=0
   if [[ ! $attempt =~ ^[1-9][0-9]*$ ]]; then
@@ -112,8 +117,8 @@ data_forget_token() {
 }
 
 source_fetch() {
-  local dir=$1 sha=$2 status=0 sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
-  if [[ ! $sha =~ $sha_pattern ]]; then
+  local dir=$1 sha=$2 status=0
+  if ! is_commit_sha "$sha"; then
     annotate error "The pushed commit is not a 40 or 64 character hex SHA"
     return 1
   fi
@@ -212,8 +217,8 @@ branch_exists() {
 }
 
 find_pull_request() {
-  local owner=$1 branch=$2 sha=$3 matches line number base sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
-  if [[ ! $sha =~ $sha_pattern ]]; then
+  local owner=$1 branch=$2 sha=$3 matches line number base
+  if ! is_commit_sha "$sha"; then
     annotate error "The tested commit is not a 40 or 64 character hex SHA"
     return 1
   fi
@@ -238,8 +243,8 @@ find_pull_request() {
 }
 
 find_merged_pr() {
-  local sha=$1 file=$2 merged sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
-  if [[ ! $sha =~ $sha_pattern ]]; then
+  local sha=$1 file=$2 merged
+  if ! is_commit_sha "$sha"; then
     annotate error "The pushed commit is not a 40 or 64 character hex SHA"
     return 1
   fi

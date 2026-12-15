@@ -187,6 +187,16 @@ lacks_header() {
   ! has_header "$1"
 }
 
+refused_sha() {
+  ! is_commit_sha "$1"
+}
+
+writes_no_lines() {
+  local changed
+  changed=$(git --git-dir="$1" diff --name-only "$2" "$3") || return 1
+  ! grep -q 'lines\.json$' <<< "$changed"
+}
+
 only_pull_39() {
   local changed
   changed=$(git --git-dir="$1" diff --name-only "$2" "$3")
@@ -195,6 +205,14 @@ only_pull_39() {
 
 run annotate notice $'50% done\r\nnext'
 assert "annotations escape percent signs and line breaks" [ "$err" = "::notice::50%25 done%0D%0Anext" ]
+
+long_sha=$(printf '%064d' 0 | tr 0 f)
+for sha in 0123456789abcdef0123456789abcdef01234567 "$long_sha"; do
+  assert "a ${#sha} character lower-case hex SHA is a commit SHA" is_commit_sha "$sha"
+done
+for sha in "" HEAD 0123456789ABCDEF0123456789ABCDEF01234567 0123456789abcdef0123456789abcdef0123456 0123456789abcdef0123456789abcdef012345678 "${long_sha:1}" "${long_sha}0" 0123456789abcdef0123456789abcdef0123456g $'0123456789abcdef0123456789abcdef01234567\n' "-0123456789abcdef0123456789abcdef01234567"; do
+  assert "$(printf '%q' "$sha") is not a commit SHA" refused_sha "$sha"
+done
 
 run select_record_artifact 1 < /dev/null
 assert "no record artifact prints nothing and succeeds" [ "$rc" = 0 ]
@@ -392,6 +410,13 @@ COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=htt
 assert "a pushed commit that is not a lower-case hex SHA is refused" [ "$rc" != 0 ]
 assert "a refused pushed commit reaches no git command" [ -z "$(ls -A "$fetched")" ]
 
+source_tree=$(git --git-dir="$source_remote" rev-parse "${first_source}^{tree}")
+fetched=$(mktemp -d "$work/source.XXXXXX")
+COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example run source_fetch "$fetched" "$source_tree"
+assert "fetching the id of a tree that is not a commit fails" [ "$rc" != 0 ]
+assert "a tree that is not a commit is refused after it is fetched" git -C "$fetched" cat-file -e "$source_tree"
+assert "a fetched tree that is not a commit removes the auth header" lacks_header "$fetched"
+
 data_left=$(mktemp -d "$work/data.XXXXXX")
 source_left=$(mktemp -d "$work/source.XXXXXX")
 COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example origin_init "$data_left" > /dev/null
@@ -450,10 +475,12 @@ assert "a second reported push adds a change line" [ "$(remote_show "$reported" 
 before=$(remote_head "$reported")
 dir=$(new_checkout "$reported")
 use_fixture pull-request
+export COVERLINT_LINES="$here/testdata/report/coverlint-lines.json"
 run publish_report "$dir"
 pr_data=$out
 assert "a pull request run with the report on succeeds" [ "$rc" = 0 ]
 assert "a pull request run with the report on writes nothing but its chart" only_pull_39 "$reported" "$before" "$(remote_head "$reported")"
+assert "a pull request run with line data writes no lines.json" writes_no_lines "$reported" "$before" "$(remote_head "$reported")"
 COVERLINT_REPORT=true GITHUB_SERVER_URL=https://github.example COVERLINT_DATA_DIR=$dir COVERLINT_DATA_SHA=$pr_data COVERLINT_RUN_ID=1 run "$COVERLINT_BINARY" publish comment
 assert "a pull request comment with the report on links the report" contains "$(cat "$COVERLINT_OUT_DIR/comment.md" 2> /dev/null)" "[Coverage report]("
 
