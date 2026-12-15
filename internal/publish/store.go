@@ -404,7 +404,16 @@ func (s *store) pruneClosed() error {
 }
 
 func (s *store) pruneBranches() {
-	if !slices.Contains(s.in.Branches, s.in.DefaultBranch) {
+	listed := make(map[string]bool, len(s.in.Branches))
+	live := make(map[string][]string, len(s.in.Branches))
+	for _, branch := range s.in.Branches {
+		listed[branch] = true
+		if encoded, err := EncodeBranch(branch); err == nil {
+			key := strings.ToLower(encoded)
+			live[key] = append(live[key], encoded)
+		}
+	}
+	if !listed[s.in.DefaultBranch] {
 		s.warnings = append(s.warnings, "The branch list does not include the default branch, so coverage data of deleted branches was kept")
 		return
 	}
@@ -416,7 +425,7 @@ func (s *store) pruneBranches() {
 			continue
 		}
 		name, err := DecodeBranch(e.Name())
-		if err != nil || name == s.in.DefaultBranch || slices.Contains(s.in.Branches, name) || s.sameAsLiveBranch(e.Name()) {
+		if err != nil || name == s.in.DefaultBranch || listed[name] || s.sameAsLiveBranch(e.Name(), live[strings.ToLower(e.Name())]) {
 			continue
 		}
 		deleted, err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles)
@@ -438,12 +447,8 @@ func (s *store) pruneBranches() {
 	}
 }
 
-func (s *store) sameAsLiveBranch(dir string) bool {
-	for _, branch := range s.in.Branches {
-		live, err := EncodeBranch(branch)
-		if err != nil || !strings.EqualFold(live, dir) {
-			continue
-		}
+func (s *store) sameAsLiveBranch(dir string, candidates []string) bool {
+	for _, live := range candidates {
 		a, errA := s.root.Stat(filepath.Join("branches", dir))
 		b, errB := s.root.Stat(filepath.Join("branches", live))
 		if errA == nil && errB == nil && os.SameFile(a, b) {
