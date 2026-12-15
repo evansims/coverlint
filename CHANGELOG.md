@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
 ### Added
 
 - The `report` input of the publish action writes a coverage report for the default branch to the data branch on each push to it: a home page with coverage, each metric, the minimums, trend charts, directories, the files with the most uncovered lines and the latest pushes, a page for every directory and measured file, a list of every file, and a list of pushes. A file's page shows its uncovered lines, its last 20 changes and its source coloured by coverage.
@@ -166,7 +168,8 @@ Versions 1.2.0 to 1.2.3 were never published.
 - Prebuilt binaries cover Linux and macOS on x64 and arm64 and Windows on x64, and the action checks the download against the release's `checksums.txt` before running it.
 - Coverlint reads only reports inside the working directory and up to 50 MB, rejects XML with entity declarations, and sanitizes report text before it reaches annotations, outputs and the job summary.
 
-[unreleased]: https://github.com/evansims/coverlint/compare/v1.5.0...HEAD
+[unreleased]: https://github.com/evansims/coverlint/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/evansims/coverlint/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/evansims/coverlint/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/evansims/coverlint/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/evansims/coverlint/compare/v1.4.1...v1.4.2
