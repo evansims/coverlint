@@ -37,9 +37,11 @@ When a target fails, Go writes the input to the package's `testdata/fuzz` direct
 - `internal/record` defines the run record and its strict decoder.
 - `internal/lines` defines the line data file, the run's coverage line by line, and its strict decoder.
 - `internal/strictjson` holds the strict JSON decoding the record and the line data share: a size cap, valid UTF-8, no unknown fields or trailing data, and errors that never echo the input.
-- `internal/publish` reads the `workflow_run` event, updates the data branch, and renders the pull request comment and job summary.
-- `internal/chart` renders the coverage trend chart as SVG and its text-only alternative.
-- `internal/md` writes text as a Markdown code span that is safe in a table cell.
+- `internal/publish` reads the `workflow_run` event, updates the data branch, renders the pull request comment and job summary, and writes the coverage report to the data branch.
+- `internal/report` maps the paths in a coverage file to the repository's paths, keeps the state each push to the default branch compares against, renders the report's pages, and decides which pages to rewrite.
+- `internal/source` reads a commit's file list and file contents through git plumbing (`git ls-tree` and `git cat-file`), without a checkout.
+- `internal/chart` renders the pull request's coverage trend chart and the report's longer trend charts as SVG, each with its text-only alternative.
+- `internal/md` escapes running text for Markdown and writes text as a code span, either safe in a table cell or for use outside tables.
 - `testdata/<format>` holds sample reports for the parser tests.
 - `testdata/projects` holds small real projects. The Integration Tests workflow generates coverage from each with its own toolchain and checks the result.
 - `action.yml` is the composite action. It installs the release binary, fetches the pull request diff when `min-patch` or `record` needs it, runs the binary, and uploads the record.
