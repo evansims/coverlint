@@ -2,6 +2,12 @@ package coverage
 
 import "fmt"
 
+const gateTolerance = 1e-9
+
+func belowMinimum(actual, minimum float64) bool {
+	return actual < minimum-gateTolerance
+}
+
 // CheckResult holds the outcome of threshold checking for a single entry.
 type CheckResult struct {
 	Passed     bool
@@ -36,7 +42,7 @@ func CheckThresholds(result *CoverageResult, threshold *Threshold) CheckResult {
 
 	// Check min-coverage against the weighted score
 	if threshold.MinCoverage != nil {
-		if cr.Score < *threshold.MinCoverage {
+		if belowMinimum(cr.Score, *threshold.MinCoverage) {
 			cr.Violations = append(cr.Violations, Violation{
 				Entry:    "coverage",
 				Metric:   "score",
@@ -60,7 +66,7 @@ func checkMetric(cr *CheckResult, entry, metric string, m *Metric, threshold *fl
 	}
 
 	pct := m.Pct()
-	if pct < *threshold {
+	if belowMinimum(pct, *threshold) {
 		cr.Violations = append(cr.Violations, Violation{
 			Entry:    entry,
 			Metric:   metric,

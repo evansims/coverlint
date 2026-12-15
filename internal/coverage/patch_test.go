@@ -135,6 +135,8 @@ func TestPatchViolation(t *testing.T) {
 		{"exactly at the minimum", 29, 50, 58, 58, false},
 		{"rounds up to the minimum", 1999, 2000, 100, 100, true},
 		{"below the minimum", 3, 4, 75, 80, true},
+		{"a rounding error below the minimum", 9, 10, 90, 90.00000000000001, false},
+		{"0.01 below the minimum", 9, 10, 90, 90.01, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
