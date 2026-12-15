@@ -71,18 +71,35 @@ func TestBuildLinesGo(t *testing.T) {
 	}
 }
 
-func TestBuildLinesGoLineOutOfRange(t *testing.T) {
-	combined := &CoverageResult{BlockDetails: map[string]map[string]*BlockEntry{
-		"m/a.go": goBlocks(map[string]int64{"9223372036854775807.1,9223372036854775807.2": 1}),
-	}}
+func TestBuildLinesOutOfRange(t *testing.T) {
+	combined := &CoverageResult{
+		FileDetails: map[string]*FileLineDetail{
+			"src/a.ts":    {Lines: map[int]int64{-3: 1, 0: 4, 2: 1, 3: 0, 10_000_000: 2, 10_000_001: 5}},
+			"src/gone.ts": {Lines: map[int]int64{0: 1, 10_000_001: 1}},
+		},
+		BlockDetails: map[string]map[string]*BlockEntry{
+			"m/a.go": goBlocks(map[string]int64{
+				"-4.1,2.5":              3,
+				"4.1,4.2":               0,
+				"9999999.1,10000005.2":  1,
+				"10000001.1,10000002.1": 5,
+				"9223372036854775806.1,9223372036854775807.2": 1,
+			}),
+			"m/gone.go": goBlocks(map[string]int64{"0.1,0.5": 1, "10000001.1,10000003.1": 1}),
+		},
+	}
 
 	got := buildLines(&Input{}, combined)
 
-	if got == nil {
-		t.Fatal("buildLines() = nil, want data that fails validation")
+	want := &lines.Data{Schema: lines.Schema, Files: []lines.File{
+		{Path: "m/a.go", Kind: lines.KindGo, Counts: true, Lines: [][3]int64{{1, 2, 3}, {4, 4, 0}, {9_999_999, 10_000_000, 1}}},
+		{Path: "src/a.ts", Kind: lines.KindLines, Counts: true, Lines: [][3]int64{{2, 2, 1}, {3, 3, 0}, {10_000_000, 10_000_000, 2}}},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("buildLines() = %+v, want %+v", got, want)
 	}
-	if err := got.Validate(); err == nil {
-		t.Errorf("Validate() = nil for %+v, want an error", got.Files)
+	if err := got.Validate(); err != nil {
+		t.Errorf("Validate() = %v, want nil", err)
 	}
 }
 

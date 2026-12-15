@@ -73,6 +73,18 @@ func TestDecodeTooLargeIsTheGivenError(t *testing.T) {
 	}
 }
 
+func TestDecodeTooLargeWithoutTheGivenError(t *testing.T) {
+	bare := Decoder{Prefix: "thing", MaxBytes: 4}
+	v := target{Name: "untouched"}
+	data, err := bare.Decode(strings.NewReader(`{"name": "x"}`), &v)
+	if err == nil || err.Error() != "thing: larger than 4 bytes" {
+		t.Fatalf("Decode = %v, want %q", err, "thing: larger than 4 bytes")
+	}
+	if data != nil || v.Name != "untouched" {
+		t.Errorf("Decode returned %q and set %+v alongside the error", data, v)
+	}
+}
+
 func TestDecodeReadError(t *testing.T) {
 	_, err := dec.Decode(iotest.ErrReader(iotest.ErrTimeout), &target{})
 	if !errors.Is(err, iotest.ErrTimeout) || !strings.HasPrefix(err.Error(), "thing: ") {
