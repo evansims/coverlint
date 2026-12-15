@@ -27,5 +27,7 @@ jobs:
           go-version-file: go.mod
       - run: go build -o coverlint-bin ./cmd/coverlint
       - uses: ./publish
+        with:
+          report: true
         env:
           COVERLINT_TEST_BINARY: ${{ github.workspace }}/coverlint-bin
