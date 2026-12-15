@@ -6,6 +6,7 @@ One row per recorded push to `main`, newest first. Change is against the push be
 
 | Date (UTC) | Pull request | Coverage after | Change | Files moved |
 | :--- | :--- | ---: | ---: | :--- |
+| 2026-12-15 20:33 | [#59 docs: audit the README for v1.6.0](https://github.com/evansims/coverlint/pull/59) | 98.1% | no change |  |
 | 2026-12-15 20:25 | [#58 feat\(publish\): branch badges and pruning of deleted branches](https://github.com/evansims/coverlint/pull/58) | 98.1% | no change | 1 up: [internal/publish/store.go](tree/internal/publish/store.go.md) ▲ 0.5, [internal/publish/main.go](tree/internal/publish/main.go.md) no change |
 | 2026-12-15 15:43 | [#57 feat: write a coverage report to the data branch](https://github.com/evansims/coverlint/pull/57) | 98.1% | ▲ 0.1 |  |
 
