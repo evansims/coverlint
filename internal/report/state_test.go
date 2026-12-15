@@ -37,14 +37,14 @@ func TestSnapshotRoundTrip(t *testing.T) {
 		{Path: strp("a.go"), ReportPath: "example.com/m/a.go", Kind: "go", Line: pair(9, 10), Page: &PageState{SHA: shaB, Inputs: "sha256:x"}},
 		{Path: strp("b.txt"), ReportPath: "b.txt", Kind: "lines", Line: pair(0, 0)},
 	}}
-	order := []string{"z.go", "report:gen/out.go", "a.go", "b.txt"}
+	order := []string{"z.go", "\x00gen/out.go", "a.go", "b.txt"}
 	data := s.Encode()
 	got := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 	want := []string{
 		`{"schema":1,"sha":"` + shaA + `","at":"2026-12-14T22:55:01Z","files":[`,
+		`{"path":null,"report_path":"gen/out.go","line":null},`,
 		`{"path":"a.go","report_path":"example.com/m/a.go","kind":"go","line":[9,10],"page":{"sha":"` + shaB + `","inputs":"sha256:x"}},`,
 		`{"path":"b.txt","report_path":"b.txt","kind":"lines","line":[0,0]},`,
-		`{"path":null,"report_path":"gen/out.go","line":null},`,
 		`{"path":"z.go","report_path":"example.com/m/z.go","kind":"go","line":[1,2]}`,
 		"]}",
 	}
@@ -66,7 +66,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	if !bytes.Equal(decoded.Encode(), data) {
 		t.Errorf("DecodeSnapshot(Encode) re-encodes as\n%s", decoded.Encode())
 	}
-	if len(decoded.Files) != 4 || *decoded.Files[0].Path != "a.go" || decoded.Files[2].Path != nil || decoded.Files[2].Line != nil {
+	if len(decoded.Files) != 4 || decoded.Files[0].Path != nil || decoded.Files[0].Line != nil || *decoded.Files[1].Path != "a.go" {
 		t.Errorf("DecodeSnapshot = %+v", decoded.Files)
 	}
 
@@ -91,6 +91,8 @@ func TestDecodeSnapshotRejects(t *testing.T) {
 		{"unknown field", `{"schema":1,"sha":"` + shaA + `","at":"","files":[],"s3cr3t-value":1}`},
 		{"short sha", `{"schema":1,"sha":"abc","at":"","files":[]}`},
 		{"upper sha", `{"schema":1,"sha":"` + strings.ToUpper(shaA) + `","at":"","files":[]}`},
+		{"bad at", `{"schema":1,"sha":"` + shaA + `","at":"s3cr3t-value","files":[]}`},
+		{"empty at", `{"schema":1,"sha":"` + shaA + `","at":"","files":[]}`},
 		{"secret sha", `{"schema":1,"sha":"s3cr3t-value","at":"","files":[]}`},
 		{"no path", head + `{"path":null,"report_path":"","line":null}]}`},
 		{"empty path", head + `{"path":"","report_path":"a.go","line":null}]}`},
@@ -122,7 +124,7 @@ func TestDecodeSnapshotRejects(t *testing.T) {
 	if _, err := DecodeSnapshot(bytes.Repeat([]byte(" "), MaxSnapshotBytes+1)); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("DecodeSnapshot of an oversized file = %v", err)
 	}
-	if _, err := DecodeSnapshot([]byte(`{"schema":1,"sha":"` + strings.Repeat("a", 64) + `","at":"","files":[]}`)); err != nil {
+	if _, err := DecodeSnapshot([]byte(`{"schema":1,"sha":"` + strings.Repeat("a", 64) + `","at":"2026-12-14T22:55:01Z","files":[]}`)); err != nil {
 		t.Errorf("DecodeSnapshot of a SHA-256 commit: %v", err)
 	}
 }
@@ -213,8 +215,29 @@ func TestNewChangeIdentity(t *testing.T) {
 	if string(line) != `{"path":"gen/x.go","unmatched":true,"was":[1,2],"now":[2,2]}` {
 		t.Errorf("unmatched file encodes as %s", line)
 	}
-	if got := previous.Files[1].ID(); got != "report:gen/x.go" {
+	if got := previous.Files[1].ID(); got != "\x00gen/x.go" {
 		t.Errorf("ID of an unmatched file = %q", got)
+	}
+}
+
+func TestIDKeepsUnmatchedApart(t *testing.T) {
+	repo := SnapshotFile{Path: strp("report:a.go"), ReportPath: "example.com/m/report:a.go", Kind: "go", Line: pair(1, 2)}
+	loose := unmatched("a.go", pair(2, 2))
+	if repo.ID() == loose.ID() {
+		t.Fatalf("a repository path and an unmatched report path share the ID %q", repo.ID())
+	}
+	s := &Snapshot{Schema: 1, SHA: shaA, At: "2026-12-14T22:55:01Z", Files: []SnapshotFile{repo, loose}}
+	decoded, err := DecodeSnapshot(s.Encode())
+	if err != nil {
+		t.Fatalf("DecodeSnapshot: %v", err)
+	}
+	want := []SnapshotFile{loose, repo}
+	if !reflect.DeepEqual(decoded.Files, want) || decoded.SHA != s.SHA || decoded.At != s.At || decoded.Schema != 1 {
+		t.Errorf("DecodeSnapshot = %+v, want files %+v", decoded, want)
+	}
+	c := NewChange(ChangeInput{Previous: &Snapshot{Files: []SnapshotFile{repo}}, Current: []SnapshotFile{repo, loose}})
+	if wantFiles := []FileChange{{Path: "a.go", Unmatched: true, Now: pair(2, 2)}}; !reflect.DeepEqual(c.Files, wantFiles) {
+		t.Errorf("Files = %s, want %s", show(c.Files), show(wantFiles))
 	}
 }
 

@@ -22,7 +22,7 @@ const (
 	MaxSnapshotBytes = 64 << 20
 	MaxChangeFiles   = 2000
 	maxTitleRunes    = 200
-	unmatchedPrefix  = "report:"
+	unmatchedPrefix  = "\x00"
 )
 
 type Snapshot struct {
@@ -156,6 +156,9 @@ func (s *Snapshot) validate() error {
 	}
 	if !commitPattern.MatchString(s.SHA) {
 		return errors.New("sha is not a commit id")
+	}
+	if _, err := time.Parse(time.RFC3339, s.At); err != nil {
+		return errors.New("at is not an RFC 3339 time")
 	}
 	seen := make(map[string]struct{}, len(s.Files))
 	for i, f := range s.Files {
