@@ -464,13 +464,7 @@ Charts are on by default. `charts: false` gives a text-only comment and stores n
 
 ### The Coverage Report
 
-Set `report: true` on the publish step to write a coverage report for your default branch to the data branch:
-
-```yaml
-- uses: evansims/coverlint/publish@v1
-  with:
-    report: true
-```
+`report: true` on the publish step, as in the [workflow above](#coverage-insights), writes a coverage report for your default branch to the data branch.
 
 Each push to the default branch updates the report. Once a report exists, the pull request comment's footer and the job summary of each push run link to its home page, which you open on GitHub at `https://github.com/OWNER/REPO/blob/coverlint/README.md`.
 
