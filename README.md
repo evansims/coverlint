@@ -55,75 +55,6 @@ Coverlint can also:
 - [show uncovered lines in Code Scanning](#code-scanning-integration)
 - [combine several languages](#monorepo) into one result
 
-## Why Coverlint
-
-- **Nothing to sign up for.** Coverlint is one step in your workflow. It reads the coverage file your tests already write, and the file stays on the runner. With `record: true`, the totals and per-line results taken from it are uploaded as a workflow artifact of your repository.
-- **No token to manage.** By default no step of the action is given a token or a secret. With `min-patch` set or `record: true`, the action sends the job's `GITHUB_TOKEN` in one request on pull request runs, which fetches the pull request's diff and needs only [read permissions](#changed-lines). The check therefore works on pull requests from forks and from Dependabot, where repository secrets are not available.
-- **One step for every language.** The same step reads each [supported format](#supported-formats) and can [merge several reports](#monorepo) into one result.
-- **No container and no language runtime.** The action downloads one static binary for the runner's platform. The runner needs `bash`, `curl`, and `sha256sum` or `shasum`, which GitHub-hosted runners include.
-- **A pin that covers the binary.** A [commit SHA pin](#pinning) also fixes the SHA-256 of the binary the action downloads. Releases carry SLSA Build Level 3 provenance and can be [verified independently](#verifying-releases).
-
-### Coverlint or a Hosted Coverage Service
-
-Codecov and Coveralls are hosted services. Coverlint is an alternative for teams that want a coverage gate without one.
-
-|                                | Coverlint                                                                                                                       | Hosted service                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Account with a third party     | None                                                                                                                            | Required                                                                   |
-| Where your coverage file goes  | Stays on the runner                                                                                                             | Uploaded to the service                                                    |
-| Credentials                    | None for the check. The workflow's `GITHUB_TOKEN` for [`min-patch`](#changed-lines) and [Coverage Insights](#coverage-insights) | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
-| History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push                                           | Hosted dashboards and trend charts                                         |
-| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service                                                      |
-| Browsable report               | Markdown pages on the data branch with each file's source marked by coverage, from the [publish action](#the-coverage-report)   | Hosted pages with each file's source                                       |
-| Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                                                            | A service feature, such as Codecov's patch coverage                        |
-
-A hosted service is the better choice when you want one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, a pull request comment, and a coverage report without adding a vendor to your pipeline.
-
-### Migrating from Codecov or Coveralls
-
-Keep the step that writes your coverage file and replace the upload step. For example, from Codecov:
-
-```yaml
-- uses: codecov/codecov-action@v7
-  with:
-    files: ./coverage.xml
-    token: ${{ secrets.CODECOV_TOKEN }}
-```
-
-or from Coveralls:
-
-```yaml
-- uses: coverallsapp/github-action@v2
-```
-
-to Coverlint:
-
-```yaml
-- uses: evansims/coverlint@v1
-  with:
-    format: cobertura
-    path: coverage.xml
-    min-line: 80
-```
-
-- Hosted services report a line-based percentage, so `min-line` is the closest match. `min-coverage` is Coverlint's [weighted score](#coverage-score) across line, branch, and function coverage.
-- A target you set in the service's configuration becomes `min-line` or `min-coverage`. An allowed drop becomes `min-delta` with a [baseline](#baseline--regression-detection). `min-delta` compares the weighted score, so set `weight-branch: 0` and `weight-function: 0` to measure the drop in line coverage alone.
-- The service's pull request comment and history move to [Coverage Insights](#coverage-insights), which also keeps the badge and the baseline up to date.
-- A README badge moves to [Coverage Badges](#coverage-badges).
-- Afterwards you can delete the upload token from your repository secrets.
-
-## Supported Formats
-
-| Format           | `format`    | Metrics                                                      | Written by                                           |
-| ---------------- | ----------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| LCOV             | `lcov`      | line, branch, function                                       | `cargo llvm-cov`, `c8`, `istanbul`, `jest`, `vitest` |
-| Go cover profile | `gocover`   | line, counted in statements                                  | `go test -coverprofile`                              |
-| Cobertura XML    | `cobertura` | line, branch, function                                       | `pytest-cov`, `istanbul`, `cargo tarpaulin`          |
-| Clover XML       | `clover`    | line (statements), branch (conditionals), function (methods) | `phpunit`                                            |
-| JaCoCo XML       | `jacoco`    | line, branch, function (methods)                             | Gradle and Maven JaCoCo plugins                      |
-
-A metric counts only when the file has data for it. An XML file that declares entities is rejected.
-
 ## Usage
 
 Add Coverlint after your test step. With no inputs it [finds your coverage file and detects its format](#auto-detection-and-discovery), then reports coverage without enforcing a minimum:
@@ -238,6 +169,75 @@ jacocoTestReport {
 ```
 
 </details>
+
+## Why Coverlint
+
+- **Nothing to sign up for.** Coverlint is one step in your workflow. It reads the coverage file your tests already write, and the file stays on the runner. With `record: true`, the totals and per-line results taken from it are uploaded as a workflow artifact of your repository.
+- **No token to manage.** By default no step of the action is given a token or a secret. With `min-patch` set or `record: true`, the action sends the job's `GITHUB_TOKEN` in one request on pull request runs, which fetches the pull request's diff and needs only [read permissions](#changed-lines). The check therefore works on pull requests from forks and from Dependabot, where repository secrets are not available.
+- **One step for every language.** The same step reads each [supported format](#supported-formats) and can [merge several reports](#monorepo) into one result.
+- **No container and no language runtime.** The action downloads one static binary for the runner's platform. The runner needs `bash`, `curl`, and `sha256sum` or `shasum`, which GitHub-hosted runners include.
+- **A pin that covers the binary.** A [commit SHA pin](#pinning) also fixes the SHA-256 of the binary the action downloads. Releases carry SLSA Build Level 3 provenance and can be [verified independently](#verifying-releases).
+
+### Coverlint or a Hosted Coverage Service
+
+Codecov and Coveralls are hosted services. Coverlint is an alternative for teams that want a coverage gate without one.
+
+|                                | Coverlint                                                                                                                       | Hosted service                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Account with a third party     | None                                                                                                                            | Required                                                                   |
+| Where your coverage file goes  | Stays on the runner                                                                                                             | Uploaded to the service                                                    |
+| Credentials                    | None for the check. The workflow's `GITHUB_TOKEN` for [`min-patch`](#changed-lines) and [Coverage Insights](#coverage-insights) | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
+| History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push                                           | Hosted dashboards and trend charts                                         |
+| Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service                                                      |
+| Browsable report               | Markdown pages on the data branch with each file's source marked by coverage, from the [publish action](#the-coverage-report)   | Hosted pages with each file's source                                       |
+| Changed-line coverage          | [`min-patch`](#changed-lines) gates the lines a pull request changes                                                            | A service feature, such as Codecov's patch coverage                        |
+
+A hosted service is the better choice when you want one dashboard across several CI providers. Coverlint is the better choice when you want a threshold, a summary, a badge, a pull request comment, and a coverage report without adding a vendor to your pipeline.
+
+### Migrating from Codecov or Coveralls
+
+Keep the step that writes your coverage file and replace the upload step. For example, from Codecov:
+
+```yaml
+- uses: codecov/codecov-action@v7
+  with:
+    files: ./coverage.xml
+    token: ${{ secrets.CODECOV_TOKEN }}
+```
+
+or from Coveralls:
+
+```yaml
+- uses: coverallsapp/github-action@v2
+```
+
+to Coverlint:
+
+```yaml
+- uses: evansims/coverlint@v1
+  with:
+    format: cobertura
+    path: coverage.xml
+    min-line: 80
+```
+
+- Hosted services report a line-based percentage, so `min-line` is the closest match. `min-coverage` is Coverlint's [weighted score](#coverage-score) across line, branch, and function coverage.
+- A target you set in the service's configuration becomes `min-line` or `min-coverage`. An allowed drop becomes `min-delta` with a [baseline](#baseline--regression-detection). `min-delta` compares the weighted score, so set `weight-branch: 0` and `weight-function: 0` to measure the drop in line coverage alone.
+- The service's pull request comment and history move to [Coverage Insights](#coverage-insights), which also keeps the badge and the baseline up to date.
+- A README badge moves to [Coverage Badges](#coverage-badges).
+- Afterwards you can delete the upload token from your repository secrets.
+
+## Supported Formats
+
+| Format           | `format`    | Metrics                                                      | Written by                                           |
+| ---------------- | ----------- | ------------------------------------------------------------ | ---------------------------------------------------- |
+| LCOV             | `lcov`      | line, branch, function                                       | `cargo llvm-cov`, `c8`, `istanbul`, `jest`, `vitest` |
+| Go cover profile | `gocover`   | line, counted in statements                                  | `go test -coverprofile`                              |
+| Cobertura XML    | `cobertura` | line, branch, function                                       | `pytest-cov`, `istanbul`, `cargo tarpaulin`          |
+| Clover XML       | `clover`    | line (statements), branch (conditionals), function (methods) | `phpunit`                                            |
+| JaCoCo XML       | `jacoco`    | line, branch, function (methods)                             | Gradle and Maven JaCoCo plugins                      |
+
+A metric counts only when the file has data for it. An XML file that declares entities is rejected.
 
 ## Thresholds
 
