@@ -345,7 +345,7 @@ When the checked-out commit is neither, or GitHub does not return the diff (it m
 
 ## Coverage Insights
 
-Coverlint can keep coverage history in your own repository and post one comment on each pull request with its coverage, a trend chart, and the changed lines that tests miss. It can also write a [coverage report](#the-coverage-report) that you browse on GitHub. It takes two workflows: your test workflow records each run, and a second workflow publishes it. No data leaves your repository.
+Coverlint can keep coverage history in your own repository and post one comment on each pull request with its coverage, a trend chart, and the changed lines that tests miss. It can also write a [coverage report](#the-coverage-report) that you browse on GitHub. It takes two workflows: your test workflow records each run, and a second workflow publishes it. Because the second workflow holds the write permissions, the comment also works on pull requests from forks and from Dependabot. No data leaves your repository.
 
 In your test workflow, set `record: true` on the Coverlint step:
 
@@ -399,7 +399,9 @@ The publish job needs three permissions:
 
 The concurrency group stops two publish runs from pushing the data branch at the same time or out of order, and `queue: max` keeps up to 100 waiting runs instead of cancelling them. `timeout-minutes: 5` ends a stuck run, which would otherwise hold the queue and every publish run waiting in it. A large repository with the report on may need a longer `timeout-minutes`.
 
-If your organization allows only selected actions, the publish action also needs `actions/download-artifact`.
+If your organization allows only selected actions, allow `actions/upload-artifact` for the test job, as [Usage](#usage) explains, and `actions/download-artifact` for the publish job.
+
+Before the first run:
 
 - A ruleset or branch protection that covers the data branch must let GitHub Actions push to it. Otherwise the publish job fails and says so.
 - The `workflow_run` workflow starts working once it is on your default branch, so it does not run for the pull request that adds it.
@@ -436,11 +438,11 @@ Everything is stored on a data branch, `coverlint` by default, which the publish
 
 The report's pages and charts, `lines.json`, `report.json`, and `changes.jsonl` are written only while `report` is on. `history.jsonl` and `changes.jsonl` grow by one line per push and are not trimmed.
 
-When a push to the default branch cannot list the repository's branches, the run warns and keeps the data of deleted branches for a later push to remove.
+When a push to the default branch cannot list the repository's branches, the run warns and keeps the data of deleted branches for a later push to remove. A branch that is deleted and created again, or renamed, starts a new history once its old data has been removed. Removed files stay in the data branch's git history.
 
 A branch's directory is its name with ASCII letters, digits, `-`, and `_` kept, a `.` kept unless it is first, last, or follows another `.`, and every other byte written as `~` and two uppercase hex digits, so `release/1.x` is stored under `branches/release~2F1.x/`. A push to a branch whose directory name would be longer than 200 bytes records nothing, and the run warns.
 
-The badge URLs in [Coverage Badges](#coverage-badges) read the root `coverage.svg` and `coverage.json`, and the baseline URL in [Baseline & Regression Detection](#baseline--regression-detection) reads `coverage-baseline.json`, so they work with the publish action unchanged.
+The root badge URLs in [Coverage Badges](#coverage-badges) read the root `coverage.svg` and `coverage.json`, and the baseline URL in [Baseline & Regression Detection](#baseline--regression-detection) reads `coverage-baseline.json`, so they work with the publish action unchanged.
 
 ### The Pull Request Comment
 
@@ -566,7 +568,7 @@ With `path` omitted, Coverlint looks for the files below under `working-director
 
 Pass an earlier run's `baseline` output as the `baseline` input and set `min-delta` to the lowest change in score you accept: `0` fails on any drop, and `-2` allows a drop of up to 2 points. Both inputs are needed. `baseline` alone compares nothing. With `min-delta` alone, or with a baseline that is not valid JSON, the step warns and skips the comparison, which is what happens on the first run, before a baseline is stored.
 
-The workflow below stores the `baseline` output on the `coverlint` branch after each push to `main`, and loads it before each run. The same job writes the files for [Coverage Badges](#coverage-badges):
+The workflow stores the `baseline` output on the `coverlint` branch after each push to `main` whose test job passes, and loads it before each run. Its `update-data` job also writes the files for [Coverage Badges](#coverage-badges):
 
 ```yaml
 on:
@@ -690,7 +692,7 @@ Each result names its file as the coverage file writes it, with a leading `/` re
 
 ## Coverage Badges
 
-[Coverage Insights](#coverage-insights) maintains `coverage.svg` and `coverage.json` on its data branch. Without the publish action, the `update-data` job in [Baseline & Regression Detection](#baseline--regression-detection) writes them on each push to `main`.
+[Coverage Insights](#coverage-insights) maintains `coverage.svg` and `coverage.json` on its data branch. Without the publish action, the `update-data` job in [Baseline & Regression Detection](#baseline--regression-detection) writes them on each push to `main` whose test job passes.
 
 Add to your README:
 
@@ -698,7 +700,7 @@ Add to your README:
 ![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)
 ```
 
-The badge shows the weighted score, rounded to a whole percent. It is bright green from 90, green from 80, yellow-green from 70, yellow from 60, orange from 50, and red below 50.
+The badge shows the weighted score, rounded to a whole percent. Its colour follows the score before rounding: bright green from 90, green from 80, yellow-green from 70, yellow from 60, orange from 50, and red below 50.
 
 For [shields.io](https://shields.io) styling, point its endpoint badge at `coverage.json`:
 
@@ -724,7 +726,7 @@ With shields.io styling:
 ![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/coverlint/branches/release~2F1.x/coverage.json)
 ```
 
-A branch with no push that passed its checks has no badge, and a deleted branch's badge is removed with its other data on the next push to the default branch. Branch badges need the publish action at v1.6.0 or later and a test workflow with `record: true` that runs on pushes to that branch. The `update-data` job in [Baseline & Regression Detection](#baseline--regression-detection) writes only the root badge.
+A deleted branch's badge is removed with its other data on the next push to the default branch. Branch badges need the publish action at v1.6.0 or later and a test workflow with `record: true` that runs on pushes to that branch. The `update-data` job in [Baseline & Regression Detection](#baseline--regression-detection) writes only the root badge.
 
 ## Inputs
 
@@ -820,7 +822,7 @@ The examples in this README use `@v1` for brevity. To pin the current release:
 - uses: evansims/coverlint/publish@77bf360b1e0e5d7b99d774caf7bea557e04926f1 # v1.5.0
 ```
 
-A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. Each version tag belongs to an [immutable release](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) and cannot be moved. `v1` is moved at each release.
+A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. Each version tag belongs to an [immutable release](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) and cannot be moved.
 
 ## Verifying Releases
 
