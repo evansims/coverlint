@@ -18,6 +18,7 @@ const (
 	MaxFileRows   = 3000
 	MaxChangeRows = 1000
 	MaxUnmatched  = 100
+	MaxPageName   = 200
 	HomeFiles     = 10
 	HomeChanges   = 5
 	HomePage      = "README.md"
@@ -85,6 +86,9 @@ func PagePaths(files []string) map[string]string {
 	var clashed []string
 	for _, f := range sorted {
 		page := "tree/" + f + ".md"
+		if !pageNameFits(page) {
+			continue
+		}
 		if key := strings.ToLower(page); !taken[key] {
 			taken[key] = true
 			pages[f] = page
@@ -97,10 +101,17 @@ func PagePaths(files []string) map[string]string {
 		for taken[strings.ToLower(stem+".md")] {
 			stem += "~"
 		}
+		if !pageNameFits(stem + ".md") {
+			continue
+		}
 		taken[strings.ToLower(stem+".md")] = true
 		pages[f] = stem + ".md"
 	}
 	return pages
+}
+
+func pageNameFits(page string) bool {
+	return len(page)-strings.LastIndexByte(page, '/')-1 <= MaxPageName
 }
 
 func RenderHome(h Home) []byte {
