@@ -104,10 +104,9 @@ type SARIFRegion struct {
 }
 
 // GenerateSARIF creates a SARIF 2.1.0 document from coverage data.
-// For line-based formats (fileDetails != nil), it emits one result per uncovered line.
-// For block-based formats (blockDetails != nil), it emits one result per uncovered block.
-// Results are capped at maxResults and sorted for deterministic output.
-func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[string]map[string]*BlockEntry, maxResults int) SARIFDocument {
+// It emits one result per uncovered line in fileDetails and one result per uncovered block in blockDetails.
+// Results are sorted by path, then start line, then line results before block results, and then capped at maxResults.
+func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[string]map[string]*BlockEntry, maxResults int, toolVersion string) SARIFDocument {
 	rules := []SARIFRule{
 		{
 			ID:               "coverage/uncovered-line",
@@ -124,10 +123,23 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 	var results []SARIFResult
 
 	if fileDetails != nil {
-		results = generateLineResults(fileDetails)
-	} else if blockDetails != nil {
-		results = generateBlockResults(blockDetails)
+		results = append(results, generateLineResults(fileDetails)...)
 	}
+	if blockDetails != nil {
+		results = append(results, generateBlockResults(blockDetails)...)
+	}
+
+	sort.SliceStable(results, func(i, j int) bool {
+		a := results[i].Locations[0].PhysicalLocation
+		b := results[j].Locations[0].PhysicalLocation
+		if a.ArtifactLocation.URI != b.ArtifactLocation.URI {
+			return a.ArtifactLocation.URI < b.ArtifactLocation.URI
+		}
+		if a.Region.StartLine != b.Region.StartLine {
+			return a.Region.StartLine < b.Region.StartLine
+		}
+		return results[i].RuleID == "coverage/uncovered-line" && results[j].RuleID != "coverage/uncovered-line"
+	})
 
 	// Cap results
 	if maxResults > 0 && len(results) > maxResults {
@@ -142,7 +154,7 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 				Tool: SARIFTool{
 					Driver: SARIFDriver{
 						Name:    "coverlint",
-						Version: "1.0.0",
+						Version: toolVersion,
 						Rules:   rules,
 					},
 				},

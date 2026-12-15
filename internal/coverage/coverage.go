@@ -236,7 +236,7 @@ func Run() error {
 	// Generate SARIF report if configured
 	var sarifJSON string
 	if inp.SARIFMaxResults > 0 {
-		sarifDoc := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults)
+		sarifDoc := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion)
 		sarifBytes, merr := json.MarshalIndent(sarifDoc, "", "  ")
 		if merr != nil {
 			annotator.Emit("warning", fmt.Sprintf("failed to marshal SARIF: %v", merr))

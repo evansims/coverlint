@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - With `record: true`, the record artifact also holds `coverlint-lines.json`, the run's line-level coverage.
 - On each push to the default branch, the publish action removes the coverage data of branches that no longer exist.
 
+### Fixed
+
+- With `sarif: true`, a run that combines a Go cover profile with another format reports the uncovered lines and the uncovered Go blocks. It reported only the lines.
+- The SARIF output names the Coverlint version that wrote it. It always said `1.0.0`.
+
 ## [1.5.0] - 2026-12-14
 
 ### Added

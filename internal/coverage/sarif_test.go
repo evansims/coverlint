@@ -23,7 +23,7 @@ func TestGenerateSARIF_WithLineDetails(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults)
+	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
 
 	if doc.Version != "2.1.0" {
 		t.Errorf("version = %q, want %q", doc.Version, "2.1.0")
@@ -77,7 +77,7 @@ func TestGenerateSARIF_WithBlockDetails(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults)
+	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev")
 
 	if len(doc.Runs) != 1 {
 		t.Fatalf("expected 1 run, got %d", len(doc.Runs))
@@ -107,7 +107,7 @@ func TestGenerateSARIF_WithBlockDetails(t *testing.T) {
 }
 
 func TestGenerateSARIF_Empty(t *testing.T) {
-	doc := GenerateSARIF(nil, nil, defaultSARIFMaxResults)
+	doc := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "dev")
 
 	if len(doc.Runs) != 1 {
 		t.Fatalf("expected 1 run, got %d", len(doc.Runs))
@@ -128,7 +128,7 @@ func TestGenerateSARIF_ResultsCapped(t *testing.T) {
 		"big.go": {Lines: lines},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, maxResults)
+	doc := GenerateSARIF(fileDetails, nil, maxResults, "dev")
 
 	if len(doc.Runs[0].Results) != maxResults {
 		t.Errorf("results = %d, want %d (capped)", len(doc.Runs[0].Results), maxResults)
@@ -141,7 +141,7 @@ func TestGenerateSARIF_MultipleFiles(t *testing.T) {
 		"b.go": {Lines: map[int]int64{1: 1, 2: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults)
+	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
 
 	// Should have 2 results (one from a.go line 1, one from b.go line 2)
 	if len(doc.Runs[0].Results) != 2 {
@@ -249,7 +249,7 @@ func TestGenerateSARIF_BlockSameLine(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults)
+	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev")
 
 	if len(doc.Runs[0].Results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(doc.Runs[0].Results))
@@ -271,7 +271,7 @@ func TestGenerateSARIF_FileWithNilLines(t *testing.T) {
 		"real.go":  {Lines: map[int]int64{1: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults)
+	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
 
 	// Only real.go should produce a result
 	if len(doc.Runs[0].Results) != 1 {
@@ -293,7 +293,7 @@ func TestGenerateSARIF_BlockMultipleFiles(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults)
+	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev")
 
 	if len(doc.Runs[0].Results) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(doc.Runs[0].Results))
@@ -310,7 +310,7 @@ func TestGenerateSARIF_ResultMessage(t *testing.T) {
 		"main.go": {Lines: map[int]int64{10: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults)
+	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
 
 	if len(doc.Runs[0].Results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(doc.Runs[0].Results))
@@ -320,5 +320,93 @@ func TestGenerateSARIF_ResultMessage(t *testing.T) {
 	expected := fmt.Sprintf("Line %d is not covered by tests", 10)
 	if msg != expected {
 		t.Errorf("message = %q, want %q", msg, expected)
+	}
+}
+
+func sarifURIs(doc SARIFDocument) []string {
+	uris := make([]string, 0, len(doc.Runs[0].Results))
+	for _, r := range doc.Runs[0].Results {
+		uris = append(uris, r.Locations[0].PhysicalLocation.ArtifactLocation.URI)
+	}
+	return uris
+}
+
+func TestGenerateSARIFMixedLinesAndBlocks(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"src/a.ts": {Lines: map[int]int64{3: 0, 4: 1}},
+	}
+	blockDetails := map[string]map[string]*BlockEntry{
+		"example.com/m/b.go": {
+			"example.com/m/b.go:5.1,7.1": {Stmts: 2, Count: 0},
+		},
+	}
+
+	doc := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev")
+
+	results := doc.Runs[0].Results
+	if len(results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(results))
+	}
+
+	block := results[0]
+	blockLoc := block.Locations[0].PhysicalLocation
+	if block.RuleID != "coverage/uncovered-block" || blockLoc.ArtifactLocation.URI != "example.com/m/b.go" || blockLoc.Region == nil || blockLoc.Region.StartLine != 5 || blockLoc.Region.EndLine != 7 {
+		t.Errorf("result[0] = %s at %s %v, want coverage/uncovered-block at example.com/m/b.go lines 5-7", block.RuleID, blockLoc.ArtifactLocation.URI, blockLoc.Region)
+	}
+
+	line := results[1]
+	lineLoc := line.Locations[0].PhysicalLocation
+	if line.RuleID != "coverage/uncovered-line" || lineLoc.ArtifactLocation.URI != "src/a.ts" || lineLoc.Region == nil || lineLoc.Region.StartLine != 3 {
+		t.Errorf("result[1] = %s at %s %v, want coverage/uncovered-line at src/a.ts line 3", line.RuleID, lineLoc.ArtifactLocation.URI, lineLoc.Region)
+	}
+}
+
+func TestGenerateSARIFMixedOrder(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"b/x.ts": {Lines: map[int]int64{1: 0}},
+	}
+	blockDetails := map[string]map[string]*BlockEntry{
+		"a/y.go": {"a/y.go:1.1,2.1": {Stmts: 1, Count: 0}},
+		"c/z.go": {"c/z.go:1.1,2.1": {Stmts: 1, Count: 0}},
+	}
+
+	got := fmt.Sprint(sarifURIs(GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev")))
+	if want := "[a/y.go b/x.ts c/z.go]"; got != want {
+		t.Errorf("uris = %s, want %s", got, want)
+	}
+
+	got = fmt.Sprint(sarifURIs(GenerateSARIF(fileDetails, blockDetails, 2, "dev")))
+	if want := "[a/y.go b/x.ts]"; got != want {
+		t.Errorf("capped uris = %s, want %s", got, want)
+	}
+}
+
+func TestGenerateSARIFSamePathInBoth(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"pkg/a.go": {Lines: map[int]int64{4: 0}},
+	}
+	blockDetails := map[string]map[string]*BlockEntry{
+		"pkg/a.go": {"pkg/a.go:4.1,6.1": {Stmts: 2, Count: 0}},
+	}
+
+	doc := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev")
+
+	results := doc.Runs[0].Results
+	if len(results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(results))
+	}
+	if got := fmt.Sprint(sarifURIs(doc)); got != "[pkg/a.go pkg/a.go]" {
+		t.Errorf("uris = %s, want [pkg/a.go pkg/a.go]", got)
+	}
+	if results[0].RuleID != "coverage/uncovered-line" || results[1].RuleID != "coverage/uncovered-block" {
+		t.Errorf("rules = %s, %s, want coverage/uncovered-line then coverage/uncovered-block", results[0].RuleID, results[1].RuleID)
+	}
+}
+
+func TestGenerateSARIFToolVersion(t *testing.T) {
+	doc := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "1.6.0")
+
+	if got := doc.Runs[0].Tool.Driver.Version; got != "1.6.0" {
+		t.Errorf("driver version = %q, want %q", got, "1.6.0")
 	}
 }
