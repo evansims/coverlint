@@ -11,6 +11,8 @@ import (
 const (
 	MaxTrendPoints = 60
 	dayLabelSpan   = 92 * 24 * time.Hour
+	canvasWidth    = 766.0
+	trendRight     = canvasWidth - (plotLeft - gridLabelX)
 )
 
 type Trend struct {
@@ -40,9 +42,9 @@ func RenderTrend(s Trend, t Theme) []byte {
 
 	var b strings.Builder
 	openChart(&b, p, TrendAltText(s), "Coverage on "+escape(titleName(s.Branch)), escape(s.Caption))
-	writeGrid(&b, p, floor, s.Min)
+	writeGrid(&b, p, floor, trendRight, s.Min)
 
-	xs, line := branchLine(s.Points, plotRight, y)
+	xs, line := branchLine(s.Points, trendRight, y)
 	lastX, lastY := xs[n-1], y(s.Points[n-1].Value)
 	writeArea(&b, p, line, lastX)
 	writeDot(&b, lastX, lastY, p.branch, p.surface)
