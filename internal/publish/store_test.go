@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -274,47 +273,62 @@ func TestNonDefaultBranchPushLeavesBadgeAlone(t *testing.T) {
 }
 
 func TestBranchBadge(t *testing.T) {
+	const release = "release/1.x"
 	mainSVG, mainJSON := "branches/main/coverage.svg", "branches/main/coverage.json"
+	releaseSVG, releaseJSON := "branches/release~2F1.x/coverage.svg", "branches/release~2F1.x/coverage.json"
+	pushTo := func(t *testing.T, dir, branch, sha string, when time.Time, change func(r *record.Record)) DataResult {
+		t.Helper()
+		in := pushInput(dir, sha, when, testRecord(t, change))
+		in.Branch = branch
+		return update(t, in)
+	}
 	push := func(t *testing.T, dir, sha string, when time.Time, change func(r *record.Record)) DataResult {
 		t.Helper()
-		return update(t, pushInput(dir, sha, when, testRecord(t, change)))
+		return pushTo(t, dir, "main", sha, when, change)
+	}
+	want := func(t *testing.T, dir, name, content string) {
+		t.Helper()
+		if got := readData(t, dir, name); got != content {
+			t.Errorf("%s = %q, want %q", name, got, content)
+		}
 	}
 	t.Run("default branch", func(t *testing.T) {
 		dir := t.TempDir()
 		push(t, dir, shaA, at(17, 0), passing(91))
-		if got := readData(t, dir, mainSVG); got != coverage.GenerateBadgeSVG(91) {
-			t.Errorf("%s = %q", mainSVG, got)
-		}
-		if got := readData(t, dir, mainJSON); got != coverage.GenerateBadgeJSON(91) {
-			t.Errorf("%s = %q", mainJSON, got)
-		}
-		if got := readData(t, dir, "coverage.svg"); got != coverage.GenerateBadgeSVG(91) {
-			t.Errorf("coverage.svg = %q", got)
-		}
+		want(t, dir, mainSVG, coverage.GenerateBadgeSVG(91))
+		want(t, dir, mainJSON, coverage.GenerateBadgeJSON(91))
+		want(t, dir, "coverage.svg", coverage.GenerateBadgeSVG(91))
 	})
 	t.Run("other branch", func(t *testing.T) {
 		dir := t.TempDir()
-		in := pushInput(dir, shaA, at(17, 0), testRecord(t, passing(91)))
-		in.Branch = "release/1.x"
-		update(t, in)
-		if got := readData(t, dir, "branches/release~2F1.x/coverage.svg"); got != coverage.GenerateBadgeSVG(91) {
-			t.Errorf("coverage.svg = %q", got)
-		}
-		if got := readData(t, dir, "branches/release~2F1.x/coverage.json"); got != coverage.GenerateBadgeJSON(91) {
-			t.Errorf("coverage.json = %q", got)
-		}
+		pushTo(t, dir, release, shaA, at(17, 0), passing(91))
+		want(t, dir, releaseSVG, coverage.GenerateBadgeSVG(91))
+		want(t, dir, releaseJSON, coverage.GenerateBadgeJSON(91))
 		if exists(t, dir, "coverage.svg") {
 			t.Error("a push to another branch wrote the root badge")
 		}
 	})
-	t.Run("failing push keeps the last passing score", func(t *testing.T) {
-		dir := t.TempDir()
-		push(t, dir, shaA, at(17, 0), passing(91))
-		push(t, dir, shaB, at(18, 0), failing(40))
-		if got := readData(t, dir, mainSVG); got != coverage.GenerateBadgeSVG(91) {
-			t.Errorf("%s = %q", mainSVG, got)
-		}
-	})
+	for _, branch := range []string{"main", release} {
+		svg := map[string]string{"main": mainSVG, release: releaseSVG}[branch]
+		t.Run("failing push keeps the last passing score on "+branch, func(t *testing.T) {
+			dir := t.TempDir()
+			pushTo(t, dir, branch, shaA, at(17, 0), passing(91))
+			pushTo(t, dir, branch, shaB, at(18, 0), failing(40))
+			want(t, dir, svg, coverage.GenerateBadgeSVG(91))
+		})
+		t.Run("out of order on "+branch, func(t *testing.T) {
+			dir := t.TempDir()
+			pushTo(t, dir, branch, shaB, at(18, 0), failing(40))
+			pushTo(t, dir, branch, shaA, at(17, 0), passing(91))
+			want(t, dir, svg, coverage.GenerateBadgeSVG(91))
+		})
+		t.Run("older passing push published late on "+branch, func(t *testing.T) {
+			dir := t.TempDir()
+			pushTo(t, dir, branch, shaB, at(18, 0), passing(95))
+			pushTo(t, dir, branch, shaA, at(17, 0), passing(91))
+			want(t, dir, svg, coverage.GenerateBadgeSVG(95))
+		})
+	}
 	t.Run("never passed", func(t *testing.T) {
 		dir := t.TempDir()
 		push(t, dir, shaA, at(17, 0), failing(40))
@@ -324,36 +338,35 @@ func TestBranchBadge(t *testing.T) {
 			}
 		}
 	})
-	t.Run("out of order", func(t *testing.T) {
-		dir := t.TempDir()
-		push(t, dir, shaB, at(18, 0), failing(40))
-		push(t, dir, shaA, at(17, 0), passing(91))
-		if got := readData(t, dir, mainSVG); got != coverage.GenerateBadgeSVG(91) {
-			t.Errorf("%s = %q", mainSVG, got)
-		}
-	})
-	t.Run("older passing push published late", func(t *testing.T) {
-		dir := t.TempDir()
-		push(t, dir, shaB, at(18, 0), passing(95))
-		push(t, dir, shaA, at(17, 0), passing(91))
-		if got := readData(t, dir, mainSVG); got != coverage.GenerateBadgeSVG(95) {
-			t.Errorf("%s = %q", mainSVG, got)
-		}
-	})
 	t.Run("existing history", func(t *testing.T) {
 		dir := t.TempDir()
-		writeData(t, dir, mainHistory, historyJSON(shaA, at(17, 0), 92)+"\n")
-		push(t, dir, shaC, at(19, 0), failing(40))
-		if got := readData(t, dir, mainSVG); got != coverage.GenerateBadgeSVG(92) {
-			t.Errorf("%s = %q", mainSVG, got)
-		}
+		writeData(t, dir, "branches/release~2F1.x/history.jsonl", historyJSON(shaA, at(17, 0), 92)+"\n")
+		pushTo(t, dir, release, shaC, at(19, 0), failing(40))
+		want(t, dir, releaseSVG, coverage.GenerateBadgeSVG(92))
+	})
+	t.Run("default branch copies an existing root badge", func(t *testing.T) {
+		dir := t.TempDir()
+		writeData(t, dir, "coverage.svg", "<svg>root</svg>")
+		writeData(t, dir, "coverage.json", `{"root":true}`)
+		push(t, dir, shaA, at(17, 0), failing(40))
+		want(t, dir, mainSVG, "<svg>root</svg>")
+		want(t, dir, mainJSON, `{"root":true}`)
+	})
+	t.Run("a commit pushed again", func(t *testing.T) {
+		dir := t.TempDir()
+		push(t, dir, shaA, at(17, 0), passing(91))
+		push(t, dir, shaB, at(18, 0), passing(95))
+		push(t, dir, shaA, at(19, 0), passing(91))
+		want(t, dir, "coverage.svg", coverage.GenerateBadgeSVG(91))
+		want(t, dir, mainSVG, coverage.GenerateBadgeSVG(91))
+		want(t, dir, mainJSON, readData(t, dir, "coverage.json"))
 	})
 	t.Run("pull request run", func(t *testing.T) {
 		dir := t.TempDir()
+		writeData(t, dir, mainHistory, historyJSON(shaA, at(17, 0), 92)+"\n")
 		update(t, prInput(dir, testRecord(t, nil)))
-		for name := range snapshot(t, dir) {
-			base := path.Base(name)
-			if strings.HasPrefix(name, "branches/") && (base == badgeFile || base == endpointFile) {
+		for _, name := range []string{mainSVG, mainJSON} {
+			if exists(t, dir, name) {
 				t.Errorf("%s written by a pull request run", name)
 			}
 		}
@@ -1006,6 +1019,35 @@ func TestUpdateDataReportsWriteFailures(t *testing.T) {
 			}
 		})
 	}
+	t.Run("default branch badge is a directory", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "branches", "main", "coverage.svg", "x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := UpdateData(pushInput(dir, shaA, at(18, 4), testRecord(t, passing(96.7)))); err == nil {
+			t.Error("UpdateData succeeded, want an error")
+		}
+	})
+	t.Run("root badge cannot be read", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "coverage.svg", "x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := UpdateData(pushInput(dir, shaA, at(18, 4), testRecord(t, failing(40)))); err == nil {
+			t.Error("UpdateData succeeded, want an error")
+		}
+	})
+	t.Run("other branch badge is a directory", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "branches", "feature~2Fx", "coverage.svg", "x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		in := pushInput(dir, shaA, at(18, 4), testRecord(t, passing(96.7)))
+		in.Branch = "feature/x"
+		if _, err := UpdateData(in); err == nil {
+			t.Error("UpdateData succeeded, want an error")
+		}
+	})
 	t.Run("pull request chart directory is a file", func(t *testing.T) {
 		dir := t.TempDir()
 		baseHistory(t, dir, 91, 92)
