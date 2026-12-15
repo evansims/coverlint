@@ -713,6 +713,30 @@ mkdir "$work/branches"
 run list_branches "$dir" "$work/branches/list"
 assert "the branches are listed" [ "$rc:$(cat "$work/branches/list" 2> /dev/null)" = $'0:feature/a-b\nmain\nrelease/1.x' ]
 rm -f "$work/branches/list"
+mkdir "$work/fakegit"
+cat > "$work/fakegit/git" <<'FAKE'
+#!/usr/bin/env bash
+for arg in "$@"; do
+  if [[ " $FAKE_GIT_REFUSE " == *" $arg "* ]]; then
+    echo "error: unknown option \`${arg#--}'" >&2
+    exit 129
+  fi
+done
+exec "$FAKE_GIT_REAL" "$@"
+FAKE
+chmod +x "$work/fakegit/git"
+FAKE_GIT_REAL=$(command -v git)
+export FAKE_GIT_REAL
+FAKE_GIT_REFUSE=--branches PATH="$work/fakegit:$PATH" run list_branches "$dir" "$work/branches/list"
+assert "a git without --branches lists the branches with --heads" [ "$rc:$(cat "$work/branches/list" 2> /dev/null)" = $'0:feature/a-b\nmain\nrelease/1.x' ]
+assert "a git without --branches prints nothing to stderr" [ -z "$err" ]
+rm -f "$work/branches/list"
+FAKE_GIT_REFUSE=--heads PATH="$work/fakegit:$PATH" run list_branches "$dir" "$work/branches/list"
+assert "a git without --heads lists the branches with --branches" [ "$rc:$(cat "$work/branches/list" 2> /dev/null)" = $'0:feature/a-b\nmain\nrelease/1.x' ]
+rm -f "$work/branches/list"
+FAKE_GIT_REFUSE="--branches --heads" PATH="$work/fakegit:$PATH" run list_branches "$dir" "$work/branches/list"
+assert "a git that lists branches with neither spelling returns 1" [ "$rc" = 1 ]
+assert "a git that lists branches with neither spelling leaves no file" [ -z "$(ls -A "$work/branches")" ]
 dir=$(mktemp -d "$work/data.XXXXXX")
 COVERLINT_REMOTE="$work/missing.git" origin_init "$dir"
 run list_branches "$dir" "$work/branches/list"
