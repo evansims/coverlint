@@ -1033,8 +1033,15 @@ func TestUpdateDataReportsWriteFailures(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(dir, "coverage.svg", "x"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := UpdateData(pushInput(dir, shaA, at(18, 4), testRecord(t, failing(40)))); err == nil {
-			t.Error("UpdateData succeeded, want an error")
+		writeData(t, dir, "coverage.json", `{"root":true}`)
+		if _, err := UpdateData(pushInput(dir, shaA, at(18, 4), testRecord(t, failing(40)))); err != nil {
+			t.Fatalf("UpdateData: %v", err)
+		}
+		if exists(t, dir, "branches/main/coverage.svg") {
+			t.Error("branches/main/coverage.svg written from an unreadable root badge")
+		}
+		if got := readData(t, dir, "branches/main/coverage.json"); got != `{"root":true}` {
+			t.Errorf("branches/main/coverage.json = %q", got)
 		}
 	})
 	t.Run("other branch badge is a directory", func(t *testing.T) {

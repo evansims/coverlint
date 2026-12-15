@@ -303,11 +303,8 @@ func (s *store) recordBranchBadge(h history) error {
 func (s *store) copyRootBadge() error {
 	for _, name := range []string{badgeFile, endpointFile} {
 		data, err := s.root.ReadFile(name)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
 		if err != nil {
-			return err
+			continue
 		}
 		if err := s.write(filepath.Join(s.branchDir, name), data); err != nil {
 			return err
