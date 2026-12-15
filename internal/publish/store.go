@@ -145,6 +145,7 @@ type DataResult struct {
 	Changed  bool
 	Message  string
 	Warnings []string
+	Notices  []string
 }
 
 func UpdateData(in DataInput) (DataResult, error) {
@@ -174,6 +175,7 @@ func UpdateData(in DataInput) (DataResult, error) {
 	}
 	result.Changed = s.changed
 	result.Warnings = append(result.Warnings, s.warnings...)
+	result.Notices = s.notices
 	return result, nil
 }
 
@@ -216,6 +218,7 @@ type store struct {
 	in        DataInput
 	changed   bool
 	warnings  []string
+	notices   []string
 }
 
 func (s *store) push() error {
@@ -407,6 +410,7 @@ func (s *store) pruneBranches() {
 	}
 	entries, err := fs.ReadDir(s.root.FS(), "branches")
 	failed := err != nil
+	removed := 0
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -415,12 +419,22 @@ func (s *store) pruneBranches() {
 		if err != nil || name == s.in.DefaultBranch || slices.Contains(s.in.Branches, name) || s.sameAsLiveBranch(e.Name()) {
 			continue
 		}
-		if err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles); err != nil {
+		deleted, err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles)
+		switch {
+		case err != nil:
 			failed = true
+		case deleted:
+			removed++
 		}
 	}
 	if failed {
 		s.warnings = append(s.warnings, "Coverage data of a deleted branch could not be removed, so it was kept")
+	}
+	switch {
+	case removed == 1:
+		s.notices = append(s.notices, "Removed the coverage data of 1 deleted branch")
+	case removed > 1:
+		s.notices = append(s.notices, fmt.Sprintf("Removed the coverage data of %d deleted branches", removed))
 	}
 }
 
@@ -509,21 +523,23 @@ func historyPoints(lines []HistoryLine) []chart.Point {
 }
 
 func (s *store) removeCharts(dir string) error {
-	return s.removeFiles(dir, []string{lightChart, darkChart})
+	_, err := s.removeFiles(dir, []string{lightChart, darkChart})
+	return err
 }
 
-func (s *store) removeFiles(dir string, names []string) error {
+func (s *store) removeFiles(dir string, names []string) (bool, error) {
+	removed := false
 	for _, name := range names {
 		err := s.root.Remove(filepath.Join(dir, name))
 		switch {
 		case err == nil:
-			s.changed = true
+			s.changed, removed = true, true
 		case !errors.Is(err, fs.ErrNotExist):
-			return err
+			return removed, err
 		}
 	}
 	_ = s.root.Remove(dir)
-	return nil
+	return removed, nil
 }
 
 func (s *store) warnMalformed(h history) {

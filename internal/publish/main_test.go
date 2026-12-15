@@ -1011,13 +1011,13 @@ func TestMainCommentDataBranchErrors(t *testing.T) {
 func TestMainDataBranches(t *testing.T) {
 	const warning = "::warning::The branch list could not be read, so coverage data of deleted branches was kept\n"
 	cases := map[string]struct {
-		file    func(t *testing.T) string
-		pruned  bool
-		warning bool
+		file   func(t *testing.T) string
+		pruned bool
+		want   string
 	}{
-		"listed":       {file: func(t *testing.T) string { return writeTemp(t, "main\nfeature/x\n\n") }, pruned: true},
-		"missing file": {file: func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent") }, warning: true},
-		"bad name":     {file: func(t *testing.T) string { return writeTemp(t, "main\na//b\n") }, warning: true},
+		"listed":       {file: func(t *testing.T) string { return writeTemp(t, "main\nfeature/x\n\n") }, pruned: true, want: "::notice::Removed the coverage data of 1 deleted branch\n"},
+		"missing file": {file: func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent") }, want: warning},
+		"bad name":     {file: func(t *testing.T) string { return writeTemp(t, "main\na//b\n") }, want: warning},
 		"unset":        {file: func(t *testing.T) string { return "" }},
 	}
 	for name, tc := range cases {
@@ -1045,13 +1045,32 @@ func TestMainDataBranches(t *testing.T) {
 					t.Errorf("branches/gone/history.jsonl: %v", err)
 				}
 			}
-			want := ""
-			if tc.warning {
-				want = warning
-			}
-			if out.String() != want {
-				t.Errorf("stdout = %q, want %q", out, want)
+			if out.String() != tc.want {
+				t.Errorf("stdout = %q, want %q", out, tc.want)
 			}
 		})
+	}
+}
+
+func TestMainDataNoticesFollowWarnings(t *testing.T) {
+	dataDir, _, _ := dataEnv(t, "push")
+	for _, name := range []string{"branches/gone/latest.json/x", "branches/other/history.jsonl"} {
+		path := filepath.Join(dataDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("COVERLINT_BRANCHES_FILE", writeTemp(t, "main\n"))
+	out := captureStdout(t)
+
+	if code := Main([]string{"data"}); code != 0 {
+		t.Fatalf("Main = %d, stdout %q", code, out)
+	}
+	want := "::warning::Coverage data of a deleted branch could not be removed, so it was kept\n::notice::Removed the coverage data of 1 deleted branch\n"
+	if out.String() != want {
+		t.Errorf("stdout = %q, want %q", out, want)
 	}
 }

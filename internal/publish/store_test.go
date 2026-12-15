@@ -2198,6 +2198,64 @@ func TestPruneBranches(t *testing.T) {
 	})
 }
 
+func TestPruneBranchesNotice(t *testing.T) {
+	const one = "Removed the coverage data of 1 deleted branch"
+	push := func(t *testing.T, dir string) DataInput {
+		in := pushInput(dir, shaA, at(18, 4), testRecord(t, nil))
+		in.Branches = []string{"main", "release/1.x"}
+		in.BranchesKnown = true
+		return in
+	}
+	cases := map[string]struct {
+		files    []string
+		input    func(t *testing.T, dir string) DataInput
+		notices  []string
+		warnings []string
+	}{
+		"one":             {files: []string{"branches/gone/history.jsonl", "branches/gone/coverage.svg"}, notices: []string{one}},
+		"three":           {files: []string{"branches/a/history.jsonl", "branches/b/latest.json", "branches/c/changes.jsonl"}, notices: []string{"Removed the coverage data of 3 deleted branches"}},
+		"nothing removed": {files: []string{"branches/release~2F1.x/history.jsonl"}},
+		"no branch files": {files: []string{"branches/stale/keep.txt"}},
+		"removal fails":   {files: []string{"branches/gone/latest.json/x", "branches/other/history.jsonl"}, notices: []string{one}, warnings: []string{"Coverage data of a deleted branch could not be removed, so it was kept"}},
+		"push to another branch": {
+			files: []string{"branches/gone/history.jsonl"},
+			input: func(t *testing.T, dir string) DataInput {
+				in := push(t, dir)
+				in.Branch = "release/1.x"
+				return in
+			},
+		},
+		"pull request run": {
+			files: []string{"branches/gone/history.jsonl"},
+			input: func(t *testing.T, dir string) DataInput {
+				in := prInput(dir, testRecord(t, nil))
+				in.Branches = []string{"main"}
+				in.BranchesKnown = true
+				return in
+			},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, file := range tc.files {
+				writeData(t, dir, file, "x\n")
+			}
+			input := push
+			if tc.input != nil {
+				input = tc.input
+			}
+			res := update(t, input(t, dir))
+			if !slices.Equal(res.Notices, tc.notices) {
+				t.Errorf("Notices = %q, want %q", res.Notices, tc.notices)
+			}
+			if !slices.Equal(res.Warnings, tc.warnings) {
+				t.Errorf("Warnings = %q, want %q", res.Warnings, tc.warnings)
+			}
+		})
+	}
+}
+
 func foldsCase(t *testing.T, dir string) bool {
 	t.Helper()
 	probe := filepath.Join(dir, "case-probe-x")
