@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -235,5 +236,31 @@ func TestRenderTrendHasNoPullRequestOrKey(t *testing.T) {
 	}
 	if n := strings.Count(got, "<circle"); n != 1 {
 		t.Errorf("trend chart has %d circles, want the end dot alone", n)
+	}
+}
+
+func TestRenderTrendUsesFullWidth(t *testing.T) {
+	got := string(RenderTrend(Trend{Branch: "main", Caption: "last 3 months", Points: threeWeeks(), Min: minimum(90)}, Light))
+	dot := regexp.MustCompile(`<circle cx="([0-9.]+)" cy="[0-9.]+" r="4.5" fill="[^"]*" stroke="[^"]*" stroke-width="2"/>`).FindStringSubmatch(got)
+	if dot == nil {
+		t.Fatalf("end dot missing from output:\n%s", got)
+	}
+	cx, err := strconv.ParseFloat(dot[1], 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if margin := canvasWidth - cx; margin < 4.5+1 || margin > 10 {
+		t.Errorf("end dot at x=%v leaves %v of the %v-wide canvas, want between 5.5 and 10", cx, margin, canvasWidth)
+	}
+	edge := num(cx)
+	for _, want := range []string{
+		`x2="` + edge + `" y1="50.0"`,
+		`x2="` + edge + `" y1="188.2" y2="188.2" stroke="` + lightPalette.axis + `"`,
+		" L" + edge + " " + num(areaBase) + " L",
+		`<text x="` + edge + `" y="` + num(dateY) + `" font-size="11" fill="` + lightPalette.muted + `" text-anchor="end">`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q missing: the grid, minimum, area and last date do not reach x=%s:\n%s", want, edge, got)
+		}
 	}
 }

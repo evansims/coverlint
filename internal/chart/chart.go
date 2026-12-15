@@ -106,7 +106,7 @@ func Render(s Spec, t Theme) []byte {
 
 	var b strings.Builder
 	openChart(&b, p, AltText(s), "Coverage on "+branch+" and in this PR", fmt.Sprintf("last %d commits on %s", n, branch))
-	writeGrid(&b, p, floor, s.Min)
+	writeGrid(&b, p, floor, plotRight, s.Min)
 
 	xs, line := branchLine(s.Points, lastBranchX, y)
 	lastX, lastY, prY := xs[n-1], y(s.Points[n-1].Value), y(s.PR)
@@ -139,15 +139,15 @@ func openChart(b *strings.Builder, p palette, alt, title, caption string) {
 	fmt.Fprintf(b, `<text x="%s" y="%s" font-size="12" fill="%s">%s</text>`, num(0), num(captionY), p.muted, caption)
 }
 
-func writeGrid(b *strings.Builder, p palette, floor float64, minimum *float64) {
+func writeGrid(b *strings.Builder, p palette, floor, right float64, minimum *float64) {
 	y := plotY(floor)
 	for _, v := range []float64{floor, (floor + 100) / 2, 100} {
-		fmt.Fprintf(b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(plotRight), num(y(v)), num(y(v)), p.grid)
+		fmt.Fprintf(b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(right), num(y(v)), num(y(v)), p.grid)
 		fmt.Fprintf(b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="end">%s%%</text>`, num(gridLabelX), num(y(v)+textBaseline), p.muted, level(v))
 	}
 	if minimum != nil {
 		my := y(*minimum)
-		fmt.Fprintf(b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(plotRight), num(my), num(my), p.axis)
+		fmt.Fprintf(b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(right), num(my), num(my), p.axis)
 		fmt.Fprintf(b, `<text x="%s" y="%s" font-size="11" fill="%s">%s%% minimum</text>`, num(minLabelX), num(my-6), p.muted, level(*minimum))
 	}
 }
