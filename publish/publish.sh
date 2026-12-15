@@ -278,6 +278,31 @@ list_open_prs() {
   fi
 }
 
+branch_names() {
+  local refs line pattern=$'^[0-9a-f]{40}([0-9a-f]{24})?\trefs/heads/(.+)$'
+  if [[ -n ${COVERLINT_TEST_FIXTURE:-} ]]; then
+    [[ -f "$COVERLINT_TEST_FIXTURE/branches" ]] || return 1
+    cat "$COVERLINT_TEST_FIXTURE/branches"
+    return
+  fi
+  refs=$(git -C "$1" ls-remote --heads origin) || return 1
+  [[ -n $refs ]] || return 1
+  while IFS= read -r line; do
+    [[ $line =~ $pattern ]] || return 1
+    printf '%s\n' "${BASH_REMATCH[2]}"
+  done <<< "$refs"
+}
+
+list_branches() {
+  local file=$2 partial
+  partial=$(mktemp "${file}.XXXXXX") || return 1
+  if branch_names "$1" > "$partial" && mv "$partial" "$file"; then
+    return 0
+  fi
+  rm -f "$partial"
+  return 1
+}
+
 upsert_comment() {
   local pr=$1 file=$2 filter ids id denied="Could not write the pull request comment. Check that the job has pull-requests: write."
   if [[ ! $pr =~ ^[1-9][0-9]*$ ]]; then

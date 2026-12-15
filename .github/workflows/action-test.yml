@@ -305,3 +305,26 @@ jobs:
           readme=$(git --git-dir="$COVERLINT_TEST_REMOTE" show refs/heads/coverlint:README.md) || fail "the data branch has no README.md"
           [[ "$readme" == "# Coverage for"* ]] || fail "README.md is not the coverage report"
           git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e refs/heads/coverlint:tree/calc/calc.go.md || fail "the report did not write tree/calc/calc.go.md"
+
+      - name: Publish a push to another branch
+        uses: ./publish
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ github.workspace }}/publish/testdata/push-branch
+
+      - name: Assert the branch's data was published
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e 'refs/heads/coverlint:branches/feature~2Fx/coverage.svg' || fail "the push to feature/x did not write its badge"
+          git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e 'refs/heads/coverlint:branches/feature~2Fx/history.jsonl' || fail "the push to feature/x did not write its history"
+
+      - name: Publish a push to the default branch after the branch was deleted
+        uses: ./publish
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ github.workspace }}/publish/testdata/push-prune
+
+      - name: Assert the deleted branch's data was removed
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          if git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e 'refs/heads/coverlint:branches/feature~2Fx/coverage.svg' 2> /dev/null; then fail "the badge of the deleted branch feature/x was kept"; fi
+          if git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e 'refs/heads/coverlint:branches/feature~2Fx/history.jsonl' 2> /dev/null; then fail "the history of the deleted branch feature/x was kept"; fi
+          git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e refs/heads/coverlint:branches/main/coverage.svg || fail "the push to main did not write its badge"
