@@ -267,9 +267,7 @@ func (s *store) push() error {
 		}
 	}
 	if s.in.BranchesKnown {
-		if err := s.pruneBranches(); err != nil {
-			return err
-		}
+		s.pruneBranches()
 	}
 	if s.in.OpenPRsKnown {
 		return s.pruneClosed()
@@ -402,28 +400,43 @@ func (s *store) pruneClosed() error {
 	return nil
 }
 
-func (s *store) pruneBranches() error {
+func (s *store) pruneBranches() {
 	if !slices.Contains(s.in.Branches, s.in.DefaultBranch) {
 		s.warnings = append(s.warnings, "The branch list does not include the default branch, so coverage data of deleted branches was kept")
-		return nil
+		return
 	}
 	entries, err := fs.ReadDir(s.root.FS(), "branches")
-	if err != nil {
-		return err
-	}
+	failed := err != nil
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
 		name, err := DecodeBranch(e.Name())
-		if err != nil || name == s.in.DefaultBranch || slices.Contains(s.in.Branches, name) {
+		if err != nil || name == s.in.DefaultBranch || slices.Contains(s.in.Branches, name) || s.sameAsLiveBranch(e.Name()) {
 			continue
 		}
 		if err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles); err != nil {
-			return err
+			failed = true
 		}
 	}
-	return nil
+	if failed {
+		s.warnings = append(s.warnings, "Coverage data of a deleted branch could not be removed, so it was kept")
+	}
+}
+
+func (s *store) sameAsLiveBranch(dir string) bool {
+	for _, branch := range s.in.Branches {
+		live, err := EncodeBranch(branch)
+		if err != nil || !strings.EqualFold(live, dir) {
+			continue
+		}
+		a, errA := s.root.Stat(filepath.Join("branches", dir))
+		b, errB := s.root.Stat(filepath.Join("branches", live))
+		if errA == nil && errB == nil && os.SameFile(a, b) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *store) pullRequest() error {

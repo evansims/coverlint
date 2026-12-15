@@ -2073,8 +2073,55 @@ func TestPruneBranches(t *testing.T) {
 		dir := t.TempDir()
 		writeData(t, dir, "branches/Feature~2FX/history.jsonl", "x\n")
 		update(t, known(t, dir, "main", "feature/x"))
-		if exists(t, dir, "branches/Feature~2FX") {
+		if foldsCase(t, dir) {
+			if !exists(t, dir, "branches/Feature~2FX/history.jsonl") {
+				t.Error("branches/Feature~2FX/history.jsonl was removed on a case-folding filesystem")
+			}
+		} else if exists(t, dir, "branches/Feature~2FX") {
 			t.Error("branches/Feature~2FX was not removed")
+		}
+	})
+	t.Run("default branch spelled differently on disk", func(t *testing.T) {
+		dir := t.TempDir()
+		writeData(t, dir, "branches/Main/keep.txt", "x\n")
+		update(t, known(t, dir, "main"))
+		for _, name := range []string{"branches/main/history.jsonl", "branches/Main/keep.txt"} {
+			if !exists(t, dir, name) {
+				t.Errorf("%s does not exist", name)
+			}
+		}
+	})
+	t.Run("removal fails", func(t *testing.T) {
+		dir := t.TempDir()
+		writeData(t, dir, "branches/gone/latest.json/x", "x\n")
+		writeData(t, dir, "branches/other/history.jsonl", "x\n")
+		writeData(t, dir, "pulls/39/trend-light.svg", "<svg/>")
+		in := known(t, dir, "main")
+		in.OpenPRsKnown = true
+		res, err := UpdateData(in)
+		if err != nil {
+			t.Fatalf("UpdateData: %v", err)
+		}
+		want := []string{"Coverage data of a deleted branch could not be removed, so it was kept"}
+		if !slices.Equal(res.Warnings, want) {
+			t.Errorf("Warnings = %q", res.Warnings)
+		}
+		if exists(t, dir, "branches/other") {
+			t.Error("branches/other was not removed")
+		}
+		if exists(t, dir, "pulls/39") {
+			t.Error("pulls/39 was not removed")
+		}
+	})
+	t.Run("pruning alone changes the data", func(t *testing.T) {
+		dir := t.TempDir()
+		update(t, known(t, dir, "main"))
+		writeData(t, dir, "branches/gone/history.jsonl", "x\n")
+		if res := update(t, known(t, dir, "main")); !res.Changed {
+			t.Error("Changed = false")
+		}
+		if exists(t, dir, "branches/gone") {
+			t.Error("branches/gone was not removed")
 		}
 	})
 	t.Run("unknown", func(t *testing.T) {
@@ -2149,4 +2196,15 @@ func TestPruneBranches(t *testing.T) {
 			t.Error("second run Changed = true")
 		}
 	})
+}
+
+func foldsCase(t *testing.T, dir string) bool {
+	t.Helper()
+	probe := filepath.Join(dir, "case-probe-x")
+	if err := os.WriteFile(probe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Remove(probe) }()
+	_, err := os.Stat(filepath.Join(dir, "CASE-PROBE-X"))
+	return err == nil
 }
