@@ -4,7 +4,7 @@ author: 'evansims'
 
 inputs:
   branch:
-    description: 'Branch that holds coverage history, badges and pull request charts. Created as an orphan branch when it does not exist.'
+    description: 'Branch that holds coverage history, badges, pull request charts, and the coverage report. Created as an orphan branch when it does not exist.'
     required: false
     default: 'coverlint'
   charts:
