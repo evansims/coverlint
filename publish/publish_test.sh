@@ -13,7 +13,7 @@ export COVERLINT_BINARY="$work/coverlint"
 export COVERLINT_TEST_RETRY_PAUSE=0
 export COVERLINT_DATA_BRANCH=coverlint
 export GITHUB_REPOSITORY=evansims/coverlint
-unset COVERLINT_TEST_FIXTURE COVERLINT_TOKEN COVERLINT_OPEN_PRS_FILE COVERLINT_TOKEN_IS_DEFAULT
+unset COVERLINT_TEST_FIXTURE COVERLINT_TOKEN COVERLINT_OPEN_PRS_FILE COVERLINT_TOKEN_IS_DEFAULT COVERLINT_REPORT COVERLINT_LINES COVERLINT_SOURCE_DIR COVERLINT_MERGED_PR_FILE
 
 source "$here/publish.sh"
 
@@ -34,6 +34,10 @@ assert() {
 
 contains() {
   [[ $1 == *"$2"* ]]
+}
+
+lacks() {
+  [[ $1 != *"$2"* ]]
 }
 
 run() {
@@ -65,6 +69,30 @@ remote_has() {
   git --git-dir="$1" cat-file -e "refs/heads/coverlint:$2" 2> /dev/null
 }
 
+remote_lacks() {
+  ! remote_has "$1" "$2"
+}
+
+remote_show() {
+  git --git-dir="$1" show "refs/heads/coverlint:$2" 2> /dev/null || true
+}
+
+remote_fences() {
+  git --git-dir="$1" grep -l '^```' refs/heads/coverlint -- '*.md' 2> /dev/null || true
+}
+
+readme_is_report() {
+  [[ $(remote_show "$1" README.md) == "# Coverage for"* ]]
+}
+
+merged_title_is() {
+  jq -e --arg title "$3" --argjson number "$2" '.number == $number and .title == $title' "$1" > /dev/null
+}
+
+page_has_diff() {
+  grep -q '^```diff' <<< "$(remote_show "$1" "$2")"
+}
+
 history_of() {
   git --git-dir="$1" show refs/heads/coverlint:branches/main/history.jsonl 2> /dev/null || true
 }
@@ -94,8 +122,35 @@ use_fixture() {
     read -r COVERLINT_PR COVERLINT_BRANCH < "$fixture/pr"
   fi
   COVERLINT_RECORD="$fixture/coverlint-record.json"
+  COVERLINT_LINES=""
+  if [[ -f "$fixture/coverlint-lines.json" ]]; then
+    COVERLINT_LINES="$fixture/coverlint-lines.json"
+  fi
   COVERLINT_OUT_DIR=$(mktemp -d "$work/out.XXXXXX")
-  export COVERLINT_KIND COVERLINT_SHA COVERLINT_AT COVERLINT_DEFAULT_BRANCH COVERLINT_CHARTS COVERLINT_BRANCH COVERLINT_PR COVERLINT_RECORD COVERLINT_OUT_DIR
+  export COVERLINT_KIND COVERLINT_SHA COVERLINT_AT COVERLINT_DEFAULT_BRANCH COVERLINT_CHARTS COVERLINT_BRANCH COVERLINT_PR COVERLINT_RECORD COVERLINT_LINES COVERLINT_OUT_DIR
+}
+
+stage_source() {
+  local remote=$1 files="$here/testdata/$2/source" index tree parent commit
+  index="$(mktemp -d "$work/index.XXXXXX")/index" || return 1
+  GIT_INDEX_FILE=$index git --git-dir="$remote" --work-tree="$files" add -A . || return 1
+  tree=$(GIT_INDEX_FILE=$index git --git-dir="$remote" write-tree) || return 1
+  parent=$(git --git-dir="$remote" rev-parse --verify -q refs/heads/main) || parent=""
+  commit=$(git --git-dir="$remote" -c user.name="Fixture Author" -c user.email=fixture@example.com commit-tree "$tree" ${parent:+-p "$parent"} -m "Commit the $2 source") || return 1
+  git --git-dir="$remote" update-ref refs/heads/main "$commit" || return 1
+  git --git-dir="$remote" config uploadpack.allowAnySHA1InWant true || return 1
+  printf '%s\n' "$commit"
+}
+
+fetch_source() {
+  local dir
+  dir=$(mktemp -d "$work/source.XXXXXX") || return 1
+  COVERLINT_REMOTE=$1 source_fetch "$dir" "$2" > /dev/null || return 1
+  printf '%s\n' "$dir"
+}
+
+publish_report() {
+  COVERLINT_REPORT=true GITHUB_SERVER_URL=https://github.example data_publish "$1"
 }
 
 stage_competitor() {
@@ -316,6 +371,134 @@ assert "a checkout with a token sets the header in the data repository" [ "$(git
 assert "a checkout with a token leaves the global config alone" [ ! -s "$GIT_CONFIG_GLOBAL" ]
 assert "a checkout of an existing branch has its files" [ -f "$dir/README.md" ]
 
+source_remote=$(new_remote)
+first_source=$(stage_source "$source_remote" report)
+stage_source "$source_remote" report-later > /dev/null
+fetched=$(mktemp -d "$work/source.XXXXXX")
+COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example run source_fetch "$fetched" "$first_source"
+assert "fetching the pushed commit succeeds" [ "$rc" = 0 ]
+assert "a pushed commit that is no longer the branch tip is fetched" git -C "$fetched" cat-file -e "${first_source}^{commit}"
+assert "fetching the pushed commit removes the auth header" lacks_header "$fetched"
+assert "fetching the pushed commit checks out nothing" [ "$(ls -A "$fetched")" = .git ]
+assert "fetching the pushed commit prints no token" lacks "$out$err" test-token
+
+fetched=$(mktemp -d "$work/source.XXXXXX")
+COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example run source_fetch "$fetched" "$(printf '%040d' 0 | tr 0 f)"
+assert "fetching a commit the remote does not have fails" [ "$rc" != 0 ]
+assert "a failed fetch removes the auth header" lacks_header "$fetched"
+
+fetched=$(mktemp -d "$work/source.XXXXXX")
+COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example run source_fetch "$fetched" "$(tr a-f A-F <<< "$first_source")"
+assert "a pushed commit that is not a lower-case hex SHA is refused" [ "$rc" != 0 ]
+assert "a refused pushed commit reaches no git command" [ -z "$(ls -A "$fetched")" ]
+
+off=$(new_remote)
+dir=$(new_checkout "$off")
+use_fixture report
+COVERLINT_REPORT=false run data_publish "$dir"
+assert "a publish with the report off succeeds" [ "$rc" = 0 ]
+plain=$(new_remote)
+dir=$(new_checkout "$plain")
+use_fixture report
+COVERLINT_LINES="" run data_publish "$dir"
+assert "the report off writes the same files as a run without line data" [ "$(git --git-dir="$off" rev-parse 'refs/heads/coverlint^{tree}')" = "$(git --git-dir="$plain" rev-parse 'refs/heads/coverlint^{tree}')" ]
+
+reported=$(new_remote)
+report_sha=$(stage_source "$reported" report)
+dir=$(new_checkout "$reported")
+use_fixture report
+export COVERLINT_SHA=$report_sha
+fetched=$(fetch_source "$reported" "$report_sha")
+merged="$(mktemp -d "$work/merged.XXXXXX")/merged-pr.json"
+COVERLINT_TEST_FIXTURE="$here/testdata/report" find_merged_pr "$report_sha" "$merged"
+COVERLINT_SOURCE_DIR=$fetched COVERLINT_MERGED_PR_FILE=$merged run publish_report "$dir"
+assert "a reported push succeeds" [ "$rc" = 0 ]
+assert "a reported push prints no warning" lacks "$out$err" "::warning::"
+assert "a reported push replaces the README with the report" readme_is_report "$reported"
+assert "a reported push shows the source behind a diff gutter" page_has_diff "$reported" tree/calc/calc.go.md
+assert "a reported push writes a page for each measured file" remote_has "$reported" tree/web/app.js.md
+assert "a reported push writes a page for each directory" remote_has "$reported" tree/web/README.md
+assert "a reported push writes the file list" remote_has "$reported" files.md
+assert "a reported push names the merged pull request" contains "$(remote_show "$reported" changes.md)" "#7 Add subtraction"
+assert "a reported push stores the line data" remote_has "$reported" branches/main/lines.json
+assert "a reported push stores the report state" remote_has "$reported" branches/main/report.json
+assert "a reported push stores the change log" remote_has "$reported" branches/main/changes.jsonl
+
+later_sha=$(stage_source "$reported" report-later)
+dir=$(new_checkout "$reported")
+use_fixture report-later
+export COVERLINT_SHA=$later_sha
+fetched=$(fetch_source "$reported" "$later_sha")
+COVERLINT_SOURCE_DIR=$fetched run publish_report "$dir"
+assert "a second reported push succeeds" [ "$rc" = 0 ]
+assert "a second reported push removes the page of a file no longer measured" remote_lacks "$reported" tree/web/app.js.md
+assert "a second reported push removes the page of a directory no longer measured" remote_lacks "$reported" tree/web/README.md
+assert "a second reported push adds a change line" [ "$(remote_show "$reported" branches/main/changes.jsonl | grep -c '')" = 2 ]
+
+before=$(remote_head "$reported")
+dir=$(new_checkout "$reported")
+use_fixture pull-request
+run publish_report "$dir"
+pr_data=$out
+assert "a pull request run with the report on succeeds" [ "$rc" = 0 ]
+assert "a pull request run with the report on writes nothing but its chart" only_pull_39 "$reported" "$before" "$(remote_head "$reported")"
+COVERLINT_REPORT=true GITHUB_SERVER_URL=https://github.example COVERLINT_DATA_DIR=$dir COVERLINT_DATA_SHA=$pr_data COVERLINT_RUN_ID=1 run "$COVERLINT_BINARY" publish comment
+assert "a pull request comment with the report on links the report" contains "$(cat "$COVERLINT_OUT_DIR/comment.md" 2> /dev/null)" "[Coverage report]("
+
+raced=$(new_remote)
+raced_sha=$(stage_source "$raced" report)
+dir=$(new_checkout "$raced")
+use_fixture report
+export COVERLINT_SHA=$raced_sha
+fetched=$(fetch_source "$raced" "$raced_sha")
+COVERLINT_SOURCE_DIR=$fetched run publish_report "$dir"
+stage_competitor "$raced"
+raced_sha=$(stage_source "$raced" report-later)
+dir=$(new_checkout "$raced")
+use_fixture report-later
+export COVERLINT_SHA=$raced_sha
+fetched=$(fetch_source "$raced" "$raced_sha")
+COVERLINT_SOURCE_DIR=$fetched run publish_report "$dir"
+assert "a reported push moved on the server during the push is retried" [ "$rc" = 0 ]
+assert "the server refused the first reported push" contains "$err" "[remote rejected]"
+assert "the retried report lands on top of the competing commit" git --git-dir="$raced" merge-base --is-ancestor refs/heads/competitor refs/heads/coverlint
+assert "the retried report keeps the competing file" remote_has "$raced" competitor.txt
+assert "the retried report removes the page of a file no longer measured" remote_lacks "$raced" tree/web/app.js.md
+assert "the retried report adds its change line" [ "$(remote_show "$raced" branches/main/changes.jsonl | grep -c '')" = 2 ]
+
+unlined=$(new_remote)
+unlined_sha=$(stage_source "$unlined" report)
+dir=$(new_checkout "$unlined")
+use_fixture report
+export COVERLINT_SHA=$unlined_sha COVERLINT_LINES=""
+fetched=$(fetch_source "$unlined" "$unlined_sha")
+COVERLINT_SOURCE_DIR=$fetched run publish_report "$dir"
+assert "a reported push without line data succeeds" [ "$rc" = 0 ]
+assert "a reported push without line data writes the file pages" remote_has "$unlined" tree/calc/calc.go.md
+assert "a reported push without line data shows no source" [ -z "$(remote_fences "$unlined")" ]
+
+invalid=$(new_remote)
+invalid_sha=$(stage_source "$invalid" report)
+dir=$(new_checkout "$invalid")
+use_fixture report
+printf '{"schema":2,"files":[]}\n' > "$work/invalid-lines.json"
+export COVERLINT_SHA=$invalid_sha COVERLINT_LINES="$work/invalid-lines.json"
+fetched=$(fetch_source "$invalid" "$invalid_sha")
+COVERLINT_SOURCE_DIR=$fetched run publish_report "$dir"
+assert "a reported push with invalid line data succeeds" [ "$rc" = 0 ]
+assert "a reported push with invalid line data warns" contains "$err" "::warning::The line data could not be read and was ignored"
+assert "a reported push with invalid line data writes the file pages" remote_has "$invalid" tree/calc/calc.go.md
+assert "a reported push with invalid line data shows no source" [ -z "$(remote_fences "$invalid")" ]
+
+sourceless=$(new_remote)
+dir=$(new_checkout "$sourceless")
+use_fixture report
+run publish_report "$dir"
+assert "a reported push without the pushed commit succeeds" [ "$rc" = 0 ]
+assert "a reported push without the pushed commit records the history" [ "$(history_count "$sourceless")" = 1 ]
+assert "a reported push without the pushed commit warns" contains "$err" "The coverage report was not updated: the pushed commit could not be read"
+assert "a reported push without the pushed commit still stores the line data" remote_has "$sourceless" branches/main/lines.json
+
 mkdir "$work/bin"
 cat > "$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
@@ -404,6 +587,35 @@ run find_pull_request evansims main "$(printf '%040d' 0 | tr 0 e)"
 assert "no pull request at the tested commit prints nothing" [ "$rc:$out" = "0:" ]
 
 fake_gh
+merged_dir=$(mktemp -d "$work/merged.XXXXXX")
+pulls="repos/evansims/coverlint/commits/${sha}/pulls"
+reply GET "$pulls" 200 '[{"number":3,"title":"First","merged_at":"2026-12-14T09:00:00Z","merge_commit_sha":"'"$third"'"},{"number":5,"title":"Second","merged_at":"2026-12-14T09:30:00Z","merge_commit_sha":"'"$sha"'"}]'
+run find_merged_pr "$sha" "$merged_dir/merge-commit.json"
+assert "the merged pull request whose merge commit is the pushed commit is chosen" [ "$rc:$(cat "$merged_dir/merge-commit.json" 2> /dev/null)" = '0:{"number":5,"title":"Second"}' ]
+assert "the merged pull request lookup asks for the commit's pull requests" called "$pulls"
+reply GET "$pulls" 200 '[{"number":2,"title":"Open","merged_at":null,"merge_commit_sha":"'"$sha"'"},{"number":9,"title":"Merged","merged_at":"2026-12-14T09:00:00Z","merge_commit_sha":"'"$third"'"}]'
+run find_merged_pr "$sha" "$merged_dir/open.json"
+assert "an open pull request is not the merged one" [ "$rc:$(cat "$merged_dir/open.json" 2> /dev/null)" = '0:{"number":9,"title":"Merged"}' ]
+reply GET "$pulls" 200 '[{"number":9,"title":"Later","merged_at":"2026-12-14T09:00:00Z","merge_commit_sha":"'"$third"'"},{"number":4,"title":"Earlier","merged_at":"2026-12-14T09:30:00Z","merge_commit_sha":"'"$third"'"}]'
+run find_merged_pr "$sha" "$merged_dir/lowest.json"
+assert "without a matching merge commit the lowest number is chosen" [ "$rc:$(cat "$merged_dir/lowest.json" 2> /dev/null)" = '0:{"number":4,"title":"Earlier"}' ]
+reply GET "$pulls" 200 '[{"number":2,"title":"Open","merged_at":null,"merge_commit_sha":"'"$sha"'"}]'
+run find_merged_pr "$sha" "$merged_dir/none.json"
+assert "no merged pull request succeeds" [ "$rc" = 0 ]
+assert "no merged pull request writes no file" [ ! -e "$merged_dir/none.json" ]
+reply GET "$pulls" 200 '[{"number":6,"title":"Say \"hi\" \\ back\nthen","merged_at":"2026-12-14T09:00:00Z","merge_commit_sha":"'"$sha"'"}]'
+run find_merged_pr "$sha" "$merged_dir/title.json"
+assert "a title with a quote, a backslash and a newline is valid JSON" merged_title_is "$merged_dir/title.json" 6 $'Say "hi" \\ back\nthen'
+reply GET "$pulls" 502
+run find_merged_pr "$sha" "$merged_dir/failed.json"
+assert "a failed merged pull request lookup fails" [ "$rc" != 0 ]
+assert "a failed merged pull request lookup writes no file" [ ! -e "$merged_dir/failed.json" ]
+
+fake_gh
+run find_merged_pr "$(tr a-f A-F <<< "$sha")" "$merged_dir/refused.json"
+assert "a pushed commit that is not a lower-case hex SHA is not looked up" [ "$rc:$(grep -c '' "$FAKE_GH_DIR/calls")" = "1:0" ]
+
+fake_gh
 reply GET repos/evansims/coverlint/actions/runs/7/artifacts 200 '{"artifacts":[{"name":"coverlint-record-2-old","expired":true},{"name":"coverlint-record-1-abc","expired":false},{"name":"other","expired":false}]}'
 run find_record_artifact 7 1
 assert "the triggering run's record artifact is found" [ "$rc:$out" = "0:coverlint-record-1-abc" ]
@@ -479,6 +691,11 @@ COVERLINT_TEST_FIXTURE="$here/testdata/pull-request" run find_pull_request evans
 assert "a fixture supplies the pull request" [ "$rc:$out" = "0:39 main" ]
 COVERLINT_TEST_FIXTURE="$here/testdata/pull-request" run upsert_comment 39 "$comment"
 assert "a fixture run posts no comment" [ "$rc" = 0 ]
+COVERLINT_TEST_FIXTURE="$here/testdata/report" run find_merged_pr "$sha" "$merged_dir/fixture.json"
+assert "a fixture supplies the merged pull request" [ "$rc:$(cat "$merged_dir/fixture.json" 2> /dev/null)" = '0:{"number": 7, "title": "Add subtraction"}' ]
+COVERLINT_TEST_FIXTURE="$here/testdata/push" run find_merged_pr "$sha" "$merged_dir/no-fixture.json"
+assert "a fixture without a merged pull request supplies none" [ "$rc" = 0 ]
+assert "a fixture without a merged pull request writes no file" [ ! -e "$merged_dir/no-fixture.json" ]
 assert "fixture runs make no gh call" [ ! -s "$FAKE_GH_DIR/calls" ]
 
 echo "${passed} passed, ${failed} failed"

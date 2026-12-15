@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "tool": "v1.5.0",
+  "passed": true,
+  "score": 90,
+  "line": {
+    "hit": 9,
+    "total": 10
+  },
+  "branch": null,
+  "function": null,
+  "thresholds": {
+    "min_coverage": 80
+  },
+  "violations": [],
+  "files": [
+    {
+      "path": "example.com/calc/calc/calc.go",
+      "line": {
+        "hit": 9,
+        "total": 10
+      }
+    }
+  ],
+  "patch": null
+}

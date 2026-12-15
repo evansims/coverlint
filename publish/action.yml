@@ -14,6 +14,10 @@ inputs:
     description: 'Post or update the pull request comment (default: true)'
     required: false
     default: 'true'
+  report:
+    description: 'Write a browsable coverage report for the default branch to the data branch: true or false. The report holds a copy of each measured source file.'
+    required: false
+    default: 'false'
   token:
     description: 'Token that reads the triggering run''s artifacts, pushes the data branch and writes the pull request comment. Needs actions: read, contents: write and pull-requests: write.'
     required: false
@@ -116,6 +120,10 @@ runs:
           exit 1
         fi
         echo "path=${record}" >> "$GITHUB_OUTPUT"
+        lines="${RECORD_DIR}/coverlint-lines.json"
+        if [[ -f "$lines" && ! -L "$lines" ]]; then
+          echo "lines=${lines}" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Check out the data branch
       id: data
@@ -166,6 +174,39 @@ runs:
           echo "::warning::Could not list the open pull requests, so charts of closed pull requests were kept"
         fi
 
+    - name: Fetch the pushed commit
+      id: source
+      if: steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != '' && steps.event.outputs.is-default-branch == 'true' && inputs.report == 'true'
+      shell: bash
+      env:
+        COVERLINT_TOKEN: ${{ inputs.token }}
+        HEAD_SHA: ${{ steps.event.outputs.head-sha }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        export COVERLINT_REMOTE="${COVERLINT_TEST_REMOTE:-${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git}"
+        if dir=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-source.XXXXXX") && source_fetch "$dir" "$HEAD_SHA"; then
+          echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning::Could not fetch the pushed commit, so the coverage report was not updated"
+        fi
+
+    - name: Find the merged pull request
+      id: merged
+      if: steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != '' && steps.event.outputs.is-default-branch == 'true' && inputs.report == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        HEAD_SHA: ${{ steps.event.outputs.head-sha }}
+      run: |
+        source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
+        if dir=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-merged.XXXXXX") && find_merged_pr "$HEAD_SHA" "${dir}/merged-pr.json"; then
+          if [[ -f "${dir}/merged-pr.json" ]]; then
+            echo "file=${dir}/merged-pr.json" >> "$GITHUB_OUTPUT"
+          fi
+        else
+          echo "::warning::Could not look up the pull request for the pushed commit, so the report shows a direct push"
+        fi
+
     - name: Publish coverage data
       id: publish
       if: steps.event.outputs.proceed == 'true' && steps.data.outputs.dir != '' && (steps.event.outputs.kind == 'push' || steps.pr.outputs.number != '')
@@ -184,6 +225,10 @@ runs:
         COVERLINT_CHARTS: ${{ inputs.charts != '' && inputs.charts || steps.event.outputs.charts-default }}
         COVERLINT_RUN_ID: ${{ steps.event.outputs.run-id }}
         OPEN_PRS_FILE: ${{ steps.open-prs.outputs.file }}
+        COVERLINT_REPORT: ${{ inputs.report }}
+        COVERLINT_LINES: ${{ steps.record.outputs.lines }}
+        COVERLINT_SOURCE_DIR: ${{ steps.source.outputs.dir }}
+        COVERLINT_MERGED_PR_FILE: ${{ steps.merged.outputs.file }}
       run: |
         source "${GITHUB_ACTION_PATH//\\//}/publish.sh"
         out=$(mktemp -d "${RUNNER_TEMP//\\//}/coverlint-out.XXXXXX")
