@@ -399,3 +399,64 @@ func show(files []FileChange) string {
 	}
 	return b.String()
 }
+
+func TestNewChangeRerunCapped(t *testing.T) {
+	stored := &Change{
+		SHA:   shaA,
+		At:    "2026-12-14T22:55:01Z",
+		PR:    &PullRequest{Number: 5, Title: "first"},
+		Score: [2]*float64{num(90), num(91)},
+		Files: []FileChange{
+			{Path: "a.go", Was: pair(0, 10), Now: pair(10, 10)},
+			{Path: "gen/x.go", Unmatched: true, Was: pair(1, 1)},
+		},
+		More: 500, Up: 1, Down: 2, Added: 3, Removed: 4,
+	}
+	storedFiles := show(stored.Files)
+	previous := &Snapshot{Files: []SnapshotFile{matched("a.go", pair(10, 10)), matched("b.go", pair(1, 2))}}
+	current := []SnapshotFile{matched("a.go", pair(9, 10)), matched("b.go", pair(2, 2))}
+	in := ChangeInput{SHA: shaA, PR: NewPullRequest(6, "second"), Before: num(50), After: 92, Previous: previous, Current: current, Rerun: stored}
+	c := NewChange(in)
+	if show(c.Files) != storedFiles || c.More != 500 || c.Up != 1 || c.Down != 2 || c.Added != 3 || c.Removed != 4 {
+		t.Errorf("capped rerun = files %s, more %d, up %d, down %d, added %d, removed %d", show(c.Files), c.More, c.Up, c.Down, c.Added, c.Removed)
+	}
+	if *c.Score[0] != 90 || *c.Score[1] != 92 || c.PR == nil || c.PR.Number != 6 {
+		t.Errorf("capped rerun score %v, %v, pr %+v", *c.Score[0], *c.Score[1], c.PR)
+	}
+	*c.Files[0].Was = [2]int64{}
+	c.Files[1].Path = "changed"
+	if show(stored.Files) != storedFiles {
+		t.Errorf("NewChange returned the stored line's files")
+	}
+	in.PR = nil
+	if c := NewChange(in); c.PR == nil || *c.PR != (PullRequest{Number: 5, Title: "first"}) {
+		t.Errorf("capped rerun with no pull request = %+v", c.PR)
+	}
+}
+
+func TestNewChangeRerunKeepsPullRequest(t *testing.T) {
+	stored := &Change{SHA: shaA, PR: &PullRequest{Number: 5, Title: "first"}, Score: [2]*float64{num(90), num(91)}}
+	in := ChangeInput{SHA: shaA, After: 92, Previous: &Snapshot{}, Rerun: stored}
+	c := NewChange(in)
+	if c.PR == nil || *c.PR != *stored.PR {
+		t.Fatalf("rerun with no pull request = %+v, want the stored one", c.PR)
+	}
+	c.PR.Title = "changed"
+	if stored.PR.Title != "first" {
+		t.Errorf("NewChange returned the stored pull request")
+	}
+	in.PR = NewPullRequest(6, "second")
+	if c := NewChange(in); c.PR != in.PR {
+		t.Errorf("rerun with a pull request = %+v, want %+v", c.PR, in.PR)
+	}
+}
+
+func TestSnapshotEncodeSchema(t *testing.T) {
+	data := (&Snapshot{SHA: shaA, At: "2026-12-14T22:55:01Z"}).Encode()
+	if !bytes.HasPrefix(data, []byte(`{"schema":1,`)) {
+		t.Fatalf("Encode with a zero schema = %s", data)
+	}
+	if _, err := DecodeSnapshot(data); err != nil {
+		t.Errorf("DecodeSnapshot: %v", err)
+	}
+}

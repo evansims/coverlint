@@ -103,7 +103,7 @@ func (s *Snapshot) Encode() []byte {
 		Schema int    `json:"schema"`
 		SHA    string `json:"sha"`
 		At     string `json:"at"`
-	}{s.Schema, s.SHA, s.At})
+	}{SnapshotSchema, s.SHA, s.At})
 	var buf bytes.Buffer
 	buf.Write(head[:len(head)-1])
 	buf.WriteString(`,"files":[` + "\n")
@@ -232,6 +232,17 @@ func NewChange(in ChangeInput) Change {
 	}
 	if in.Rerun != nil {
 		c.Score[0] = copyOf(in.Rerun.Score[0])
+		if c.PR == nil {
+			c.PR = copyOf(in.Rerun.PR)
+		}
+		if in.Rerun.More > 0 {
+			for _, f := range in.Rerun.Files {
+				f.Was, f.Now = copyOf(f.Was), copyOf(f.Now)
+				c.Files = append(c.Files, f)
+			}
+			c.More, c.Up, c.Down, c.Added, c.Removed = in.Rerun.More, in.Rerun.Up, in.Rerun.Down, in.Rerun.Added, in.Rerun.Removed
+			return c
+		}
 	}
 	now := make(map[string]*[2]int64, len(in.Current))
 	for _, f := range in.Current {
