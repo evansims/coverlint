@@ -275,3 +275,33 @@ jobs:
             echo "::error::the tag push moved the data branch from ${BEFORE} to ${after}"
             exit 1
           fi
+
+      - name: Push the report fixture's source to main
+        id: report-fixture
+        run: |
+          clone="${RUNNER_TEMP}/coverlint-report-source"
+          fixture="${RUNNER_TEMP}/coverlint-report-fixture"
+          git init -q "$clone"
+          cp -R publish/testdata/report/source/. "$clone/"
+          git -C "$clone" add -A
+          git -C "$clone" -c user.name="Coverlint Test" -c user.email=test@example.com -c commit.gpgsign=false commit -q -m "Add the report fixture's source"
+          git -C "$clone" push -q "$COVERLINT_TEST_REMOTE" HEAD:refs/heads/main
+          git --git-dir="$COVERLINT_TEST_REMOTE" config uploadpack.allowAnySHA1InWant true
+          sha=$(git -C "$clone" rev-parse HEAD)
+          cp -R publish/testdata/report "$fixture"
+          jq --arg sha "$sha" '.workflow_run.head_sha = $sha' publish/testdata/report/event.json > "$fixture/event.json"
+          echo "dir=${fixture}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish a reported push to the default branch
+        uses: ./publish
+        with:
+          report: true
+        env:
+          COVERLINT_TEST_FIXTURE: ${{ steps.report-fixture.outputs.dir }}
+
+      - name: Assert the report was published
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          readme=$(git --git-dir="$COVERLINT_TEST_REMOTE" show refs/heads/coverlint:README.md) || fail "the data branch has no README.md"
+          [[ "$readme" == "# Coverage for"* ]] || fail "README.md is not the coverage report"
+          git --git-dir="$COVERLINT_TEST_REMOTE" cat-file -e refs/heads/coverlint:tree/calc/calc.go.md || fail "the report did not write tree/calc/calc.go.md"

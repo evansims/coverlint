@@ -56,19 +56,14 @@ data_fetch() {
   git -C "$dir" clean -q -fdx || return 1
 }
 
-data_checkout() {
-  local dir=$1 branch=${COVERLINT_DATA_BRANCH:-} header status=0
-  if ! git check-ref-format "refs/heads/${branch}"; then
-    annotate error "The branch input '${branch}' is not a valid branch name"
-    return 1
-  fi
+origin_init() {
+  local dir=$1 header
   if [[ -z ${COVERLINT_REMOTE:-} ]]; then
     annotate error "COVERLINT_REMOTE is not set"
     return 1
   fi
   git -C "$dir" init -q || return 1
   git -C "$dir" config --local core.autocrlf false || return 1
-  git -C "$dir" symbolic-ref HEAD "refs/heads/${branch}" || return 1
   git -C "$dir" remote add origin "$COVERLINT_REMOTE" || return 1
   if [[ -n ${COVERLINT_TOKEN:-} ]]; then
     if [[ -z ${GITHUB_SERVER_URL:-} ]]; then
@@ -79,6 +74,16 @@ data_checkout() {
     echo "::add-mask::${header}"
     git -C "$dir" config --local "http.${GITHUB_SERVER_URL}/.extraheader" "AUTHORIZATION: basic ${header}" || return 1
   fi
+}
+
+data_checkout() {
+  local dir=$1 branch=${COVERLINT_DATA_BRANCH:-} status=0
+  if ! git check-ref-format "refs/heads/${branch}"; then
+    annotate error "The branch input '${branch}' is not a valid branch name"
+    return 1
+  fi
+  origin_init "$dir" || return 1
+  git -C "$dir" symbolic-ref HEAD "refs/heads/${branch}" || return 1
   git -C "$dir" ls-remote --exit-code origin "refs/heads/${branch}" > /dev/null || status=$?
   case $status in
     0) data_fetch "$dir" "$branch" ;;
@@ -104,6 +109,22 @@ data_forget_token() {
   [[ -d "$1/.git" ]] || return 0
   git -C "$1" config --local --unset-all "http.${GITHUB_SERVER_URL}/.extraheader" || status=$?
   [[ $status -eq 0 || $status -eq 5 ]]
+}
+
+source_fetch() {
+  local dir=$1 sha=$2 status=0 sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
+  if [[ ! $sha =~ $sha_pattern ]]; then
+    annotate error "The pushed commit is not a 40 or 64 character hex SHA"
+    return 1
+  fi
+  if origin_init "$dir"; then
+    git -C "$dir" fetch -q --no-tags --depth=1 origin "$sha" || status=1
+  else
+    status=1
+  fi
+  data_forget_token "$dir" || status=1
+  [[ $status -eq 0 ]] || return 1
+  git -C "$dir" cat-file -e "${sha}^{commit}"
 }
 
 data_head() {
@@ -205,6 +226,24 @@ find_pull_request() {
     return 1
   fi
   printf '%s %s\n' "$number" "$base"
+}
+
+find_merged_pr() {
+  local sha=$1 file=$2 pulls merged sha_pattern='^[0-9a-f]{40}([0-9a-f]{24})?$'
+  if [[ ! $sha =~ $sha_pattern ]]; then
+    annotate error "The pushed commit is not a 40 or 64 character hex SHA"
+    return 1
+  fi
+  if [[ -n ${COVERLINT_TEST_FIXTURE:-} ]]; then
+    if [[ -f "$COVERLINT_TEST_FIXTURE/merged-pr.json" ]]; then
+      cp "$COVERLINT_TEST_FIXTURE/merged-pr.json" "$file" || return 1
+    fi
+    return 0
+  fi
+  pulls=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" -f per_page=100) || return 1
+  merged=$(jq -c --arg sha "$sha" '[.[] | select(.merged_at != null)] | map(select(.merge_commit_sha == $sha)) + sort_by(.number) | .[0] // empty | {number, title}' <<< "$pulls") || return 1
+  [[ -n $merged ]] || return 0
+  printf '%s\n' "$merged" > "$file"
 }
 
 list_open_prs() {

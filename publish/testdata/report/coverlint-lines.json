@@ -1,0 +1,1 @@
+{"schema":1,"files":[{"path":"example.com/calc/calc/calc.go","kind":"go","counts":false,"lines":[[3,4,1],[7,8,1],[11,12,1],[13,13,0],[15,15,1]]},{"path":"web/app.js","kind":"lines","counts":true,"lines":[[1,1,4],[2,2,4],[3,3,0],[5,5,4]]}]}
