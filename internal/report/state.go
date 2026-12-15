@@ -231,7 +231,9 @@ func NewChange(in ChangeInput) Change {
 		Files: []FileChange{},
 	}
 	if in.Rerun != nil {
-		c.At = in.Rerun.At
+		if _, err := time.Parse(time.RFC3339, in.Rerun.At); err == nil {
+			c.At = in.Rerun.At
+		}
 		c.Score[0] = copyOf(in.Rerun.Score[0])
 		if c.PR == nil {
 			c.PR = copyOf(in.Rerun.PR)

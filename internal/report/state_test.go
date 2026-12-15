@@ -431,6 +431,13 @@ func TestNewChangeRerunKeepsTime(t *testing.T) {
 	if c.At != rerun.At {
 		t.Errorf("re-run at = %s, want the stored %s", c.At, rerun.At)
 	}
+	for _, at := range []string{"", "yesterday", "2026-12-14 10:00:00"} {
+		rerun.At = at
+		c = NewChange(ChangeInput{SHA: shaA, At: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), After: 2, Rerun: rerun})
+		if c.At != "2026-12-15T09:00:00Z" {
+			t.Errorf("re-run of a line stored at %q = %s, want this run's time", at, c.At)
+		}
+	}
 }
 
 func TestNewChangeRerunCapped(t *testing.T) {
