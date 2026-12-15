@@ -392,6 +392,18 @@ COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=htt
 assert "a pushed commit that is not a lower-case hex SHA is refused" [ "$rc" != 0 ]
 assert "a refused pushed commit reaches no git command" [ -z "$(ls -A "$fetched")" ]
 
+data_left=$(mktemp -d "$work/data.XXXXXX")
+source_left=$(mktemp -d "$work/source.XXXXXX")
+COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example origin_init "$data_left" > /dev/null
+COVERLINT_REMOTE=$source_remote COVERLINT_TOKEN=test-token GITHUB_SERVER_URL=https://github.example origin_init "$source_left" > /dev/null
+assert "a fetch cancelled after writing its config leaves the auth header" has_header "$source_left"
+GITHUB_SERVER_URL=https://github.example run forget_tokens "$data_left" "$source_left"
+assert "removing the credentials succeeds" [ "$rc" = 0 ]
+assert "removing the credentials clears the data directory's header" lacks_header "$data_left"
+assert "removing the credentials clears a cancelled fetch's header" lacks_header "$source_left"
+GITHUB_SERVER_URL=https://github.example run forget_tokens "$data_left" ""
+assert "removing the credentials without a fetch directory succeeds" [ "$rc" = 0 ]
+
 off=$(new_remote)
 dir=$(new_checkout "$off")
 use_fixture report
@@ -533,10 +545,14 @@ if (( status >= 400 )); then
   echo "gh: request failed (HTTP ${status})" >&2
   exit 1
 fi
-if [[ -n $filter ]]; then jq -r "$filter" <<< "$body"; else printf '%s\n' "$body"; fi
+if [[ -n $filter ]]; then "$FAKE_GH_JQ" -r "$filter" <<< "$body"; else printf '%s\n' "$body"; fi
 FAKE
 chmod +x "$work/bin/gh"
-export PATH="$work/bin:$PATH"
+FAKE_GH_JQ=$(command -v jq)
+export FAKE_GH_JQ PATH="$work/bin:$PATH"
+mkdir "$work/nojq"
+printf '#!/bin/sh\nexit 127\n' > "$work/nojq/jq"
+chmod +x "$work/nojq/jq"
 
 fake_gh() {
   FAKE_GH_DIR=$(mktemp -d "$work/gh.XXXXXX")
@@ -606,6 +622,10 @@ assert "no merged pull request writes no file" [ ! -e "$merged_dir/none.json" ]
 reply GET "$pulls" 200 '[{"number":6,"title":"Say \"hi\" \\ back\nthen","merged_at":"2026-12-14T09:00:00Z","merge_commit_sha":"'"$sha"'"}]'
 run find_merged_pr "$sha" "$merged_dir/title.json"
 assert "a title with a quote, a backslash and a newline is valid JSON" merged_title_is "$merged_dir/title.json" 6 $'Say "hi" \\ back\nthen'
+reply GET "$pulls" 200 '[{"number":3,"title":"First","merged_at":"2026-12-14T09:00:00Z","merge_commit_sha":"'"$third"'"},{"number":5,"title":"Second","merged_at":"2026-12-14T09:30:00Z","merge_commit_sha":"'"$sha"'"}]'
+PATH="$work/nojq:$PATH" run find_merged_pr "$sha" "$merged_dir/no-jq.json"
+assert "the merged pull request is found on a runner without jq" [ "$rc:$(cat "$merged_dir/no-jq.json" 2> /dev/null)" = '0:{"number":5,"title":"Second"}' ]
+assert "the merged pull request is selected by gh's own filter" called --jq
 reply GET "$pulls" 502
 run find_merged_pr "$sha" "$merged_dir/failed.json"
 assert "a failed merged pull request lookup fails" [ "$rc" != 0 ]
