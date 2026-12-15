@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The report keeps a history for each file and a table of what each push to the default branch did to coverage, with the pull request GitHub associates with the pushed commit.
 - The report's home page draws trend charts for the last 3 months, the last 30 pushes, the last 12 months and all time.
 - When a report exists, the pull request comment's footer and the job summary of a push run link to it.
-- The publish action writes a badge for every branch it records: `branches/<branch>/coverage.svg` and `coverage.json` on the data branch, showing the branch's most recent push that passed its checks. The badge at the root still follows the default branch.
+- The publish action writes a badge for each branch it records: `branches/<branch>/coverage.svg` and `coverage.json` on the data branch, showing the branch's most recent push that passed its checks. A branch gets its badge with its first such push. The badge at the root still follows the default branch.
 
 ### Changed
 
