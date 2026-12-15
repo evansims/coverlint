@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -182,7 +183,7 @@ func dataInputFromEnv() (DataInput, error) {
 	}
 	if path := os.Getenv("COVERLINT_BRANCHES_FILE"); path != "" {
 		if branches, err := readBranches(path); err != nil {
-			in.Warnings = append(in.Warnings, "The branch list could not be read, so coverage data of deleted branches was kept")
+			in.Warnings = append(in.Warnings, branchListWarning(err))
 		} else {
 			in.Branches, in.BranchesKnown = branches, true
 		}
@@ -417,11 +418,29 @@ func readBranches(path string) ([]string, error) {
 			continue
 		}
 		if !validBranch(line) {
-			return nil, fmt.Errorf("line %d of COVERLINT_BRANCHES_FILE is not a valid branch name", i+1)
+			return nil, invalidBranchLine(i + 1)
 		}
 		branches = append(branches, line)
 	}
 	return branches, nil
+}
+
+type invalidBranchLine int
+
+func (n invalidBranchLine) Error() string {
+	return fmt.Sprintf("line %d is not a valid branch name", int(n))
+}
+
+func branchListWarning(err error) string {
+	cause := "the file could not be read"
+	var line invalidBranchLine
+	switch {
+	case errors.As(err, &line):
+		cause = line.Error()
+	case errors.Is(err, fs.ErrNotExist):
+		cause = "the file is missing"
+	}
+	return "The branch list could not be read (" + cause + "), so coverage data of deleted branches was kept"
 }
 
 func readRecord(path string) (*record.Record, error) {
