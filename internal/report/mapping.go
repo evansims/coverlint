@@ -41,18 +41,22 @@ func (n normalised) segments() int {
 
 func ParseModule(gomod []byte) (string, bool) {
 	text := strings.TrimPrefix(string(gomod), "\ufeff")
-	inBlock := false
+	inBlock, inOtherBlock := false, false
 	for line := range strings.Lines(text) {
 		line, _, _ = strings.Cut(line, "//")
 		line = strings.TrimSpace(line)
-		if line == "" {
+		switch {
+		case line == "":
 			continue
-		}
-		if inBlock {
+		case inBlock:
 			return modulePath(line)
+		case inOtherBlock:
+			inOtherBlock = line != ")"
+			continue
 		}
 		rest, ok := strings.CutPrefix(line, "module")
 		if !ok || rest != "" && !strings.ContainsAny(rest[:1], " \t(\"`") {
+			inOtherBlock = strings.HasSuffix(line, "(")
 			continue
 		}
 		rest = strings.TrimSpace(rest)
@@ -160,7 +164,7 @@ func (m mapper) match(e Entry, n normalised) (string, bool) {
 	if m.exact[n.path] {
 		return n.path, true
 	}
-	if m.base != "" && n.class != absoluteClass && m.exact[m.base+"/"+n.path] {
+	if m.base != "" && !isAbsolute(e.ReportPath) && m.exact[m.base+"/"+n.path] {
 		return m.base + "/" + n.path, true
 	}
 	if e.Kind == "" {

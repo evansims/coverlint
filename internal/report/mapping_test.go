@@ -19,6 +19,7 @@ func TestParseModule(t *testing.T) {
 		{"quoted", "module \"example.com/m\"\n"},
 		{"block", "module (\n\texample.com/m\n)\n"},
 		{"preamble", "\ufeff\n\n// a comment\n  // another\n\nmodule example.com/m\r\n"},
+		{"after other blocks", "require (\n\tmodule v0.0.0\n)\nreplace (\n\tmodule => ../module\n)\nmodule example.com/m\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := ParseModule([]byte(tc.gomod))
@@ -256,6 +257,44 @@ func TestMapPaths(t *testing.T) {
 			workDir: "packages/web",
 			tree:    []string{"packages/web/src/app.js", "other/src/app.js"},
 			want:    []string{""},
+		},
+		{
+			name:    "working directory not applied to an absolute Go path",
+			entries: []Entry{{"/src/app.go", lines.KindGo}},
+			workDir: "packages/web",
+			tree:    []string{"packages/web/src/app.go", "other/src/app.go"},
+			want:    []string{""},
+		},
+		{
+			name:    "working directory not applied to a Windows Go path",
+			entries: []Entry{{`C:\src\app.go`, lines.KindGo}},
+			workDir: "packages/web",
+			tree:    []string{"packages/web/src/app.go", "other/src/app.go"},
+			want:    []string{""},
+		},
+		{
+			name:    "an entry its module decides still counts towards the shared root",
+			entries: []Entry{{"example.com/a/x.go", lines.KindGo}, {"example.com/b/y/z.go", lines.KindGo}},
+			modules: []Module{{Dir: "tools", Path: "example.com/a"}},
+			tree:    []string{"y/z.go"},
+			want:    []string{"", ""},
+		},
+		{
+			name:    "a single relative entry shares its own directories",
+			entries: []Entry{{"x/lib/util.js", lines.KindLines}},
+			want:    []string{"lib/util.js"},
+		},
+		{
+			name:    "a repeated tree path is one candidate",
+			entries: []Entry{{"util.js", lines.KindLines}},
+			tree:    []string{"lib/util.js", "lib/util.js"},
+			want:    []string{"lib/util.js"},
+		},
+		{
+			name:    "working directory with a leading dot slash and a trailing slash",
+			entries: []Entry{{"src/app.js", lines.KindLines}},
+			workDir: "./packages/web/",
+			want:    []string{"packages/web/src/app.js"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
