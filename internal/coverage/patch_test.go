@@ -197,7 +197,10 @@ func TestRunPatchAnnotations(t *testing.T) {
 
 func TestRunNoDiffChangesNothing(t *testing.T) {
 	delimiters := regexp.MustCompile(`COVERLINT_[A-Z_]+_[0-9a-f]{32}`)
-	normalize := func(s string) string { return delimiters.ReplaceAllString(s, "DELIMITER") }
+	timestamps := regexp.MustCompile(`"timestamp":"[^"]*"`)
+	normalize := func(s string) string {
+		return timestamps.ReplaceAllString(delimiters.ReplaceAllString(s, "DELIMITER"), `"timestamp":"TIMESTAMP"`)
+	}
 
 	before := runWithPatch(t, map[string]string{"COVERLINT_DIFF": ""})
 	after := runWithPatch(t, map[string]string{"COVERLINT_DIFF": "", "INPUT_MIN-PATCH": "80"})
