@@ -3,6 +3,7 @@ package coverage
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -259,6 +260,42 @@ func TestRunMultiFormat(t *testing.T) {
 	}
 	if strings.Join(names, ",") != "gocover,lcov,Total" {
 		t.Errorf("results names = %v, want [gocover lcov Total]", names)
+	}
+}
+
+func TestRunLineCoverageAtItsMinimumPasses(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+	dir := t.TempDir()
+
+	var lcov strings.Builder
+	lcov.WriteString("SF:src/app.js\n")
+	for line := 1; line <= 100; line++ {
+		hits := 0
+		if line <= 57 {
+			hits = 1
+		}
+		fmt.Fprintf(&lcov, "DA:%d,%d\n", line, hits)
+	}
+	lcov.WriteString("LF:100\nLH:57\nend_of_record\n")
+	if err := os.WriteFile(filepath.Join(dir, "lcov.info"), []byte(lcov.String()), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "lcov.info",
+		"INPUT_FORMAT":            "lcov",
+		"INPUT_WORKING-DIRECTORY": dir,
+		"INPUT_FAIL-ON-ERROR":     "true",
+		"INPUT_MIN-LINE":          "57",
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	output, _ := os.ReadFile(outputFile)
+	if results := outputValue(t, string(output), "results"); !strings.Contains(results, `"line":57,`) && !strings.Contains(results, `"line":57}`) {
+		t.Errorf("results output should carry \"line\":57, got %s", results)
 	}
 }
 
