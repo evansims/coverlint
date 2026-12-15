@@ -403,6 +403,24 @@ func TestGenerateSARIFSamePathInBoth(t *testing.T) {
 	}
 }
 
+func TestGenerateSARIFOrdersKindsByStartLine(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"pkg/a.go": {Lines: map[int]int64{5: 0}},
+	}
+	blockDetails := map[string]map[string]*BlockEntry{
+		"pkg/a.go": {"pkg/a.go:2.1,3.1": {Stmts: 1, Count: 0}},
+	}
+
+	results := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev").Runs[0].Results
+	if len(results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(results))
+	}
+	first, second := results[0].Locations[0].PhysicalLocation.Region, results[1].Locations[0].PhysicalLocation.Region
+	if results[0].RuleID != "coverage/uncovered-block" || first.StartLine != 2 || results[1].RuleID != "coverage/uncovered-line" || second.StartLine != 5 {
+		t.Errorf("results = %s at %d, %s at %d, want coverage/uncovered-block at 2 then coverage/uncovered-line at 5", results[0].RuleID, first.StartLine, results[1].RuleID, second.StartLine)
+	}
+}
+
 func TestGenerateSARIFToolVersion(t *testing.T) {
 	doc := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "1.6.0")
 

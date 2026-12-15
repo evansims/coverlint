@@ -2224,7 +2224,7 @@ func TestPruneBranchesNotice(t *testing.T) {
 		"three":           {files: []string{"branches/a/history.jsonl", "branches/b/latest.json", "branches/c/changes.jsonl"}, notices: []string{"Removed the coverage data of 3 deleted branches"}},
 		"nothing removed": {files: []string{"branches/release~2F1.x/history.jsonl"}},
 		"no branch files": {files: []string{"branches/stale/keep.txt"}},
-		"removal fails":   {files: []string{"branches/gone/latest.json/x", "branches/other/history.jsonl"}, notices: []string{one}, warnings: []string{"Coverage data of a deleted branch could not be removed, so it was kept"}},
+		"removal fails":   {files: []string{"branches/gone/history.jsonl", "branches/gone/latest.json/x", "branches/other/history.jsonl"}, notices: []string{one}, warnings: []string{"Coverage data of a deleted branch could not be removed, so it was kept"}},
 		"push to another branch": {
 			files: []string{"branches/gone/history.jsonl"},
 			input: func(t *testing.T, dir string) DataInput {

@@ -113,7 +113,7 @@ func TestMetricPctIsExactForWholePercents(t *testing.T) {
 
 func TestMetricPctOfOneThird(t *testing.T) {
 	m := Metric{Hit: 1, Total: 3}
-	if got, want := m.Pct(), 33.333333333333336; math.Abs(got-want) > 1e-12 {
-		t.Errorf("Pct() of 1 of 3 = %v, want within 1e-12 of %v", got, want)
+	if got, want := m.Pct(), 33.333333333333336; got != want {
+		t.Errorf("Pct() of 1 of 3 = %v, want exactly %v", got, want)
 	}
 }

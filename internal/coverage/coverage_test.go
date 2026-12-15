@@ -331,8 +331,11 @@ func TestRunFormatListedTwice(t *testing.T) {
 	if err := json.Unmarshal([]byte(outputValue(t, string(output), "results")), &results); err != nil {
 		t.Fatalf("results output is not JSON: %v", err)
 	}
-	if len(results) != 1 || results[0].Name != "lcov" {
-		t.Errorf("results has %d entries starting with %q, want one lcov entry", len(results), results[0].Name)
+	if len(results) != 1 {
+		t.Fatalf("results has %d entries, want one lcov entry", len(results))
+	}
+	if results[0].Name != "lcov" {
+		t.Errorf("results entry is %q, want lcov", results[0].Name)
 	}
 }
 
@@ -425,8 +428,8 @@ func TestRunSkippedThresholds(t *testing.T) {
 		t.Fatalf("Run() with skipped thresholds returned error: %v", err)
 	}
 	for _, want := range []string{
-		"::notice::coverage: branch threshold configured but not reported by gocover format, so it was skipped",
-		"::notice::coverage: function threshold configured but not reported by gocover format, so it was skipped",
+		"::notice::coverage: branch threshold configured but not reported by gocover format, so it was skipped\n",
+		"::notice::coverage: function threshold configured but not reported by gocover format, so it was skipped\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("stdout = %q, want it to contain %q", out.String(), want)
@@ -787,7 +790,7 @@ func TestRunMinDeltaWithoutBaseline(t *testing.T) {
 	if err := Run(); err != nil {
 		t.Fatalf("Run() with min-delta but no baseline should warn, not error: %v", err)
 	}
-	want := "::warning::min-delta is set but no baseline was provided, so the delta comparison was skipped"
+	want := "::warning::min-delta is set but no baseline was provided, so the delta comparison was skipped\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("stdout = %q, want it to contain %q", out.String(), want)
 	}
@@ -899,6 +902,58 @@ func TestRunWithSARIFGocover(t *testing.T) {
 		if region == nil || region.StartLine != want {
 			t.Errorf("result %d region = %+v, want start line %d", i, region, want)
 		}
+	}
+}
+
+func TestRunWithSARIFMergedFormats(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+
+	dir := t.TempDir()
+	for src, dst := range map[string]string{
+		filepath.Join("..", "..", "testdata", "gocover", "basic.out"): "cover.out",
+		filepath.Join("..", "..", "testdata", "lcov", "basic.info"):   "lcov.info",
+	} {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, dst), data, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "cover.out, lcov.info",
+		"INPUT_FORMAT":            "gocover, lcov",
+		"INPUT_WORKING-DIRECTORY": dir,
+		"INPUT_SARIF":             "true",
+		"COVERLINT_TOOL_VERSION":  "v1.6.0",
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() with SARIF and two formats returned error: %v", err)
+	}
+
+	output, err := os.ReadFile(outputFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc SARIFDocument
+	if err := json.Unmarshal([]byte(outputValue(t, string(output), "sarif")), &doc); err != nil {
+		t.Fatalf("unmarshal sarif output: %v", err)
+	}
+	if len(doc.Runs) != 1 {
+		t.Fatalf("got %d runs, want 1", len(doc.Runs))
+	}
+	rules := map[string]int{}
+	for _, r := range doc.Runs[0].Results {
+		rules[r.RuleID]++
+	}
+	if rules["coverage/uncovered-line"] == 0 || rules["coverage/uncovered-block"] == 0 {
+		t.Errorf("results by rule = %v, want coverage/uncovered-line and coverage/uncovered-block", rules)
+	}
+	if got := doc.Runs[0].Tool.Driver.Version; got != "v1.6.0" {
+		t.Errorf("driver version = %q, want %q", got, "v1.6.0")
 	}
 }
 
