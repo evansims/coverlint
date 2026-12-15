@@ -70,7 +70,7 @@ func (m *Metric) Pct() float64 {
 	if m.Total == 0 {
 		return 0
 	}
-	return float64(m.Hit) / float64(m.Total) * 100
+	return float64(m.Hit) * 100 / float64(m.Total)
 }
 
 // CoverageScore computes a weighted coverage score from available metrics.
