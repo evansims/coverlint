@@ -48,6 +48,8 @@ When a target fails, Go writes the input to the package's `testdata/fuzz` direct
 - `scripts/release_test.sh` tests the checks `release.sh` makes before it asks to proceed, in throwaway clones. CI runs it.
 - `publish/` holds the publish action: its `action.yml`, the shell functions it uses (`publish.sh`), and their tests (`publish_test.sh`), which CI runs.
 
+A change to what a file page shows must raise `pageFormat` in `internal/report/build.go`, because the publish action leaves a page whose inputs did not change in its old format, and `TestFilePageFormat` fails when the file page golden files change without it.
+
 ### Trying a Change
 
 Build the binary and run it the way the action does, with inputs as `INPUT_*` environment variables:
