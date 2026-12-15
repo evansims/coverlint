@@ -177,6 +177,13 @@ func dataInputFromEnv() (DataInput, error) {
 		}
 		in.OpenPRsKnown = true
 	}
+	if path := os.Getenv("COVERLINT_BRANCHES_FILE"); path != "" {
+		if branches, err := readBranches(path); err != nil {
+			in.Warnings = append(in.Warnings, "The branch list could not be read, so coverage data of deleted branches was kept")
+		} else {
+			in.Branches, in.BranchesKnown = branches, true
+		}
+	}
 	switch os.Getenv("COVERLINT_REPORT") {
 	case "true":
 		in.Report = true
@@ -394,6 +401,24 @@ func readOpenPRs(path string) ([]int, error) {
 		open = append(open, n)
 	}
 	return open, nil
+}
+
+func readBranches(path string) ([]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading the branch list: %w", err)
+	}
+	var branches []string
+	for i, line := range strings.Split(string(data), "\n") {
+		if line == "" {
+			continue
+		}
+		if !validBranch(line) {
+			return nil, fmt.Errorf("line %d of COVERLINT_BRANCHES_FILE is not a valid branch name", i+1)
+		}
+		branches = append(branches, line)
+	}
+	return branches, nil
 }
 
 func readRecord(path string) (*record.Record, error) {

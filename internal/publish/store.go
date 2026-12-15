@@ -43,6 +43,8 @@ const (
 
 var reportDirs = []string{"tree", "charts"}
 
+var branchFiles = []string{historyFile, latestFile, linesFile, reportFile, changesFile, badgeFile, endpointFile}
+
 var errInvalidLatest = errors.New("the latest record is not valid")
 
 type HistoryLine struct {
@@ -126,6 +128,8 @@ type DataInput struct {
 	PR            int
 	OpenPRs       []int
 	OpenPRsKnown  bool
+	Branches      []string
+	BranchesKnown bool
 	Charts        bool
 	Record        *record.Record
 	Report        bool
@@ -262,6 +266,11 @@ func (s *store) push() error {
 			return err
 		}
 	}
+	if s.in.BranchesKnown {
+		if err := s.pruneBranches(); err != nil {
+			return err
+		}
+	}
 	if s.in.OpenPRsKnown {
 		return s.pruneClosed()
 	}
@@ -393,6 +402,30 @@ func (s *store) pruneClosed() error {
 	return nil
 }
 
+func (s *store) pruneBranches() error {
+	if !slices.Contains(s.in.Branches, s.in.DefaultBranch) {
+		s.warnings = append(s.warnings, "The branch list does not include the default branch, so coverage data of deleted branches was kept")
+		return nil
+	}
+	entries, err := fs.ReadDir(s.root.FS(), "branches")
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		name, err := DecodeBranch(e.Name())
+		if err != nil || name == s.in.DefaultBranch || slices.Contains(s.in.Branches, name) {
+			continue
+		}
+		if err := s.removeFiles(filepath.Join("branches", e.Name()), branchFiles); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *store) pullRequest() error {
 	dir := filepath.Join("pulls", strconv.Itoa(s.in.PR))
 	light, dark, err := s.charts()
@@ -463,7 +496,11 @@ func historyPoints(lines []HistoryLine) []chart.Point {
 }
 
 func (s *store) removeCharts(dir string) error {
-	for _, name := range []string{lightChart, darkChart} {
+	return s.removeFiles(dir, []string{lightChart, darkChart})
+}
+
+func (s *store) removeFiles(dir string, names []string) error {
+	for _, name := range names {
 		err := s.root.Remove(filepath.Join(dir, name))
 		switch {
 		case err == nil:
