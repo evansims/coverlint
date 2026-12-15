@@ -2,7 +2,7 @@
 
 # `internal/`
 
-**98.1%** covered: 4,346 of 4,429.
+**98.1%** covered: 4,405 of 4,489.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
@@ -11,7 +11,7 @@
 | [lines/](lines/README.md) | 97.9% | █████████░ | 95 | 97 | 2 |
 | [md/](md/README.md) | 100.0% | ██████████ | 25 | 25 | 0 |
 | [patch/](patch/README.md) | 99.6% | █████████░ | 251 | 252 | 1 |
-| [publish/](publish/README.md) | 96.1% | █████████░ | 970 | 1,009 | 39 |
+| [publish/](publish/README.md) | 96.3% | █████████░ | 1,029 | 1,069 | 40 |
 | [record/](record/README.md) | 98.6% | █████████░ | 139 | 141 | 2 |
 | [report/](report/README.md) | 99.8% | █████████░ | 1,035 | 1,037 | 2 |
 | [source/](source/README.md) | 93.2% | █████████░ | 96 | 103 | 7 |

@@ -2,13 +2,19 @@
 
 # `internal/publish/main.go`
 
-**99.5%** of statements covered: 206 of 207. 2 lines not covered.
+**99.5%** of statements covered: 221 of 222. 2 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/publish/main.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/main.go) at `9966883`
 
 ## Uncovered lines
 
-[343-344](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/publish/main.go#L343-L344)
+[350-351](https://github.com/evansims/coverlint/blob/9966883cfd367d7ac7e7225e395199b87b2f2e1b/internal/publish/main.go#L350-L351)
+
+## History
+
+| Date | Change | Coverage | Pull request |
+| :--- | ---: | ---: | :--- |
+| 2026-12-15 | no change | 99.5% | [#58 feat\(publish\): branch badges and pruning of deleted branches](https://github.com/evansims/coverlint/pull/58) |
 
 ## Source
 
@@ -194,236 +200,261 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
 +   177          }
 +   178          in.OpenPRsKnown = true
     179      }
-+   180      switch os.Getenv("COVERLINT_REPORT") {
-    181      case "true":
-+   182          in.Report = true
-+   183          in.Repo, in.ServerURL = os.Getenv("GITHUB_REPOSITORY"), os.Getenv("GITHUB_SERVER_URL")
-+   184          if err := checkSite(in.Repo, in.ServerURL); err != nil {
-+   185              return in, err
-+   186          }
-+   187      case "false", "":
-    188      default:
-+   189          return in, errors.New("COVERLINT_REPORT is not true or false")
-    190      }
-+   191      in.Record, err = readRecord(os.Getenv("COVERLINT_RECORD"))
-+   192      return in, err
-    193  }
-    194
-    195  func reportInputsFromEnv(in *DataInput) {
-+   196      if !in.Report || in.Kind != "push" {
-+   197          return
-+   198      }
-+   199      if path := os.Getenv("COVERLINT_LINES"); path != "" {
-+   200          data, err := readLines(path)
-+   201          if err != nil {
-+   202              in.Warnings = append(in.Warnings, "The line data could not be read and was ignored: "+err.Error())
-+   203          } else {
-+   204              in.Lines = data
-+   205          }
-    206      }
-+   207      if in.Branch != in.DefaultBranch {
-+   208          return
-+   209      }
-+   210      if dir := os.Getenv("COVERLINT_SOURCE_DIR"); dir != "" {
-+   211          if repo, err := source.Open(dir, in.SHA); err == nil {
-+   212              in.Source = repo
-+   213          }
-    214      }
-+   215      if path := os.Getenv("COVERLINT_MERGED_PR_FILE"); path != "" {
-+   216          if in.MergedPR = readMergedPR(path); in.MergedPR == nil {
-+   217              in.Warnings = append(in.Warnings, "The merged pull request could not be read, so the report shows a direct push")
-+   218          }
-    219      }
-    220  }
-    221
-    222  func readLines(path string) (*lines.Data, error) {
-+   223      f, err := os.Open(path)
-+   224      if err != nil {
-+   225          return nil, err
-+   226      }
-+   227      defer func() { _ = f.Close() }()
-+   228      return lines.Decode(f)
-    229  }
-    230
-    231  func readMergedPR(path string) *report.PullRequest {
-+   232      f, err := os.Open(path)
-+   233      if err != nil {
-+   234          return nil
-+   235      }
-+   236      defer func() { _ = f.Close() }()
-+   237      var merged struct {
-+   238          Number *int    `json:"number"`
-+   239          Title  *string `json:"title"`
-+   240      }
-+   241      if _, err := mergedPRDecoder.Decode(f, &merged); err != nil || merged.Number == nil || merged.Title == nil {
-+   242          return nil
-+   243      }
-+   244      return report.NewPullRequest(*merged.Number, *merged.Title)
-    245  }
-    246
-    247  func runComment(args []string) error {
-+   248      if len(args) > 0 {
-+   249          return errors.New("coverlint publish comment takes no arguments")
++   180      if path := os.Getenv("COVERLINT_BRANCHES_FILE"); path != "" {
++   181          if branches, err := readBranches(path); err != nil {
++   182              in.Warnings = append(in.Warnings, "The branch list could not be read, so coverage data of deleted branches was kept")
++   183          } else {
++   184              in.Branches, in.BranchesKnown = branches, true
++   185          }
+    186      }
++   187      switch os.Getenv("COVERLINT_REPORT") {
+    188      case "true":
++   189          in.Report = true
++   190          in.Repo, in.ServerURL = os.Getenv("GITHUB_REPOSITORY"), os.Getenv("GITHUB_SERVER_URL")
++   191          if err := checkSite(in.Repo, in.ServerURL); err != nil {
++   192              return in, err
++   193          }
++   194      case "false", "":
+    195      default:
++   196          return in, errors.New("COVERLINT_REPORT is not true or false")
+    197      }
++   198      in.Record, err = readRecord(os.Getenv("COVERLINT_RECORD"))
++   199      return in, err
+    200  }
+    201
+    202  func reportInputsFromEnv(in *DataInput) {
++   203      if !in.Report || in.Kind != "push" {
++   204          return
++   205      }
++   206      if path := os.Getenv("COVERLINT_LINES"); path != "" {
++   207          data, err := readLines(path)
++   208          if err != nil {
++   209              in.Warnings = append(in.Warnings, "The line data could not be read and was ignored: "+err.Error())
++   210          } else {
++   211              in.Lines = data
++   212          }
+    213      }
++   214      if in.Branch != in.DefaultBranch {
++   215          return
++   216      }
++   217      if dir := os.Getenv("COVERLINT_SOURCE_DIR"); dir != "" {
++   218          if repo, err := source.Open(dir, in.SHA); err == nil {
++   219              in.Source = repo
++   220          }
+    221      }
++   222      if path := os.Getenv("COVERLINT_MERGED_PR_FILE"); path != "" {
++   223          if in.MergedPR = readMergedPR(path); in.MergedPR == nil {
++   224              in.Warnings = append(in.Warnings, "The merged pull request could not be read, so the report shows a direct push")
++   225          }
+    226      }
+    227  }
+    228
+    229  func readLines(path string) (*lines.Data, error) {
++   230      f, err := os.Open(path)
++   231      if err != nil {
++   232          return nil, err
++   233      }
++   234      defer func() { _ = f.Close() }()
++   235      return lines.Decode(f)
+    236  }
+    237
+    238  func readMergedPR(path string) *report.PullRequest {
++   239      f, err := os.Open(path)
++   240      if err != nil {
++   241          return nil
++   242      }
++   243      defer func() { _ = f.Close() }()
++   244      var merged struct {
++   245          Number *int    `json:"number"`
++   246          Title  *string `json:"title"`
++   247      }
++   248      if _, err := mergedPRDecoder.Decode(f, &merged); err != nil || merged.Number == nil || merged.Title == nil {
++   249          return nil
 +   250      }
-+   251      data, err := dataInputFromEnv()
-+   252      if err != nil {
-+   253          return err
-+   254      }
-+   255      if err := data.validate(); err != nil {
-+   256          return err
++   251      return report.NewPullRequest(*merged.Number, *merged.Title)
+    252  }
+    253
+    254  func runComment(args []string) error {
++   255      if len(args) > 0 {
++   256          return errors.New("coverlint publish comment takes no arguments")
 +   257      }
-+   258      in, err := commentInputFromEnv(data)
++   258      data, err := dataInputFromEnv()
 +   259      if err != nil {
 +   260          return err
 +   261      }
-+   262      outDir := os.Getenv("COVERLINT_OUT_DIR")
-+   263      if outDir == "" {
-+   264          return errors.New("COVERLINT_OUT_DIR is not set")
-+   265      }
-+   266      if in.History, err = readBranchHistory(data.Dir, data.Branch); err != nil {
++   262      if err := data.validate(); err != nil {
++   263          return err
++   264      }
++   265      in, err := commentInputFromEnv(data)
++   266      if err != nil {
 +   267          return err
 +   268      }
-+   269      if in.ReportURL != "" && !reportPublished(data.Dir) {
-+   270          in.ReportURL = ""
-+   271      }
-+   272      if data.Kind == "push" {
-+   273          summary := RenderPushSummary(PushSummaryInput{Record: in.Record, History: in.History, Branch: in.BaseBranch, ReportURL: in.ReportURL})
-+   274          return writeOut(outDir, "summary.md", summary)
++   269      outDir := os.Getenv("COVERLINT_OUT_DIR")
++   270      if outDir == "" {
++   271          return errors.New("COVERLINT_OUT_DIR is not set")
++   272      }
++   273      if in.History, err = readBranchHistory(data.Dir, data.Branch); err != nil {
++   274          return err
 +   275      }
-+   276      if in.Base, err = readBranchLatest(data.Dir, data.Branch); err != nil {
-+   277          return err
++   276      if in.ReportURL != "" && !reportPublished(data.Dir) {
++   277          in.ReportURL = ""
 +   278      }
-+   279      if err := writeOut(outDir, "comment.md", RenderComment(in)); err != nil {
-+   280          return err
-+   281      }
-+   282      return writeOut(outDir, "summary.md", pullRequestSummary(in, summaryCharts))
-    283  }
-    284
-    285  func commentInputFromEnv(data DataInput) (CommentInput, error) {
-+   286      in := CommentInput{
-+   287          Record:     data.Record,
-+   288          BaseBranch: data.Branch,
-+   289          HeadSHA:    data.SHA,
-+   290          PR:         data.PR,
-+   291          Repo:       os.Getenv("GITHUB_REPOSITORY"),
-+   292          ServerURL:  os.Getenv("GITHUB_SERVER_URL"),
-+   293          DataSHA:    os.Getenv("COVERLINT_DATA_SHA"),
-+   294          Charts:     data.Charts,
-+   295      }
-+   296      if in.DataSHA != "" && !shaPattern.MatchString(in.DataSHA) {
-+   297          return in, errors.New("COVERLINT_DATA_SHA is not a 40 or 64 character hex SHA")
-+   298      }
-+   299      runID, ok := parsePositive(os.Getenv("COVERLINT_RUN_ID"), 64)
-+   300      if !ok {
-+   301          return in, errors.New("COVERLINT_RUN_ID is not a workflow run id")
++   279      if data.Kind == "push" {
++   280          summary := RenderPushSummary(PushSummaryInput{Record: in.Record, History: in.History, Branch: in.BaseBranch, ReportURL: in.ReportURL})
++   281          return writeOut(outDir, "summary.md", summary)
++   282      }
++   283      if in.Base, err = readBranchLatest(data.Dir, data.Branch); err != nil {
++   284          return err
++   285      }
++   286      if err := writeOut(outDir, "comment.md", RenderComment(in)); err != nil {
++   287          return err
++   288      }
++   289      return writeOut(outDir, "summary.md", pullRequestSummary(in, summaryCharts))
+    290  }
+    291
+    292  func commentInputFromEnv(data DataInput) (CommentInput, error) {
++   293      in := CommentInput{
++   294          Record:     data.Record,
++   295          BaseBranch: data.Branch,
++   296          HeadSHA:    data.SHA,
++   297          PR:         data.PR,
++   298          Repo:       os.Getenv("GITHUB_REPOSITORY"),
++   299          ServerURL:  os.Getenv("GITHUB_SERVER_URL"),
++   300          DataSHA:    os.Getenv("COVERLINT_DATA_SHA"),
++   301          Charts:     data.Charts,
 +   302      }
-+   303      in.RunID = runID
-+   304      if err := checkSite(in.Repo, in.ServerURL); err != nil {
-+   305          return in, err
-+   306      }
-+   307      if data.Report {
-+   308          branch := os.Getenv("COVERLINT_DATA_BRANCH")
-+   309          switch {
-    310          case branch == "":
-+   311              return in, errors.New("COVERLINT_DATA_BRANCH is not set")
-    312          case !validBranch(branch):
-+   313              return in, errors.New("COVERLINT_DATA_BRANCH is not a valid branch name")
-    314          }
-+   315          in.ReportURL = reportURL(in.ServerURL, in.Repo, branch)
-    316      }
-+   317      return in, nil
-    318  }
-    319
-    320  func checkSite(repo, serverURL string) error {
-+   321      if !validRepo(repo) {
-+   322          return errors.New("GITHUB_REPOSITORY is not an owner/name repository")
-+   323      }
-+   324      if !validServerURL(serverURL) {
-+   325          return errors.New("GITHUB_SERVER_URL is not an https URL with only a host")
-+   326      }
-+   327      return nil
-    328  }
-    329
-    330  func validRepo(repo string) bool {
-+   331      _, name, _ := strings.Cut(repo, "/")
-+   332      return repoPattern.MatchString(repo) && name != "." && name != ".."
-+   333  }
-    334
-    335  func validServerURL(serverURL string) bool {
-+   336      host, ok := strings.CutPrefix(serverURL, "https://")
-+   337      return ok && hostPattern.MatchString(host)
-+   338  }
-    339
-    340  func reportPublished(dir string) bool {
-+   341      root, err := os.OpenRoot(dir)
-+   342      if err != nil {
--   343          return false
--   344      }
-+   345      defer func() { _ = root.Close() }()
-+   346      info, err := root.Lstat(report.FilesPage)
-+   347      return err == nil && info.Mode().IsRegular()
-    348  }
-    349
-    350  func readBranchHistory(dir, branch string) ([]HistoryLine, error) {
-+   351      lines, _, err := ReadHistory(dir, branch)
-+   352      if errors.Is(err, errBranchTooLong) {
-+   353          return nil, nil
-+   354      }
-+   355      if err != nil {
-+   356          return nil, fmt.Errorf("reading the coverage history: %w", err)
-+   357      }
-+   358      return lines, nil
-    359  }
-    360
-    361  func readBranchLatest(dir, branch string) (*Latest, error) {
-+   362      latest, err := ReadLatest(dir, branch)
-+   363      if errors.Is(err, errBranchTooLong) || errors.Is(err, errInvalidLatest) {
-+   364          return nil, nil
-+   365      }
-+   366      if err != nil {
-+   367          return nil, fmt.Errorf("reading the latest record: %w", err)
-+   368      }
-+   369      return latest, nil
-    370  }
-    371
-    372  func writeOut(dir, name, content string) error {
-+   373      if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
-+   374          return fmt.Errorf("writing %s: %w", name, err)
++   303      if in.DataSHA != "" && !shaPattern.MatchString(in.DataSHA) {
++   304          return in, errors.New("COVERLINT_DATA_SHA is not a 40 or 64 character hex SHA")
++   305      }
++   306      runID, ok := parsePositive(os.Getenv("COVERLINT_RUN_ID"), 64)
++   307      if !ok {
++   308          return in, errors.New("COVERLINT_RUN_ID is not a workflow run id")
++   309      }
++   310      in.RunID = runID
++   311      if err := checkSite(in.Repo, in.ServerURL); err != nil {
++   312          return in, err
++   313      }
++   314      if data.Report {
++   315          branch := os.Getenv("COVERLINT_DATA_BRANCH")
++   316          switch {
+    317          case branch == "":
++   318              return in, errors.New("COVERLINT_DATA_BRANCH is not set")
+    319          case !validBranch(branch):
++   320              return in, errors.New("COVERLINT_DATA_BRANCH is not a valid branch name")
+    321          }
++   322          in.ReportURL = reportURL(in.ServerURL, in.Repo, branch)
+    323      }
++   324      return in, nil
+    325  }
+    326
+    327  func checkSite(repo, serverURL string) error {
++   328      if !validRepo(repo) {
++   329          return errors.New("GITHUB_REPOSITORY is not an owner/name repository")
++   330      }
++   331      if !validServerURL(serverURL) {
++   332          return errors.New("GITHUB_SERVER_URL is not an https URL with only a host")
++   333      }
++   334      return nil
+    335  }
+    336
+    337  func validRepo(repo string) bool {
++   338      _, name, _ := strings.Cut(repo, "/")
++   339      return repoPattern.MatchString(repo) && name != "." && name != ".."
++   340  }
+    341
+    342  func validServerURL(serverURL string) bool {
++   343      host, ok := strings.CutPrefix(serverURL, "https://")
++   344      return ok && hostPattern.MatchString(host)
++   345  }
+    346
+    347  func reportPublished(dir string) bool {
++   348      root, err := os.OpenRoot(dir)
++   349      if err != nil {
+-   350          return false
+-   351      }
++   352      defer func() { _ = root.Close() }()
++   353      info, err := root.Lstat(report.FilesPage)
++   354      return err == nil && info.Mode().IsRegular()
+    355  }
+    356
+    357  func readBranchHistory(dir, branch string) ([]HistoryLine, error) {
++   358      lines, _, err := ReadHistory(dir, branch)
++   359      if errors.Is(err, errBranchTooLong) {
++   360          return nil, nil
++   361      }
++   362      if err != nil {
++   363          return nil, fmt.Errorf("reading the coverage history: %w", err)
++   364      }
++   365      return lines, nil
+    366  }
+    367
+    368  func readBranchLatest(dir, branch string) (*Latest, error) {
++   369      latest, err := ReadLatest(dir, branch)
++   370      if errors.Is(err, errBranchTooLong) || errors.Is(err, errInvalidLatest) {
++   371          return nil, nil
++   372      }
++   373      if err != nil {
++   374          return nil, fmt.Errorf("reading the latest record: %w", err)
 +   375      }
-+   376      return nil
++   376      return latest, nil
     377  }
     378
-    379  func readOpenPRs(path string) ([]int, error) {
-+   380      data, err := os.ReadFile(path)
-+   381      if err != nil {
-+   382          return nil, fmt.Errorf("reading the open pull requests: %w", err)
-+   383      }
-+   384      var open []int
-+   385      for i, line := range strings.Split(string(data), "\n") {
-+   386          line = strings.TrimSpace(line)
-+   387          if line == "" {
-+   388              continue
-    389          }
-+   390          n, ok := parsePRNumber(line)
-+   391          if !ok {
-+   392              return nil, fmt.Errorf("line %d of COVERLINT_OPEN_PRS_FILE is not a pull request number", i+1)
-+   393          }
-+   394          open = append(open, n)
-    395      }
-+   396      return open, nil
-    397  }
-    398
-    399  func readRecord(path string) (*record.Record, error) {
-+   400      if path == "" {
-+   401          return nil, errors.New("COVERLINT_RECORD is not set")
-+   402      }
-+   403      f, err := os.Open(path)
-+   404      if err != nil {
-+   405          return nil, fmt.Errorf("opening the record: %w", err)
-+   406      }
-+   407      defer func() { _ = f.Close() }()
-+   408      return record.Decode(f)
-    409  }
+    379  func writeOut(dir, name, content string) error {
++   380      if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
++   381          return fmt.Errorf("writing %s: %w", name, err)
++   382      }
++   383      return nil
+    384  }
+    385
+    386  func readOpenPRs(path string) ([]int, error) {
++   387      data, err := os.ReadFile(path)
++   388      if err != nil {
++   389          return nil, fmt.Errorf("reading the open pull requests: %w", err)
++   390      }
++   391      var open []int
++   392      for i, line := range strings.Split(string(data), "\n") {
++   393          line = strings.TrimSpace(line)
++   394          if line == "" {
++   395              continue
+    396          }
++   397          n, ok := parsePRNumber(line)
++   398          if !ok {
++   399              return nil, fmt.Errorf("line %d of COVERLINT_OPEN_PRS_FILE is not a pull request number", i+1)
++   400          }
++   401          open = append(open, n)
+    402      }
++   403      return open, nil
+    404  }
+    405
+    406  func readBranches(path string) ([]string, error) {
++   407      data, err := os.ReadFile(path)
++   408      if err != nil {
++   409          return nil, fmt.Errorf("reading the branch list: %w", err)
++   410      }
++   411      var branches []string
++   412      for i, line := range strings.Split(string(data), "\n") {
++   413          if line == "" {
++   414              continue
+    415          }
++   416          if !validBranch(line) {
++   417              return nil, fmt.Errorf("line %d of COVERLINT_BRANCHES_FILE is not a valid branch name", i+1)
++   418          }
++   419          branches = append(branches, line)
+    420      }
++   421      return branches, nil
+    422  }
+    423
+    424  func readRecord(path string) (*record.Record, error) {
++   425      if path == "" {
++   426          return nil, errors.New("COVERLINT_RECORD is not set")
++   427      }
++   428      f, err := os.Open(path)
++   429      if err != nil {
++   430          return nil, fmt.Errorf("opening the record: %w", err)
++   431      }
++   432      defer func() { _ = f.Close() }()
++   433      return record.Decode(f)
+    434  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

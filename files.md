@@ -6,7 +6,7 @@ Most uncovered first.
 
 | File | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
-| [internal/publish/store.go](tree/internal/publish/store.go.md) | 93.8% | █████████░ | 335 | 357 | 22 |
+| [internal/publish/store.go](tree/internal/publish/store.go.md) | 94.3% | █████████░ | 379 | 402 | 23 |
 | [internal/publish/reportstore.go](tree/internal/publish/reportstore.go.md) | 89.5% | ████████░░ | 128 | 143 | 15 |
 | [internal/coverage/output.go](tree/internal/coverage/output.go.md) | 94.4% | █████████░ | 135 | 143 | 8 |
 | [internal/coverage/coverage.go](tree/internal/coverage/coverage.go.md) | 97.0% | █████████░ | 224 | 231 | 7 |
@@ -21,7 +21,7 @@ Most uncovered first.
 | [internal/coverage/parse\_gocover.go](tree/internal/coverage/parse_gocover.go.md) | 98.1% | █████████░ | 51 | 52 | 1 |
 | [internal/patch/diff.go](tree/internal/patch/diff.go.md) | 99.0% | █████████░ | 97 | 98 | 1 |
 | [internal/publish/comment.go](tree/internal/publish/comment.go.md) | 99.6% | █████████░ | 227 | 228 | 1 |
-| [internal/publish/main.go](tree/internal/publish/main.go.md) | 99.5% | █████████░ | 206 | 207 | 1 |
+| [internal/publish/main.go](tree/internal/publish/main.go.md) | 99.5% | █████████░ | 221 | 222 | 1 |
 | [internal/report/build.go](tree/internal/report/build.go.md) | 99.7% | █████████░ | 322 | 323 | 1 |
 | [internal/report/state.go](tree/internal/report/state.go.md) | 99.5% | █████████░ | 184 | 185 | 1 |
 | [internal/chart/chart.go](tree/internal/chart/chart.go.md) | 100.0% | ██████████ | 107 | 107 | 0 |
