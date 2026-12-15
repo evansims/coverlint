@@ -192,7 +192,7 @@ func TestParseInputs(t *testing.T) {
 	}
 }
 
-func TestParseInputsRejectsNaNAndInfinity(t *testing.T) {
+func TestParseInputsRejectsNaN(t *testing.T) {
 	inputs := []string{
 		"INPUT_MIN-COVERAGE", "INPUT_MIN-LINE", "INPUT_MIN-BRANCH", "INPUT_MIN-FUNCTION",
 		"INPUT_MIN-PATCH", "INPUT_MIN-DELTA",
@@ -201,11 +201,7 @@ func TestParseInputsRejectsNaNAndInfinity(t *testing.T) {
 	for _, input := range inputs {
 		for _, value := range []string{"NaN", "nan"} {
 			t.Run(input+"="+value, func(t *testing.T) {
-				for _, key := range inputs {
-					t.Setenv(key, "")
-				}
-				t.Setenv("INPUT_PATH", "cover.out")
-				t.Setenv(input, value)
+				setInputEnv(t, map[string]string{"INPUT_PATH": "cover.out", input: value})
 
 				_, err := ParseInputs()
 				if err == nil {
@@ -223,8 +219,7 @@ func TestParseInputsRejectsInfinity(t *testing.T) {
 	for _, input := range []string{"INPUT_MIN-LINE", "INPUT_WEIGHT-LINE", "INPUT_MIN-DELTA"} {
 		for _, value := range []string{"Inf", "-Inf"} {
 			t.Run(input+"="+value, func(t *testing.T) {
-				t.Setenv("INPUT_PATH", "cover.out")
-				t.Setenv(input, value)
+				setInputEnv(t, map[string]string{"INPUT_PATH": "cover.out", input: value})
 
 				_, err := ParseInputs()
 				if err == nil || !strings.Contains(err.Error(), "must be between") {
