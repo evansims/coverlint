@@ -15,10 +15,34 @@ func TestCodeSpan(t *testing.T) {
 		{"src/main.ts", "`src/main.ts`"},
 		{"a\nb\rc", "`a b c`"},
 		{"", "` `"},
+		{"a\u061cb\u200ec\u200fd\u202ae\u202bf\u202cg\u202dh\u202ei\u2066j\u2067k\u2068l\u2069m", "`a\ufffdb\ufffdc\ufffdd\ufffde\ufffdf\ufffdg\ufffdh\ufffdi\ufffdj\ufffdk\ufffdl\ufffdm`"},
+		{"a\u2028b\u2029c", "`a\ufffdb\ufffdc`"},
+		{"a\xffb", "`a\xffb`"},
 	}
 	for _, tt := range tests {
 		if got := Code(tt.in); got != tt.want {
 			t.Errorf("Code(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestSpan(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"a|b", "`a|b`"},
+		{"a`b", "``a`b``"},
+		{"`x", "`` `x ``"},
+		{"|x`", "`` |x` ``"},
+		{"src/main.ts", "`src/main.ts`"},
+		{"a\nb\rc", "`a b c`"},
+		{"left \u202e right\u2028", "`left \ufffd right\ufffd`"},
+		{"", "` `"},
+	}
+	for _, tt := range tests {
+		if got := Span(tt.in); got != tt.want {
+			t.Errorf("Span(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }
