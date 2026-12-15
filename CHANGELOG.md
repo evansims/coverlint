@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On each push to the default branch, the publish action removes the coverage data of branches that no longer exist, and a notice on the run says how many.
 - In a run with several formats, the job summary leaves the Status of each format's row empty. Thresholds apply to `Total` only, and those rows always showed Pass.
 - Badges round the score down to a whole percent, so a badge never shows a number the score has not reached. A score of 89.5% reads 89%, where it read 90%.
+- Three annotations are reworded: the notice that all minimums are met, the notice for a threshold on a metric the coverage file does not report, and the warning for `min-delta` without a baseline.
 
 ### Fixed
 

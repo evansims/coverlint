@@ -144,7 +144,7 @@ func Run() error {
 	}
 
 	for _, s := range cr.Skipped {
-		annotator.Emit("notice", fmt.Sprintf("%s: %s threshold configured but not reported by %s format — skipped",
+		annotator.Emit("notice", fmt.Sprintf("%s: %s threshold configured but not reported by %s format, so it was skipped",
 			s.Entry, s.Metric, strings.Join(formatNames, ", ")))
 	}
 
@@ -176,7 +176,7 @@ func Run() error {
 			parts = append(parts, fmt.Sprintf("function %.1f%%", *totalEntry.Function))
 		}
 		if hasThresholds && len(parts) > 0 {
-			msg := fmt.Sprintf("coverage: %s — all minimums met", strings.Join(parts, ", "))
+			msg := fmt.Sprintf("coverage: %s (all minimums met)", strings.Join(parts, ", "))
 			annotator.Emit("notice", msg)
 		} else if len(parts) > 0 {
 			annotator.Emit("notice", fmt.Sprintf("coverage: %s", strings.Join(parts, ", ")))
@@ -199,7 +199,7 @@ func Run() error {
 			}
 		}
 	} else if inp.MinDelta != nil {
-		annotator.Emit("warning", "min-delta is set but no baseline provided — delta comparison skipped")
+		annotator.Emit("warning", "min-delta is set but no baseline was provided, so the delta comparison was skipped")
 	}
 
 	if patchErr != nil {

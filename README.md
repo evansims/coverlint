@@ -38,7 +38,7 @@ Each run that reads a coverage file writes a job summary: a results table and up
 The step also annotates the run. When coverage meets every minimum:
 
 ```text
-coverage: score 98.1%, line 98.1% — all minimums met
+coverage: score 98.1%, line 98.1% (all minimums met)
 ```
 
 When it falls short, the step fails:
