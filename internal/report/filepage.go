@@ -79,9 +79,9 @@ func RenderFile(p FilePage) []byte {
 		uncoveredSection(p, fits),
 		historySection(p.Site, p.History),
 	}
-	page := joinBlocks(append(head, sourceSection(p, src, note, fits)))
+	page := joinBlocks(append(head, sourceSection(p, src, note, fits), pageFooter))
 	if len(page) > MaxPageBytes && p.Lines != nil && note == "" && len(src) > 0 {
-		page = joinBlocks(append(head, "## Source\n\n"+tooLargeText))
+		page = joinBlocks(append(head, "## Source\n\n"+tooLargeText, pageFooter))
 	}
 	return []byte(page)
 }

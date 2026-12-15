@@ -518,6 +518,11 @@ func TestChangeCells(t *testing.T) {
 		{"rounded change", Change{SHA: pageSHA, At: "2026-12-14T00:00:00-05:00", Score: [2]*float64{num(81.25), num(81.34)}}, "| 2026-12-14 05:00 | " + direct + " | 81.3% | ▲ 0.1 |  |"},
 		{"negative pull request", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", PR: &PullRequest{Number: -3, Title: "x"}, Score: [2]*float64{num(81.3), num(81.3)}, Up: -1, More: -5}, "| 2026-12-14 00:00 | " + direct + " | 81.3% | no change |  |"},
 		{"more past the largest count", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(1), num(1)}, More: math.MaxInt, Files: make([]FileChange, 4)}, "| 2026-12-14 00:00 | " + direct + " | 1.0% | no change | ` ` added, ` ` added, ` ` added and 9,223,372,036,854,775,807 more |"},
+		{"score after above 100", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(50), num(1e300)}}, "| 2026-12-14 00:00 | " + direct + " |  |  |  |"},
+		{"score after below 0", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(50), num(-5)}}, "| 2026-12-14 00:00 | " + direct + " |  |  |  |"},
+		{"score before above 100", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(1e300), num(50)}}, "| 2026-12-14 00:00 | " + direct + " | 50.0% | first record |  |"},
+		{"score before below 0", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(-5), num(50)}}, "| 2026-12-14 00:00 | " + direct + " | 50.0% | first record |  |"},
+		{"scores at the bounds", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(0), num(100)}}, "| 2026-12-14 00:00 | " + direct + " | 100.0% | ▲ 100.0 |  |"},
 		{"more only", Change{SHA: pageSHA, At: "2026-12-14T00:00:00Z", Score: [2]*float64{num(1), num(0.96)}, Up: 1200, More: 4}, "| 2026-12-14 00:00 | " + direct + " | 1.0% | no change | 1,200 up and 4 more |"},
 	}
 	for _, tt := range tests {
@@ -526,6 +531,25 @@ func TestChangeCells(t *testing.T) {
 			if !strings.Contains(page, "\n"+tt.want+"\n") {
 				t.Errorf("row is not %q:\n%s", tt.want, page)
 			}
+			h := homePage()
+			h.Changes = []Change{tt.change}
+			if home := string(RenderHome(h)); !strings.Contains(home, "\n"+tt.want+"\n") {
+				t.Errorf("home row is not %q:\n%s", tt.want, home)
+			}
 		})
+	}
+}
+
+func TestPagesEndWithFooter(t *testing.T) {
+	pages := map[string][]byte{
+		"file":      RenderFile(goPage()),
+		"directory": RenderDirectory(reportSite, "internal/publish", directoryRows()),
+		"files":     RenderFiles(reportSite, allRows(), nil),
+		"changes":   RenderChanges(reportSite, homeChanges(), nil),
+	}
+	for name, page := range pages {
+		if !strings.HasSuffix(string(page), "\n\n"+pageFooter+"\n") {
+			t.Errorf("%s page does not end with the footer:\n%s", name, page)
+		}
 	}
 }
