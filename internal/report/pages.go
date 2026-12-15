@@ -86,7 +86,7 @@ func PagePaths(files []string) map[string]string {
 	var clashed []string
 	for _, f := range sorted {
 		page := "tree/" + f + ".md"
-		if !pageNameFits(page) {
+		if !pageNameFits(page) || !segmentsFit(f) {
 			continue
 		}
 		if key := strings.ToLower(page); !taken[key] {
@@ -112,6 +112,15 @@ func PagePaths(files []string) map[string]string {
 
 func pageNameFits(page string) bool {
 	return len(page)-strings.LastIndexByte(page, '/')-1 <= MaxPageName
+}
+
+func segmentsFit(p string) bool {
+	for segment := range strings.SplitSeq(p, "/") {
+		if len(segment) > MaxPageName {
+			return false
+		}
+	}
+	return true
 }
 
 func RenderHome(h Home) []byte {
@@ -246,8 +255,10 @@ func coverageRow(from string, r Row) string {
 
 func rowName(from string, r Row) string {
 	switch {
-	case r.Dir:
+	case r.Dir && segmentsFit(r.Path):
 		return "[" + md.Text(r.Name) + "/](" + relLink(from, DirPage(r.Path)) + ")"
+	case r.Dir:
+		return md.Code(r.Name + "/")
 	case r.Page != "":
 		return "[" + md.Text(r.Name) + "](" + relLink(from, r.Page) + ")"
 	}

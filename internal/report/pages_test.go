@@ -50,6 +50,8 @@ func TestPagePaths(t *testing.T) {
 		{"repeated path", []string{"a.go", "a.go"}, map[string]string{"a.go": "tree/a.go.md"}},
 		{"name too long", []string{"a/" + longName, "a/" + longName + "x", "b.go"}, map[string]string{"a/" + longName: "tree/a/" + longName + ".md", "b.go": "tree/b.go.md"}},
 		{"renamed name too long", []string{"d/N" + longName[1:], "d/" + longName}, map[string]string{"d/N" + longName[1:]: "tree/d/N" + longName[1:] + ".md"}},
+		{"directory name too long", []string{"a/" + strings.Repeat("d", MaxPageName+1) + "/x.go", strings.Repeat("e", MaxPageName+1) + "/f/y.go", "b.go"}, map[string]string{"b.go": "tree/b.go.md"}},
+		{"directory name at the limit", []string{strings.Repeat("d", MaxPageName) + "/x.go"}, map[string]string{strings.Repeat("d", MaxPageName) + "/x.go": "tree/" + strings.Repeat("d", MaxPageName) + "/x.go.md"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -567,6 +569,21 @@ func TestPagesEndWithFooter(t *testing.T) {
 	for name, page := range pages {
 		if !strings.HasSuffix(string(page), "\n\n"+pageFooter+"\n") {
 			t.Errorf("%s page does not end with the footer:\n%s", name, page)
+		}
+	}
+}
+
+func TestDirectoryRowNameTooLong(t *testing.T) {
+	long := strings.Repeat("d", MaxPageName+1)
+	fits := strings.Repeat("f", MaxPageName)
+	table := coverageTable(HomePage, "Directory", []Row{
+		{Name: long, Path: "a/" + long, Dir: true, Hit: 1, Total: 2},
+		{Name: "b", Path: long + "/b", Dir: true, Hit: 1, Total: 2},
+		{Name: fits, Path: "a/" + fits, Dir: true, Hit: 1, Total: 2},
+	})
+	for _, want := range []string{"| `" + long + "/` | 50.0% |", "| `b/` | 50.0% |", "| [" + fits + "/](tree/a/" + fits + "/README.md) | 50.0% |"} {
+		if !strings.Contains(table, want) {
+			t.Errorf("table does not contain %q:\n%s", want, table)
 		}
 	}
 }
