@@ -25,6 +25,9 @@ func (d Decoder) Decode(r io.Reader, v any) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", d.Prefix, err)
 	}
 	if len(data) > d.MaxBytes {
+		if d.TooLarge == nil {
+			return nil, d.errorf(fmt.Sprintf("larger than %d bytes", d.MaxBytes))
+		}
 		return nil, d.TooLarge
 	}
 	if !utf8.Valid(data) {

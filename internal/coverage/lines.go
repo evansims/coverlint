@@ -26,20 +26,20 @@ var buildLineData = buildLines
 
 func buildLines(inp *Input, combined *CoverageResult) *lines.Data {
 	var files []lines.File
-	for path, detail := range combined.FileDetails {
-		if _, both := combined.BlockDetails[path]; both {
+	for name, detail := range combined.FileDetails {
+		if _, both := combined.BlockDetails[name]; both {
 			continue
 		}
 		if runs := lineRuns(detail.Lines, !detail.NoCounts); len(runs) > 0 {
-			files = append(files, lines.File{Path: path, Kind: lines.KindLines, Counts: !detail.NoCounts, Lines: runs})
+			files = append(files, lines.File{Path: name, Kind: lines.KindLines, Counts: !detail.NoCounts, Lines: runs})
 		}
 	}
-	for path, blocks := range combined.BlockDetails {
-		if _, both := combined.FileDetails[path]; both {
+	for name, blocks := range combined.BlockDetails {
+		if _, both := combined.FileDetails[name]; both {
 			continue
 		}
 		if runs := blockRuns(blocks, !combined.GoSetMode); len(runs) > 0 {
-			files = append(files, lines.File{Path: path, Kind: lines.KindGo, Counts: !combined.GoSetMode, Lines: runs})
+			files = append(files, lines.File{Path: name, Kind: lines.KindGo, Counts: !combined.GoSetMode, Lines: runs})
 		}
 	}
 	if len(files) == 0 {
@@ -63,6 +63,9 @@ func lineDataDir(dir string) string {
 func lineRuns(counts map[int]int64, keepCounts bool) [][3]int64 {
 	var runs [][3]int64
 	for _, line := range slices.Sorted(maps.Keys(counts)) {
+		if line < 1 || line > lines.MaxLine {
+			continue
+		}
 		runs = appendRun(runs, int64(line), int64(line), runCount(counts[line], keepCounts))
 	}
 	return runs
@@ -90,13 +93,16 @@ func blockRuns(blocks map[string]*BlockEntry, keepCounts bool) [][3]int64 {
 	bounds := make([]int64, 0, 2*len(blocks))
 	for key, block := range blocks {
 		start, end, err := parseBlockRange(key)
-		if err != nil || end < start {
+		if err != nil {
 			continue
 		}
 		s := span{
-			start: min(int64(start), lines.MaxLine+1),
-			end:   min(int64(end), lines.MaxLine+1),
+			start: max(int64(start), 1),
+			end:   min(int64(end), lines.MaxLine),
 			count: runCount(block.Count, keepCounts),
+		}
+		if s.end < s.start {
+			continue
 		}
 		spans = append(spans, s)
 		bounds = append(bounds, s.start, s.end+1)
@@ -145,8 +151,8 @@ func saveLines(recordPath string, data *lines.Data) error {
 	} else if err != nil {
 		return errLinesInvalid
 	}
-	path := filepath.Join(filepath.Dir(recordPath), lines.FileName)
-	if os.WriteFile(path, buf.Bytes(), 0o644) != nil || WriteOutput("lines", path) != nil {
+	linesPath := filepath.Join(filepath.Dir(recordPath), lines.FileName)
+	if os.WriteFile(linesPath, buf.Bytes(), 0o644) != nil || WriteOutput("lines", linesPath) != nil {
 		return errLinesUnwritable
 	}
 	return nil
