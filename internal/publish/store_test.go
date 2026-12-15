@@ -1603,6 +1603,14 @@ func TestReportFailingRecord(t *testing.T) {
 	if exists(t, dir, "coverage.svg") {
 		t.Error("a failing push wrote the badge")
 	}
+
+	for score, want := range map[float64]string{89.99999999999999: "\nPasses the 90.0% minimum.\n", 89.99: "\nBelow the 90.0% minimum.\n"} {
+		scoreDir := t.TempDir()
+		update(t, reportPush(scoreDir, shaA, at(18, 0), reportRecord(t, score, "src/a.js"), newSource("src/a.js", firstSource)))
+		if home := readData(t, scoreDir, "README.md"); !strings.Contains(home, want) {
+			t.Errorf("score %v: README.md does not contain %q:\n%s", score, want, home)
+		}
+	}
 }
 
 func TestReportPageChangesKind(t *testing.T) {
