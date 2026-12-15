@@ -430,11 +430,30 @@ func TestReadIgnoresReplaceRefs(t *testing.T) {
 	fx.checkReads(t)
 }
 
+func TestFilesIgnoresRepositoryAbove(t *testing.T) {
+	fx := newFixture(t)
+	if err := os.Mkdir(filepath.Join(fx.dir, "plain"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(fx.dir)
+	repo, err := Open("plain", fx.sha)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if files, err := repo.Files(); err == nil {
+		t.Fatalf("Files in a plain directory inside another repository = %v, want an error", files)
+	}
+	if _, err := readAll(repo, []string{fx.blobs["go.mod"]}); err == nil {
+		t.Fatal("Read in a plain directory inside another repository returned no error")
+	}
+}
+
 func TestCommandEnvironment(t *testing.T) {
 	t.Setenv("GIT_DIR", t.TempDir())
 	t.Setenv("GIT_CONFIG_GLOBAL", "/inherited")
 	t.Setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", t.TempDir())
-	repo, err := Open(t.TempDir(), strings.Repeat("a", 40))
+	dir := t.TempDir()
+	repo, err := Open(dir, strings.Repeat("a", 40))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -450,6 +469,7 @@ func TestCommandEnvironment(t *testing.T) {
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_NO_LAZY_FETCH=1",
 		"GIT_NO_REPLACE_OBJECTS=1",
+		"GIT_CEILING_DIRECTORIES=" + filepath.Dir(dir),
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("git environment = %q, want %q", got, want)

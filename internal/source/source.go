@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,7 +41,11 @@ func Open(dir, sha string) (*Repo, error) {
 	if !info.IsDir() {
 		return nil, errors.New("repository directory is not a directory")
 	}
-	return &Repo{dir: dir, sha: sha}, nil
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("repository directory: %w", err)
+	}
+	return &Repo{dir: abs, sha: sha}, nil
 }
 
 func (r *Repo) Files() ([]Entry, error) {
@@ -174,6 +179,7 @@ func (r *Repo) command(args ...string) *exec.Cmd {
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_NO_LAZY_FETCH=1",
 		"GIT_NO_REPLACE_OBJECTS=1",
+		"GIT_CEILING_DIRECTORIES="+filepath.Dir(r.dir),
 	)
 	return cmd
 }
