@@ -437,7 +437,7 @@ Everything is stored on a data branch, `coverlint` by default, which the publish
 
 The report's pages and charts, `lines.json`, `report.json`, and `changes.jsonl` are written only while `report` is on. `history.jsonl` and `changes.jsonl` grow by one line per push and are not trimmed.
 
-When a push to the default branch cannot list the repository's branches, the run warns and keeps the data of deleted branches for a later push to remove. A branch that is deleted and created again, or renamed, starts a new history once its old data has been removed. Removed files stay in the data branch's git history.
+When a push to the default branch removes the data of deleted branches, a notice on the run says how many. When a push to the default branch cannot list the repository's branches, the run warns and keeps the data of deleted branches for a later push to remove. A branch that is deleted and created again, or renamed, starts a new history once its old data has been removed. Removed files stay in the data branch's git history.
 
 A branch's directory is its name with ASCII letters, digits, `-`, and `_` kept, a `.` kept unless it is first, last, or follows another `.`, and every other byte written as `~` and two uppercase hex digits, so `release/1.x` is stored under `branches/release~2F1.x/`. A push to a branch whose directory name would be longer than 200 bytes records nothing, and the run warns.
 

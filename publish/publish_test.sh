@@ -233,6 +233,7 @@ assert "the first publish succeeds" [ "$rc" = 0 ]
 assert "the first publish creates the branch with a README" remote_has "$remote" README.md
 assert "the first publish records one history line" [ "$(history_count "$remote")" = 1 ]
 assert "the first publish prints the data commit" [ "$out" = "$(remote_head "$remote")" ]
+assert "the first publish prints no pruning notice" lacks "$out$err" "Removed the coverage data"
 
 dir=$(new_checkout "$remote")
 use_fixture push-later
@@ -550,6 +551,7 @@ printf 'main\n' > "$work/live-branches"
 COVERLINT_BRANCHES_FILE="$work/live-branches" run data_publish "$dir"
 assert "a default-branch push with a branch list succeeds" [ "$rc" = 0 ]
 assert "a default-branch push with a branch list prints no warning" lacks "$out$err" "::warning::"
+assert "a default-branch push says how many deleted branches it pruned" contains "$out$err" "::notice::Removed the coverage data of 1 deleted branch"
 assert "a default-branch push removes the history of a deleted branch" remote_lacks "$pruned" branches/feature~2Fx/history.jsonl
 assert "a default-branch push removes the badge of a deleted branch" remote_lacks "$pruned" branches/feature~2Fx/coverage.svg
 assert "a default-branch push writes the default branch's badge" remote_has "$pruned" branches/main/coverage.svg

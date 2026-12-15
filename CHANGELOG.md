@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - With `record: true`, the record artifact also holds `coverlint-lines.json`, the run's line-level coverage.
-- On each push to the default branch, the publish action removes the coverage data of branches that no longer exist.
+- On each push to the default branch, the publish action removes the coverage data of branches that no longer exist, and a notice on the run says how many.
 - In a run with several formats, the job summary leaves the Status of each format's row empty. Thresholds apply to `Total` only, and those rows always showed Pass.
 - Badges round the score down to a whole percent, so a badge never shows a number the score has not reached. A score of 89.5% reads 89%, where it read 90%.
 

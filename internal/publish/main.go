@@ -135,6 +135,9 @@ func runData(args []string) error {
 	for _, warning := range result.Warnings {
 		emit("warning", warning)
 	}
+	for _, notice := range result.Notices {
+		emit("notice", notice)
+	}
 	if err := os.WriteFile(filepath.Join(outDir, "commit-message.txt"), []byte(result.Message+"\n"), 0o600); err != nil {
 		return fmt.Errorf("writing the commit message: %w", err)
 	}
