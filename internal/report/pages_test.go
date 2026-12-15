@@ -20,6 +20,19 @@ const (
 
 var longName = strings.Repeat("n", MaxPageName-len(".md"))
 
+func TestHomeFilesLink(t *testing.T) {
+	h := homePage()
+	h.Worst = nil
+	page := string(RenderHome(h))
+	if strings.Contains(page, "## Most uncovered") || !strings.Contains(page, "\n[All 33 files](files.md)\n") {
+		t.Errorf("home with no uncovered files:\n%s", page)
+	}
+	h.FileCount = 0
+	if page := string(RenderHome(h)); strings.Contains(page, "(files.md)") {
+		t.Errorf("home with no files links the file list:\n%s", page)
+	}
+}
+
 func TestPagePaths(t *testing.T) {
 	tests := []struct {
 		name  string

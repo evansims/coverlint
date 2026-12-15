@@ -129,7 +129,10 @@ func RenderHome(h Home) []byte {
 		blocks = append(blocks, "## Directories", coverageTable(HomePage, "Directory", h.Top))
 	}
 	if len(h.Worst) > 0 {
-		blocks = append(blocks, "## Most uncovered", coverageTable(HomePage, "File", h.Worst), "["+filesText(h.FileCount)+"]("+FilesPage+")")
+		blocks = append(blocks, "## Most uncovered", coverageTable(HomePage, "File", h.Worst))
+	}
+	if h.FileCount > 0 {
+		blocks = append(blocks, "["+filesText(h.FileCount)+"]("+FilesPage+")")
 	}
 	if len(h.Changes) > 0 {
 		blocks = append(blocks, "## Recent pull requests", changesTable(s, HomePage, h.Changes[:min(len(h.Changes), HomeChanges)], h.Pages), "[Every recorded push]("+ChangesPage+")")

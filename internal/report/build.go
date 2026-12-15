@@ -150,7 +150,7 @@ func readModules(src Source, tree []source.Entry) ([]Module, []string, error) {
 	})
 	var warnings []string
 	if len(gomods) > maxModules {
-		warnings = append(warnings, fmt.Sprintf("The pushed commit has %d go.mod files, so only the %d nearest the root were read to match Go files to the repository.", len(gomods), maxModules))
+		warnings = append(warnings, fmt.Sprintf("The pushed commit has %d go.mod files, so only the %d nearest the root were read to match Go files to the repository", len(gomods), maxModules))
 		gomods = gomods[:maxModules]
 	}
 	kept := len(gomods)

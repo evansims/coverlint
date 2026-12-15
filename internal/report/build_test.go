@@ -823,7 +823,7 @@ func TestBuildModules(t *testing.T) {
 		t.Error("did not read a/m495/go.mod")
 	}
 	want := []string{
-		"The pushed commit has 505 go.mod files, so only the 500 nearest the root were read to match Go files to the repository.",
+		"The pushed commit has 505 go.mod files, so only the 500 nearest the root were read to match Go files to the repository",
 		"2 go.mod files are larger than 1 MiB and were not read, so their Go files may not be matched",
 	}
 	if !slices.Equal(res.Warnings, want) {
@@ -899,18 +899,23 @@ func TestBuildLongNames(t *testing.T) {
 }
 
 func TestBuildMostUncovered(t *testing.T) {
-	in, _ := baseWorld().input(t, buildSHA1, buildAt)
+	w := baseWorld()
+	w.tree["a/aa.go"] = "package a\n\n"
+	w.files[1].Line = metric(0, 2)
+	w.files = append(w.files, record.File{Path: "example.com/m/a/aa.go", Line: metric(1, 2)})
+	in, _ := w.input(t, buildSHA1, buildAt)
 	sink := newSink()
 	mustBuild(t, in, sink)
 	want := "## Most uncovered\n\n| File | Coverage | Bar | Covered | Total | Uncovered |\n| :--- | ---: | :--- | ---: | ---: | ---: |\n" +
-		"| [a/one.go](tree/a/one.go.md) | 75.0% | ███████░░░ | 3 | 4 | 1 |\n" +
-		"| [a/two.go](tree/a/two.go.md) | 50.0% | █████░░░░░ | 1 | 2 | 1 |\n\n" +
-		goNote + "\n\n[All 4 files](files.md)\n\n"
+		"| [a/two.go](tree/a/two.go.md) | 0.0% | ░░░░░░░░░░ | 0 | 2 | 2 |\n" +
+		"| [a/aa.go](tree/a/aa.go.md) | 50.0% | █████░░░░░ | 1 | 2 | 1 |\n" +
+		"| [a/one.go](tree/a/one.go.md) | 75.0% | ███████░░░ | 3 | 4 | 1 |\n\n" +
+		goNote + "\n\n[All 5 files](files.md)\n\n"
 	if home := sink.page(HomePage); !strings.Contains(home, want) {
 		t.Errorf("home does not contain %q:\n%s", want, home)
 	}
 
-	w := baseWorld()
+	w = baseWorld()
 	for i := range w.files {
 		w.files[i].Line = metric(w.files[i].Line.Total, w.files[i].Line.Total)
 	}
@@ -918,8 +923,8 @@ func TestBuildMostUncovered(t *testing.T) {
 	in, _ = w.input(t, buildSHA1, buildAt)
 	sink = newSink()
 	mustBuild(t, in, sink)
-	if home := sink.page(HomePage); strings.Contains(home, "## Most uncovered") || strings.Contains(home, "(files.md)") {
-		t.Errorf("home with nothing uncovered has a Most uncovered section:\n%s", home)
+	if home := sink.page(HomePage); strings.Contains(home, "## Most uncovered") || !strings.Contains(home, "\n[All 4 files](files.md)\n") {
+		t.Errorf("home with nothing uncovered has a Most uncovered section or no file list link:\n%s", home)
 	}
 }
 
