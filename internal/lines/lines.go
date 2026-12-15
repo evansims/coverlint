@@ -161,6 +161,9 @@ func (f File) validate() error {
 	if f.Kind != KindGo && f.Kind != KindLines {
 		return fmt.Errorf("kind is not %s or %s", KindGo, KindLines)
 	}
+	if len(f.Lines) == 0 {
+		return errors.New("lines has no runs")
+	}
 	if len(f.Lines) > MaxRunsPerFile {
 		return fmt.Errorf("lines has more than %d runs", MaxRunsPerFile)
 	}
