@@ -86,7 +86,7 @@ func Sparkline(values []float64, floor float64) string {
 }
 
 func AltText(s Spec) string {
-	values := branchValues(s)
+	values := pointValues(s.Points)
 	if len(values) == 0 {
 		return fmt.Sprintf("Coverage on %s. This pull request: %s.", s.Branch, percent(s.PR))
 	}
@@ -101,44 +101,19 @@ func Render(s Spec, t Theme) []byte {
 	}
 	p := t.palette()
 	floor := specFloor(s)
-	y := func(v float64) float64 {
-		return plotTop + float64((100-v)/(100-floor)*(plotBottom-plotTop))
-	}
+	y := plotY(floor)
 	branch := escape(titleName(s.Branch))
 
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="766" height="226" viewBox="0 0 766 226" role="img" font-family="%s">`, fontFamily)
-	fmt.Fprintf(&b, `<title>%s</title>`, escape(AltText(s)))
-	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="13" font-weight="600" fill="%s">Coverage on %s and in this PR</text>`, num(0), num(titleY), p.text, branch)
-	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12" fill="%s">last %d commits on %s</text>`, num(0), num(captionY), p.muted, n, branch)
+	openChart(&b, p, AltText(s), "Coverage on "+branch+" and in this PR", fmt.Sprintf("last %d commits on %s", n, branch))
+	writeGrid(&b, p, floor, s.Min)
 
-	for _, v := range []float64{floor, (floor + 100) / 2, 100} {
-		fmt.Fprintf(&b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(plotRight), num(y(v)), num(y(v)), p.grid)
-		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="end">%s%%</text>`, num(gridLabelX), num(y(v)+textBaseline), p.muted, level(v))
-	}
-	if s.Min != nil {
-		my := y(*s.Min)
-		fmt.Fprintf(&b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(plotRight), num(my), num(my), p.axis)
-		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="11" fill="%s">%s%% minimum</text>`, num(minLabelX), num(my-6), p.muted, level(*s.Min))
-	}
-
-	xs := make([]float64, n)
-	var line strings.Builder
-	for i, pt := range s.Points {
-		xs[i] = plotLeft + float64(float64(i)*(lastBranchX-plotLeft)/float64(n-1))
-		if i == 0 {
-			line.WriteString("M")
-		} else {
-			line.WriteString(" L")
-		}
-		fmt.Fprintf(&line, "%s %s", num(xs[i]), num(y(pt.Value)))
-	}
+	xs, line := branchLine(s.Points, lastBranchX, y)
 	lastX, lastY, prY := xs[n-1], y(s.Points[n-1].Value), y(s.PR)
-	fmt.Fprintf(&b, `<path d="%s L%s %s L%s %s Z" fill="%s" fill-opacity="0.1"/>`, line.String(), num(lastX), num(areaBase), num(plotLeft), num(areaBase), p.branch)
-	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`, line.String(), p.branch)
+	writeArea(&b, p, line, lastX)
 	fmt.Fprintf(&b, `<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="2" stroke-linecap="round"/>`, num(lastX), num(lastY), num(plotRight), num(prY), p.pr)
-	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="4.5" fill="%s" stroke="%s" stroke-width="2"/>`, num(lastX), num(lastY), p.branch, p.surface)
-	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="4.5" fill="%s" stroke="%s" stroke-width="2"/>`, num(plotRight), num(prY), p.pr, p.surface)
+	writeDot(&b, lastX, lastY, p.branch, p.surface)
+	writeDot(&b, plotRight, prY, p.pr, p.surface)
 
 	branchKey, prKey := keyCentres(lastY, prY)
 	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="4" fill="%s"/>`, num(keyDotX), num(branchKey), p.branch)
@@ -146,6 +121,64 @@ func Render(s Spec, t Theme) []byte {
 	fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="4" fill="%s"/>`, num(keyDotX), num(prKey), p.pr)
 	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12" fill="%s">this PR <tspan font-weight="600">%s</tspan></text>`, num(keyLabelX), num(prKey+textBaseline), p.text, percent(s.PR))
 
+	writeDates(&b, p, s.Points, xs, "Jan 2")
+	b.WriteString("</svg>\n")
+	return []byte(b.String())
+}
+
+func plotY(floor float64) func(float64) float64 {
+	return func(v float64) float64 {
+		return plotTop + float64((100-v)/(100-floor)*(plotBottom-plotTop))
+	}
+}
+
+func openChart(b *strings.Builder, p palette, alt, title, caption string) {
+	fmt.Fprintf(b, `<svg xmlns="http://www.w3.org/2000/svg" width="766" height="226" viewBox="0 0 766 226" role="img" font-family="%s">`, fontFamily)
+	fmt.Fprintf(b, `<title>%s</title>`, escape(alt))
+	fmt.Fprintf(b, `<text x="%s" y="%s" font-size="13" font-weight="600" fill="%s">%s</text>`, num(0), num(titleY), p.text, title)
+	fmt.Fprintf(b, `<text x="%s" y="%s" font-size="12" fill="%s">%s</text>`, num(0), num(captionY), p.muted, caption)
+}
+
+func writeGrid(b *strings.Builder, p palette, floor float64, minimum *float64) {
+	y := plotY(floor)
+	for _, v := range []float64{floor, (floor + 100) / 2, 100} {
+		fmt.Fprintf(b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(plotRight), num(y(v)), num(y(v)), p.grid)
+		fmt.Fprintf(b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="end">%s%%</text>`, num(gridLabelX), num(y(v)+textBaseline), p.muted, level(v))
+	}
+	if minimum != nil {
+		my := y(*minimum)
+		fmt.Fprintf(b, `<line x1="%s" x2="%s" y1="%s" y2="%s" stroke="%s" stroke-width="1"/>`, num(plotLeft), num(plotRight), num(my), num(my), p.axis)
+		fmt.Fprintf(b, `<text x="%s" y="%s" font-size="11" fill="%s">%s%% minimum</text>`, num(minLabelX), num(my-6), p.muted, level(*minimum))
+	}
+}
+
+func branchLine(points []Point, right float64, y func(float64) float64) ([]float64, string) {
+	n := len(points)
+	xs := make([]float64, n)
+	var line strings.Builder
+	for i, pt := range points {
+		xs[i] = plotLeft + float64(float64(i)*(right-plotLeft)/float64(n-1))
+		if i == 0 {
+			line.WriteString("M")
+		} else {
+			line.WriteString(" L")
+		}
+		fmt.Fprintf(&line, "%s %s", num(xs[i]), num(y(pt.Value)))
+	}
+	return xs, line.String()
+}
+
+func writeArea(b *strings.Builder, p palette, line string, lastX float64) {
+	fmt.Fprintf(b, `<path d="%s L%s %s L%s %s Z" fill="%s" fill-opacity="0.1"/>`, line, num(lastX), num(areaBase), num(plotLeft), num(areaBase), p.branch)
+	fmt.Fprintf(b, `<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`, line, p.branch)
+}
+
+func writeDot(b *strings.Builder, x, y float64, fill, ring string) {
+	fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="4.5" fill="%s" stroke="%s" stroke-width="2"/>`, num(x), num(y), fill, ring)
+}
+
+func writeDates(b *strings.Builder, p palette, points []Point, xs []float64, layout string) {
+	n := len(points)
 	ticks := []struct {
 		i      int
 		anchor string
@@ -155,15 +188,13 @@ func Render(s Spec, t Theme) []byte {
 		if tick.anchor == "middle" && tick.i == n-1 {
 			continue
 		}
-		label := s.Points[tick.i].At.UTC().Format("Jan 2")
+		label := points[tick.i].At.UTC().Format(layout)
 		if label == drawn {
 			continue
 		}
 		drawn = label
-		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="%s">%s</text>`, num(xs[tick.i]), num(dateY), p.muted, tick.anchor, label)
+		fmt.Fprintf(b, `<text x="%s" y="%s" font-size="11" fill="%s" text-anchor="%s">%s</text>`, num(xs[tick.i]), num(dateY), p.muted, tick.anchor, label)
 	}
-	b.WriteString("</svg>\n")
-	return []byte(b.String())
 }
 
 func keyCentres(branchY, prY float64) (float64, float64) {
@@ -177,16 +208,16 @@ func keyCentres(branchY, prY float64) (float64, float64) {
 	return mid + keySpacing/2, mid - keySpacing/2
 }
 
-func branchValues(s Spec) []float64 {
-	values := make([]float64, len(s.Points))
-	for i, p := range s.Points {
+func pointValues(points []Point) []float64 {
+	values := make([]float64, len(points))
+	for i, p := range points {
 		values[i] = p.Value
 	}
 	return values
 }
 
 func specFloor(s Spec) float64 {
-	values := append(branchValues(s), s.PR)
+	values := append(pointValues(s.Points), s.PR)
 	if s.Min != nil {
 		values = append(values, *s.Min)
 	}
