@@ -541,7 +541,7 @@ List several formats and paths to check more than one language in one step. The 
     min-coverage: 80
 ```
 
-Thresholds are checked against `Total` only. A format's own row always shows Pass, and its entry in the `results` output always has `passed: true`. The two lists are not paired by position: each file is tried against the listed formats in order. A format listed twice counts once.
+Thresholds are checked against `Total` only, so a format's own row has no status, and its entry in the `results` output always has `passed: true`. The two lists are not paired by position: each file is tried against the listed formats in order. A format listed twice counts once.
 
 ## Auto-Detection and Discovery
 

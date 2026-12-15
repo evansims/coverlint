@@ -113,7 +113,9 @@ func WriteJobSummary(results []EntryResult, hasTotal bool, suggestions []Suggest
 
 	for _, r := range regularRows {
 		status := "Pass"
-		if !r.Passed {
+		if totalRow != nil {
+			status = ""
+		} else if !r.Passed {
 			status = "**Fail**"
 		}
 

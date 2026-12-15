@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - With `record: true`, the record artifact also holds `coverlint-lines.json`, the run's line-level coverage.
 - On each push to the default branch, the publish action removes the coverage data of branches that no longer exist.
+- In a run with several formats, the job summary leaves the Status of each format's row empty. Thresholds apply to `Total` only, and those rows always showed Pass.
 
 ### Fixed
 
