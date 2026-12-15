@@ -260,7 +260,7 @@ func dataEnv(t *testing.T, kind string) (dataDir, outDir, outputPath string) {
 	t.Setenv("COVERLINT_PR", "")
 	t.Setenv("COVERLINT_OPEN_PRS_FILE", "")
 	t.Setenv("COVERLINT_CHARTS", "true")
-	for _, name := range []string{"COVERLINT_REPORT", "COVERLINT_LINES", "COVERLINT_SOURCE_DIR", "COVERLINT_MERGED_PR_FILE", "COVERLINT_DATA_BRANCH"} {
+	for _, name := range []string{"COVERLINT_REPORT", "COVERLINT_LINES", "COVERLINT_SOURCE_DIR", "COVERLINT_MERGED_PR_FILE", "COVERLINT_DATA_BRANCH", "COVERLINT_BRANCHES_FILE"} {
 		t.Setenv(name, "")
 	}
 	return dataDir, outDir, outputPath
@@ -1006,4 +1006,52 @@ func TestMainCommentDataBranchErrors(t *testing.T) {
 			t.Errorf("Main = %d", code)
 		}
 	})
+}
+
+func TestMainDataBranches(t *testing.T) {
+	const warning = "::warning::The branch list could not be read, so coverage data of deleted branches was kept\n"
+	cases := map[string]struct {
+		file    func(t *testing.T) string
+		pruned  bool
+		warning bool
+	}{
+		"listed":       {file: func(t *testing.T) string { return writeTemp(t, "main\nfeature/x\n\n") }, pruned: true},
+		"missing file": {file: func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent") }, warning: true},
+		"bad name":     {file: func(t *testing.T) string { return writeTemp(t, "main\na//b\n") }, warning: true},
+		"unset":        {file: func(t *testing.T) string { return "" }},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dataDir, _, _ := dataEnv(t, "push")
+			gone := filepath.Join(dataDir, "branches", "gone", "history.jsonl")
+			if err := os.MkdirAll(filepath.Dir(gone), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(gone, []byte("x\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("COVERLINT_BRANCHES_FILE", tc.file(t))
+			out := captureStdout(t)
+
+			if code := Main([]string{"data"}); code != 0 {
+				t.Fatalf("Main = %d, stdout %q", code, out)
+			}
+			_, err := os.Lstat(filepath.Dir(gone))
+			if tc.pruned && !os.IsNotExist(err) {
+				t.Errorf("branches/gone was not removed: %v", err)
+			}
+			if !tc.pruned {
+				if _, err := os.Lstat(gone); err != nil {
+					t.Errorf("branches/gone/history.jsonl: %v", err)
+				}
+			}
+			want := ""
+			if tc.warning {
+				want = warning
+			}
+			if out.String() != want {
+				t.Errorf("stdout = %q, want %q", out, want)
+			}
+		})
+	}
 }

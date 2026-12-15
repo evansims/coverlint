@@ -2013,3 +2013,140 @@ func TestReportSinkRefusesOtherNames(t *testing.T) {
 		}
 	}
 }
+
+func TestPruneBranches(t *testing.T) {
+	setupFiles := []string{
+		"branches/feature~2Fx/history.jsonl",
+		"branches/feature~2Fx/latest.json",
+		"branches/feature~2Fx/lines.json",
+		"branches/feature~2Fx/coverage.svg",
+		"branches/feature~2Fx/coverage.json",
+		"branches/release~2F1.x/history.jsonl",
+		"branches/notes/history.jsonl",
+		"branches/notes/keep.txt",
+		"branches/Bad Name/history.jsonl",
+		"branches/stray.txt",
+	}
+	setup := func(t *testing.T) string {
+		dir := t.TempDir()
+		for _, name := range setupFiles {
+			writeData(t, dir, name, "x\n")
+		}
+		return dir
+	}
+	known := func(t *testing.T, dir string, branches ...string) DataInput {
+		in := pushInput(dir, shaA, at(18, 4), testRecord(t, nil))
+		in.Branches = branches
+		in.BranchesKnown = true
+		return in
+	}
+	allRemain := func(t *testing.T, dir string) {
+		t.Helper()
+		for _, name := range setupFiles {
+			if !exists(t, dir, name) {
+				t.Errorf("%s was removed", name)
+			}
+		}
+	}
+	t.Run("known", func(t *testing.T) {
+		dir := setup(t)
+		res := update(t, known(t, dir, "main", "release/1.x"))
+		if exists(t, dir, "branches/feature~2Fx") {
+			t.Error("branches/feature~2Fx was not removed")
+		}
+		if exists(t, dir, "branches/notes/history.jsonl") {
+			t.Error("branches/notes/history.jsonl was not removed")
+		}
+		for _, name := range []string{"branches/notes/keep.txt", "branches/release~2F1.x/history.jsonl", "branches/main/history.jsonl", "branches/Bad Name/history.jsonl", "branches/stray.txt"} {
+			if !exists(t, dir, name) {
+				t.Errorf("%s was removed", name)
+			}
+		}
+		if !res.Changed {
+			t.Error("Changed = false")
+		}
+		if len(res.Warnings) != 0 {
+			t.Errorf("Warnings = %q", res.Warnings)
+		}
+	})
+	t.Run("case differs", func(t *testing.T) {
+		dir := t.TempDir()
+		writeData(t, dir, "branches/Feature~2FX/history.jsonl", "x\n")
+		update(t, known(t, dir, "main", "feature/x"))
+		if exists(t, dir, "branches/Feature~2FX") {
+			t.Error("branches/Feature~2FX was not removed")
+		}
+	})
+	t.Run("unknown", func(t *testing.T) {
+		dir := setup(t)
+		update(t, pushInput(dir, shaA, at(18, 4), testRecord(t, nil)))
+		allRemain(t, dir)
+	})
+	t.Run("default branch missing", func(t *testing.T) {
+		dir := setup(t)
+		res := update(t, known(t, dir, "release/1.x"))
+		allRemain(t, dir)
+		want := []string{"The branch list does not include the default branch, so coverage data of deleted branches was kept"}
+		if !slices.Equal(res.Warnings, want) {
+			t.Errorf("Warnings = %q", res.Warnings)
+		}
+	})
+	t.Run("push to another branch", func(t *testing.T) {
+		dir := setup(t)
+		in := known(t, dir, "main", "release/1.x")
+		in.Branch = "release/1.x"
+		update(t, in)
+		allRemain(t, dir)
+	})
+	t.Run("pull request run", func(t *testing.T) {
+		dir := setup(t)
+		in := prInput(dir, testRecord(t, nil))
+		in.Branches = []string{"main"}
+		in.BranchesKnown = true
+		update(t, in)
+		allRemain(t, dir)
+	})
+	t.Run("old default branch", func(t *testing.T) {
+		dir := setup(t)
+		for _, name := range []string{"branches/main/history.jsonl", "branches/main/report.json", "branches/main/changes.jsonl"} {
+			writeData(t, dir, name, "x\n")
+		}
+		in := known(t, dir, "trunk")
+		in.Branch, in.DefaultBranch = "trunk", "trunk"
+		update(t, in)
+		if exists(t, dir, "branches/main") {
+			t.Error("branches/main was not removed")
+		}
+		if !exists(t, dir, "branches/trunk/history.jsonl") {
+			t.Error("branches/trunk/history.jsonl was removed")
+		}
+	})
+	t.Run("closed pull requests too", func(t *testing.T) {
+		dir := setup(t)
+		writeData(t, dir, "pulls/39/trend-light.svg", "<svg/>")
+		in := known(t, dir, "main", "release/1.x")
+		in.OpenPRsKnown = true
+		update(t, in)
+		if exists(t, dir, "branches/feature~2Fx") || exists(t, dir, "pulls/39") {
+			t.Error("pruning both did not remove branches/feature~2Fx and pulls/39")
+		}
+	})
+	t.Run("closed pull requests with default branch missing", func(t *testing.T) {
+		dir := setup(t)
+		writeData(t, dir, "pulls/39/trend-light.svg", "<svg/>")
+		in := known(t, dir, "release/1.x")
+		in.OpenPRsKnown = true
+		update(t, in)
+		if exists(t, dir, "pulls/39") {
+			t.Error("pulls/39 was not removed")
+		}
+		allRemain(t, dir)
+	})
+	t.Run("second run", func(t *testing.T) {
+		dir := setup(t)
+		update(t, known(t, dir, "main", "release/1.x"))
+		if res := update(t, known(t, dir, "main", "release/1.x")); res.Changed {
+			t.Error("second run Changed = true")
+		}
+	})
+}
