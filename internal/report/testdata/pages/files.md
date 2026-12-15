@@ -1,6 +1,6 @@
 [evansims/coverlint](README.md) / All files
 
-# All 7 files
+# All 9 files
 
 Most uncovered first.
 
@@ -13,8 +13,6 @@ Most uncovered first.
 | [web/app.ts](tree/web/app.ts.md) | 30.0% | ███░░░░░░░ | 3 | 10 | 7 |
 | [internal/md/md.go](tree/internal/md/md.go.md) | 100.0% | ██████████ | 13 | 13 | 0 |
 | [internal/doc.go](tree/internal/doc.go.md) | n/a |  |  |  |  |
-
-Go files are counted in statements, as `go test` counts them.
 
 ## Not matched
 

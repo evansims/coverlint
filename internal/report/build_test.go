@@ -345,7 +345,7 @@ func TestBuildFirst(t *testing.T) {
 		}
 	}
 	list := sink.page(FilesPage)
-	for _, want := range []string{"| [a/one.go](tree/a/one.go.md) |", "## Not matched", "| `example.com/m/c/gone.go` |"} {
+	for _, want := range []string{"\n# All 4 files\n", "| [a/one.go](tree/a/one.go.md) |", "## Not matched", "| `example.com/m/c/gone.go` |"} {
 		if !strings.Contains(list, want) {
 			t.Errorf("files.md does not contain %q:\n%s", want, list)
 		}

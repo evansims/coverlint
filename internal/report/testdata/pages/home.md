@@ -28,8 +28,6 @@ Passes the 90.0% minimum for statements.
 | [internal/](tree/internal/README.md) | 98.0% | █████████░ | 2,741 | 2,796 | 55 |
 | [install.sh](tree/install.sh.md) | 80.0% | ████████░░ | 4 | 5 | 1 |
 
-Go files are counted in statements, as `go test` counts them.
-
 ## Most uncovered
 
 | File | Coverage | Bar | Covered | Total | Uncovered |

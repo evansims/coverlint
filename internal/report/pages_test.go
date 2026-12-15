@@ -385,6 +385,60 @@ func TestDirectoryCap(t *testing.T) {
 	}
 }
 
+func TestHomeDirectoryCap(t *testing.T) {
+	h := homePage()
+	h.Top = make([]Row, 3214)
+	for i := range h.Top {
+		h.Top[i] = fileRow(fmt.Sprintf("%05d.go", i), 1, 2, "go")
+	}
+	page := string(RenderHome(h))
+	if n := countPrefixed(page, "| [0"); n != MaxFileRows {
+		t.Errorf("home has %d top rows, want %d", n, MaxFileRows)
+	}
+	showing := strings.Index(page, "\n\nShowing 3,000 of 3,214 entries.\n\n")
+	if showing < 0 || showing > strings.Index(page, "## Most uncovered") {
+		t.Errorf("home does not say how many top rows it shows before the next section:\n%s", page[len(page)-3000:])
+	}
+	h.Top = h.Top[:MaxFileRows]
+	if strings.Contains(string(RenderHome(h)), "Showing") {
+		t.Error("home with exactly 3,000 top rows says it leaves some out")
+	}
+}
+
+func TestGoNoteOnce(t *testing.T) {
+	h := homePage()
+	home := string(RenderHome(h))
+	if strings.Count(home, goNote) != 1 || strings.Index(home, goNote) < strings.Index(home, "## Most uncovered") {
+		t.Errorf("home with Go rows in both tables does not show the note once after the last:\n%s", home)
+	}
+	h.Worst = []Row{listRow("web/app.ts", 3, 10, "lines")}
+	home = string(RenderHome(h))
+	if strings.Count(home, goNote) != 1 || !strings.Contains(home, "| 4 | 5 | 1 |\n\n"+goNote+"\n\n## Most uncovered") {
+		t.Errorf("home with Go rows only in the first table does not show the note once after it:\n%s", home)
+	}
+	h.Top = []Row{fileRow("install.sh", 4, 5, "lines")}
+	if home := string(RenderHome(h)); strings.Contains(home, goNote) {
+		t.Errorf("home with no Go rows shows the note:\n%s", home)
+	}
+	files := string(RenderFiles(reportSite, allRows(), unmatchedRows()))
+	if strings.Count(files, goNote) != 1 || strings.Index(files, goNote) < strings.Index(files, "## Not matched") {
+		t.Errorf("files page with Go rows in both tables does not show the note once after the last:\n%s", files)
+	}
+	files = string(RenderFiles(reportSite, allRows(), unmatchedRows()[1:]))
+	if strings.Count(files, goNote) != 1 || strings.Index(files, goNote) > strings.Index(files, "## Not matched") {
+		t.Errorf("files page with Go rows only in the first table does not show the note once after it:\n%s", files)
+	}
+}
+
+func TestFilesHeadingCountsUnmatched(t *testing.T) {
+	if page := string(RenderFiles(reportSite, allRows(), unmatchedRows())); !strings.Contains(page, "\n# All 9 files\n") {
+		t.Errorf("files heading does not count the unmatched files:\n%s", page)
+	}
+	if page := string(RenderFiles(reportSite, nil, unmatchedRows()[:1])); !strings.Contains(page, "\n# 1 file\n") {
+		t.Errorf("files heading with one unmatched file:\n%s", page)
+	}
+}
+
 func backticks(s string) int {
 	n := 0
 	for n < len(s) && s[n] == '`' {
@@ -580,7 +634,7 @@ func TestDirectoryRowNameTooLong(t *testing.T) {
 		{Name: long, Path: "a/" + long, Dir: true, Hit: 1, Total: 2},
 		{Name: "b", Path: long + "/b", Dir: true, Hit: 1, Total: 2},
 		{Name: fits, Path: "a/" + fits, Dir: true, Hit: 1, Total: 2},
-	})
+	}, true)
 	for _, want := range []string{"| `" + long + "/` | 50.0% |", "| `b/` | 50.0% |", "| [" + fits + "/](tree/a/" + fits + "/README.md) | 50.0% |"} {
 		if !strings.Contains(table, want) {
 			t.Errorf("table does not contain %q:\n%s", want, table)

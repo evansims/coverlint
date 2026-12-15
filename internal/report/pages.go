@@ -135,10 +135,11 @@ func RenderHome(h Home) []byte {
 		blocks = append(blocks, chartBlock(c, i > 0))
 	}
 	if len(h.Top) > 0 {
-		blocks = append(blocks, "## Directories", coverageTable(HomePage, "Directory", h.Top))
+		top := h.Top[:min(len(h.Top), MaxFileRows)]
+		blocks = append(blocks, "## Directories", coverageTable(HomePage, "Directory", top, !hasGo(h.Worst)), showingText(len(top), len(h.Top)))
 	}
 	if len(h.Worst) > 0 {
-		blocks = append(blocks, "## Most uncovered", coverageTable(HomePage, "File", h.Worst))
+		blocks = append(blocks, "## Most uncovered", coverageTable(HomePage, "File", h.Worst, true))
 	}
 	if h.FileCount > 0 {
 		blocks = append(blocks, "["+filesText(h.FileCount)+"]("+FilesPage+")")
@@ -172,7 +173,7 @@ func RenderDirectory(s Site, dir string, rows []Row) []byte {
 		breadcrumb(s, page, dir),
 		"# " + md.Span(dir+"/"),
 		headline,
-		coverageTable(page, "Name", shown),
+		coverageTable(page, "Name", shown, true),
 		showingText(len(shown), len(sorted)),
 		pageFooter,
 	}
@@ -183,20 +184,20 @@ func RenderFiles(s Site, rows []Row, unmatched []Row) []byte {
 	sorted := slices.Clone(rows)
 	slices.SortStableFunc(sorted, byUncovered)
 	shown := sorted[:min(len(sorted), MaxFileRows)]
+	others := slices.Clone(unmatched)
+	slices.SortStableFunc(others, byUncovered)
+	listed := others[:min(len(others), MaxUnmatched)]
 	blocks := []string{
 		"[" + md.Text(s.Repo) + "](" + HomePage + ") / All files",
-		"# " + filesText(len(rows)),
+		"# " + filesText(len(rows)+len(unmatched)),
 		"Most uncovered first.",
-		coverageTable(FilesPage, "File", shown),
+		coverageTable(FilesPage, "File", shown, !hasGo(listed)),
 	}
 	if len(shown) < len(sorted) {
 		blocks = append(blocks, "Showing the "+countText(int64(len(shown)))+" files with the most uncovered of "+countText(int64(len(sorted)))+".")
 	}
-	if len(unmatched) > 0 {
-		others := slices.Clone(unmatched)
-		slices.SortStableFunc(others, byUncovered)
-		listed := others[:min(len(others), MaxUnmatched)]
-		blocks = append(blocks, "## Not matched", coverageTable(FilesPage, "File", listed), showingText(len(listed), len(others)))
+	if len(listed) > 0 {
+		blocks = append(blocks, "## Not matched", coverageTable(FilesPage, "File", listed, true), showingText(len(listed), len(others)))
 	}
 	return []byte(joinBlocks(append(blocks, pageFooter)))
 }
@@ -231,18 +232,20 @@ func byKindAndName(a, b Row) int {
 	)
 }
 
-func coverageTable(from, heading string, rows []Row) string {
+func coverageTable(from, heading string, rows []Row, note bool) string {
 	out := []string{"| " + heading + " | Coverage | Bar | Covered | Total | Uncovered |", coverageAlign}
-	goFiles := false
 	for _, r := range rows {
 		out = append(out, coverageRow(from, r))
-		goFiles = goFiles || r.Kind == lines.KindGo
 	}
 	table := strings.Join(out, "\n")
-	if goFiles {
+	if note && hasGo(rows) {
 		table += "\n\n" + goNote
 	}
 	return table
+}
+
+func hasGo(rows []Row) bool {
+	return slices.ContainsFunc(rows, func(r Row) bool { return r.Kind == lines.KindGo })
 }
 
 func coverageRow(from string, r Row) string {
