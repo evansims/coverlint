@@ -2,9 +2,10 @@ package coverage
 
 // MergeResults combines multiple CoverageResults into one by merging
 // at the line/block level. A line is considered covered if it was hit
-// in ANY of the input reports. Handles mixed formats (e.g., gocover +
-// lcov in a monorepo) by separating block-based and line-based results,
-// merging each group, then combining the summaries.
+// in ANY of the input reports. A metric that a report gives without
+// line details is added from its totals. Handles mixed formats (e.g.,
+// gocover + lcov in a monorepo) by separating block-based and line-based
+// results, merging each group, then combining the summaries.
 func MergeResults(results []*CoverageResult) *CoverageResult {
 	if len(results) == 0 {
 		return nil
@@ -72,7 +73,32 @@ func mergeLineBased(results []*CoverageResult) *CoverageResult {
 		}
 	}
 
-	return computeLineBasedSummary(merged)
+	result := computeLineBasedSummary(merged)
+	for _, r := range results {
+		result.Line = addTotalsWithoutDetails(result.Line, r.Line, detailsHold(r.FileDetails, func(d *FileLineDetail) bool { return len(d.Lines) > 0 }))
+		result.Branch = addTotalsWithoutDetails(result.Branch, r.Branch, detailsHold(r.FileDetails, func(d *FileLineDetail) bool { return len(d.Branches) > 0 }))
+		result.Function = addTotalsWithoutDetails(result.Function, r.Function, detailsHold(r.FileDetails, func(d *FileLineDetail) bool { return len(d.Functions) > 0 }))
+	}
+	return result
+}
+
+func detailsHold(details map[string]*FileLineDetail, holds func(*FileLineDetail) bool) bool {
+	for _, d := range details {
+		if holds(d) {
+			return true
+		}
+	}
+	return false
+}
+
+func addTotalsWithoutDetails(merged, reported *Metric, detailed bool) *Metric {
+	if detailed || reported == nil || reported.Total <= 0 {
+		return merged
+	}
+	if merged == nil {
+		return &Metric{Hit: reported.Hit, Total: reported.Total}
+	}
+	return &Metric{Hit: merged.Hit + reported.Hit, Total: merged.Total + reported.Total}
 }
 
 // mergeBlockBased merges results from gocover (block-based format).
