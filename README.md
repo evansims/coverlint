@@ -3,7 +3,6 @@
 [![Release](https://img.shields.io/github/v/release/evansims/coverlint?sort=semver)](https://github.com/evansims/coverlint/releases/latest)
 [![Marketplace](https://img.shields.io/badge/marketplace-coverlint-blue?logo=github)](https://github.com/marketplace/actions/coverlint)
 [![Coverage](https://raw.githubusercontent.com/evansims/coverlint/coverlint/coverage.svg)](https://github.com/evansims/coverlint/blob/coverlint/README.md)
-[![Go Reference](https://pkg.go.dev/badge/github.com/evansims/coverlint.svg)](https://pkg.go.dev/github.com/evansims/coverlint)
 
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](#verifying-releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/evansims/coverlint/badge)](https://scorecard.dev/viewer/?uri=github.com/evansims/coverlint)
