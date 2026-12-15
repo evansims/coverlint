@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/evansims/coverlint/internal/chart"
+	"github.com/evansims/coverlint/internal/coverage"
 	"github.com/evansims/coverlint/internal/md"
 	"github.com/evansims/coverlint/internal/record"
 	"github.com/evansims/coverlint/internal/report"
@@ -215,7 +216,7 @@ func minimumPhrase(rec *record.Record) string {
 	switch {
 	case minimum == nil:
 		return ""
-	case rec.Score < *minimum:
+	case coverage.BelowMinimum(rec.Score, *minimum):
 		return "below the " + percentText(*minimum) + " minimum"
 	}
 	return "passes the " + percentText(*minimum) + " minimum"

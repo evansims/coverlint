@@ -66,7 +66,7 @@ func CompareBaseline(prev *BaselineData, currentScore float64, minDelta *float64
 	}
 
 	delta := currentScore - prev.Score
-	if belowMinimum(delta, *minDelta) {
+	if BelowMinimum(delta, *minDelta) {
 		return []Violation{
 			{
 				Entry:    "coverage",

@@ -416,6 +416,26 @@ func TestStatusBelowMinimum(t *testing.T) {
 	}
 }
 
+func TestMinimumWordingAllowsGateTolerance(t *testing.T) {
+	tests := []struct {
+		score float64
+		want  string
+	}{
+		{89.99999999999999, "Passes the 90.0% minimum."},
+		{89.99, "Below the 90.0% minimum."},
+	}
+	for _, tt := range tests {
+		comment := RenderComment(commentInput(t, func(r *record.Record) { r.Score = tt.score }))
+		if !strings.Contains(comment, "\n"+tt.want+" `main` was 97.7% at `7622c8c`.\n") {
+			t.Errorf("comment for score %v, want %q:\n%s", tt.score, tt.want, comment)
+		}
+		summary := RenderPushSummary(PushSummaryInput{Record: testRecord(t, passing(tt.score)), History: commentHistory()[:1], Branch: "main"})
+		if !strings.HasSuffix(summary, "\n\n"+tt.want+"\n") {
+			t.Errorf("push summary for score %v = %q, want %q", tt.score, summary, tt.want)
+		}
+	}
+}
+
 func TestCleanLineDropsAbsentSegments(t *testing.T) {
 	tests := map[string]struct {
 		change func(in *CommentInput)

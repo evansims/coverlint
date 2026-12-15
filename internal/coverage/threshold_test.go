@@ -121,8 +121,8 @@ func TestBelowMinimum(t *testing.T) {
 		{-0.01, 0, true},
 	}
 	for _, tt := range tests {
-		if got := belowMinimum(tt.actual, tt.minimum); got != tt.want {
-			t.Errorf("belowMinimum(%v, %v) = %v, want %v", tt.actual, tt.minimum, got, tt.want)
+		if got := BelowMinimum(tt.actual, tt.minimum); got != tt.want {
+			t.Errorf("BelowMinimum(%v, %v) = %v, want %v", tt.actual, tt.minimum, got, tt.want)
 		}
 	}
 }
