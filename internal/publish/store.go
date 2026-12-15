@@ -221,6 +221,11 @@ func (s *store) push() error {
 		return err
 	}
 	late := stored != nil && stored.SHA != s.in.SHA && latestTime(stored).After(s.in.At)
+	reporting := s.in.Report && !late
+	var encodedLines []byte
+	if reporting && s.in.Lines != nil {
+		encodedLines = s.encodeLines()
+	}
 	if err := s.writeIfAbsent(readmeFile, []byte(readmeText)); err != nil {
 		return err
 	}
@@ -236,9 +241,8 @@ func (s *store) push() error {
 			return err
 		}
 	}
-	reporting := s.in.Report && !late
 	if reporting {
-		if err := s.recordLines(); err != nil {
+		if err := s.recordLines(encodedLines); err != nil {
 			return err
 		}
 	}
@@ -736,16 +740,22 @@ func parsePositive(s string, bits int) (int64, bool) {
 	return n, true
 }
 
-func (s *store) recordLines() error {
-	name := filepath.Join(s.branchDir, linesFile)
-	if s.in.Lines == nil {
-		return s.remove(name)
-	}
+func (s *store) encodeLines() []byte {
 	var data bytes.Buffer
 	if err := s.in.Lines.Encode(&data); err != nil {
-		return err
+		s.warnings = append(s.warnings, "The line data could not be stored and was ignored: "+err.Error())
+		s.in.Lines = nil
+		return nil
 	}
-	return s.write(name, data.Bytes())
+	return data.Bytes()
+}
+
+func (s *store) recordLines(data []byte) error {
+	name := filepath.Join(s.branchDir, linesFile)
+	if data == nil {
+		return s.remove(name)
+	}
+	return s.write(name, data)
 }
 
 func (s *store) recordReport(stored *Latest, h history) error {

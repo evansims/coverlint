@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -1662,5 +1663,51 @@ func TestUpdateDataRejectsBadReportSite(t *testing.T) {
 				t.Error("UpdateData succeeded, want an error")
 			}
 		})
+	}
+}
+
+func TestReportLineDataTooLargeToStore(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	data := lineData("src/a.js", "sub/b.js")
+	for i := range 6000 {
+		data.Files = append(data.Files, lines.File{Path: strings.Repeat("<", 1000) + fmt.Sprintf("%05d", i), Kind: lines.KindLines, Lines: [][3]int64{{1, 1, 1}}})
+	}
+	var raw bytes.Buffer
+	enc := json.NewEncoder(&raw)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(data); err != nil {
+		t.Fatal(err)
+	}
+	if raw.Len() >= lines.MaxBytes {
+		t.Fatalf("the line data is %d bytes, want it under the cap", raw.Len())
+	}
+	decoded, err := lines.Decode(&raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := standardPush(t, dir, shaB, at(18, 0))
+	in.Lines = decoded
+
+	res := update(t, in)
+
+	want := []string{"The line data could not be stored and was ignored: lines: the line data is larger than 32 MiB once encoded"}
+	if !reflect.DeepEqual(res.Warnings, want) {
+		t.Errorf("warnings = %q, want %q", res.Warnings, want)
+	}
+	latest, err := ReadLatest(dir, "main")
+	if err != nil || latest == nil || latest.SHA != shaB {
+		t.Errorf("latest = %+v, %v", latest, err)
+	}
+	if got := historySHAs(t, dir, "main"); len(got) != 2 {
+		t.Errorf("history = %v", got)
+	}
+	if exists(t, dir, mainLines) {
+		t.Error("lines.json was kept")
+	}
+	for _, page := range []string{"tree/src/a.js.md", "tree/sub/b.js.md"} {
+		if got := readData(t, dir, page); strings.Contains(got, "## Source") || strings.Contains(got, "\x60\x60\x60") {
+			t.Errorf("%s =\n%s", page, got)
+		}
 	}
 }
