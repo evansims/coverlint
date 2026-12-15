@@ -324,14 +324,20 @@ func changeRow(s Site, from string, c Change, pages map[string]string) string {
 		pr = "direct push " + commitLink(s, c.SHA, md.Code)
 	}
 	after, change := "", ""
-	if c.Score[1] != nil {
-		now := roundTenths(*c.Score[1])
+	if now, ok := scoreTenths(c.Score[1]); ok {
 		after, change = percentText(now), "first record"
-		if c.Score[0] != nil {
-			change = changeText(now - roundTenths(*c.Score[0]))
+		if before, ok := scoreTenths(c.Score[0]); ok {
+			change = changeText(now - before)
 		}
 	}
 	return "| " + strings.Join([]string{date, pr, after, change, movedText(from, c, pages)}, " | ") + " |"
+}
+
+func scoreTenths(score *float64) (int64, bool) {
+	if score == nil || *score < 0 || *score > 100 {
+		return 0, false
+	}
+	return roundTenths(*score), true
 }
 
 func pullLink(s Site, pr *PullRequest) (string, bool) {
