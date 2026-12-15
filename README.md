@@ -811,8 +811,8 @@ These are the exit codes of the coverage check. With `fail-on-error: false`, a t
 The examples in this README use `@v1` for brevity. To pin the current release:
 
 ```yaml
-- uses: evansims/coverlint@77bf360b1e0e5d7b99d774caf7bea557e04926f1 # v1.5.0
-- uses: evansims/coverlint/publish@77bf360b1e0e5d7b99d774caf7bea557e04926f1 # v1.5.0
+- uses: evansims/coverlint@5c879b695aa3d4f212b4ea887678436596c90e89 # v1.6.0
+- uses: evansims/coverlint/publish@5c879b695aa3d4f212b4ea887678436596c90e89 # v1.6.0
 ```
 
 A commit SHA pin covers the binary as well as the action: every release commit carries the SHA-256 of each platform binary, and the action refuses to run a download that does not match. Each version tag belongs to an [immutable release](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) and cannot be moved.
