@@ -103,6 +103,7 @@ func TestMapPaths(t *testing.T) {
 			name:    "working directory",
 			entries: []Entry{{"src/app.js", lines.KindLines}},
 			workDir: "packages/web",
+			tree:    []string{"packages/web/src/app.js", "other/src/app.js"},
 			want:    []string{"packages/web/src/app.js"},
 		},
 		{
@@ -294,6 +295,7 @@ func TestMapPaths(t *testing.T) {
 			name:    "working directory with a leading dot slash and a trailing slash",
 			entries: []Entry{{"src/app.js", lines.KindLines}},
 			workDir: "./packages/web/",
+			tree:    []string{"packages/web/src/app.js", "other/src/app.js"},
 			want:    []string{"packages/web/src/app.js"},
 		},
 	} {
