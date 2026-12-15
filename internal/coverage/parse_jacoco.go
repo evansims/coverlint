@@ -107,6 +107,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 				Lines:     map[int]int64{},
 				Branches:  map[string]int64{},
 				Functions: map[string]int64{},
+				NoCounts:  true,
 			}
 
 			var expandedBranches int64

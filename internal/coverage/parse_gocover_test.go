@@ -55,6 +55,30 @@ func TestParseGocover(t *testing.T) {
 	}
 }
 
+func TestParseGocoverMode(t *testing.T) {
+	tests := map[string]struct {
+		profile string
+		want    bool
+	}{
+		"set":     {"mode: set\nm/a.go:1.1,2.2 1 1\n", true},
+		"count":   {"mode: count\nm/a.go:1.1,2.2 1 3\n", false},
+		"atomic":  {"mode: atomic\nm/a.go:1.1,2.2 1 3\n", false},
+		"no mode": {"m/a.go:1.1,2.2 1 1\n", true},
+		"mixed":   {"mode: count\nm/a.go:1.1,2.2 1 3\nmode: set\nm/b.go:1.1,2.2 1 1\n", true},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			result, err := parseGocover([]byte(tt.profile))
+			if err != nil {
+				t.Fatalf("parseGocover() error = %v", err)
+			}
+			if result.GoSetMode != tt.want {
+				t.Errorf("GoSetMode = %v, want %v", result.GoSetMode, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseGocoverBlockDetails(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "gocover", "basic.out"))
 	if err != nil {

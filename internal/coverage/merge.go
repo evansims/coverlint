@@ -52,6 +52,7 @@ func mergeLineBased(results []*CoverageResult) *CoverageResult {
 				}
 				merged[file] = existing
 			}
+			existing.NoCounts = existing.NoCounts || detail.NoCounts
 
 			for line, count := range detail.Lines {
 				if prev, exists := existing.Lines[line]; !exists || count > prev {
@@ -77,8 +78,10 @@ func mergeLineBased(results []*CoverageResult) *CoverageResult {
 // mergeBlockBased merges results from gocover (block-based format).
 func mergeBlockBased(results []*CoverageResult) *CoverageResult {
 	merged := map[string]map[string]*BlockEntry{}
+	var setMode bool
 
 	for _, r := range results {
+		setMode = setMode || r.GoSetMode
 		for file, blocks := range r.BlockDetails {
 			existing, ok := merged[file]
 			if !ok {
@@ -98,7 +101,9 @@ func mergeBlockBased(results []*CoverageResult) *CoverageResult {
 		}
 	}
 
-	return computeBlockBasedSummary(merged)
+	result := computeBlockBasedSummary(merged)
+	result.GoSetMode = setMode
+	return result
 }
 
 // computeLineBasedSummary recomputes summary metrics from merged line-level data.
@@ -203,6 +208,7 @@ func mergeSummaries(results []*CoverageResult) *CoverageResult {
 			hitFuncs += r.Function.Hit
 		}
 		merged.Files = append(merged.Files, r.Files...)
+		merged.GoSetMode = merged.GoSetMode || r.GoSetMode
 
 		// Preserve detail data from each group
 		if r.FileDetails != nil {

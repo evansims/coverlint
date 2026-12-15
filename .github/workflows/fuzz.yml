@@ -31,6 +31,8 @@ jobs:
             pkg: ./internal/patch
           - target: FuzzDecode
             pkg: ./internal/record
+          - target: FuzzDecode
+            pkg: ./internal/lines
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

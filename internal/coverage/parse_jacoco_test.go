@@ -155,6 +155,39 @@ func TestParseJacocoBarFileNoBranches(t *testing.T) {
 	}
 }
 
+func TestParseJacocoNoCounts(t *testing.T) {
+	tests := []struct {
+		fixture string
+		parse   parserFunc
+		want    bool
+	}{
+		{"jacoco/with_sourcefiles.xml", parseJacoco, true},
+		{"lcov/basic.info", parseLcov, false},
+		{"cobertura/basic.xml", parseCobertura, false},
+		{"clover/with_lines.xml", parseClover, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.fixture, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("..", "..", "testdata", tt.fixture))
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := tt.parse(data)
+			if err != nil {
+				t.Fatalf("parse error = %v", err)
+			}
+			if len(result.FileDetails) == 0 {
+				t.Fatal("no file details")
+			}
+			for path, detail := range result.FileDetails {
+				if detail.NoCounts != tt.want {
+					t.Errorf("%s NoCounts = %v, want %v", path, detail.NoCounts, tt.want)
+				}
+			}
+		})
+	}
+}
+
 func TestParseJacocoInvalidXML(t *testing.T) {
 	_, err := parseJacoco([]byte("not xml at all"))
 	if err == nil {

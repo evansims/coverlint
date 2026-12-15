@@ -11,14 +11,20 @@ import (
 func parseGocover(data []byte) (*CoverageResult, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 
-	var hasBlocks bool
+	var hasBlocks, sawMode, setMode bool
 
 	// Block-level tracking for merge support
 	blockDetails := map[string]map[string]*BlockEntry{}
 
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "mode:") {
+		if line == "" {
+			continue
+		}
+		if mode, ok := strings.CutPrefix(line, "mode:"); ok {
+			mode = strings.TrimSpace(mode)
+			sawMode = true
+			setMode = setMode || (mode != "count" && mode != "atomic")
 			continue
 		}
 
@@ -84,6 +90,7 @@ func parseGocover(data []byte) (*CoverageResult, error) {
 	}
 
 	result := computeBlockBasedSummary(blockDetails)
+	result.GoSetMode = setMode || !sawMode
 	if err := validateResult("gocover", result); err != nil {
 		return nil, err
 	}
