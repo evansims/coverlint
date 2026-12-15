@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -143,11 +142,7 @@ func validBranch(name string) bool {
 }
 
 func headRefPath(branch string) string {
-	segments := strings.Split(branch, "/")
-	for i, segment := range segments {
-		segments[i] = url.PathEscape(segment)
-	}
-	return "heads/" + strings.Join(segments, "/")
+	return "heads/" + escapeSegments(branch)
 }
 
 func chartsDefault(private bool) bool {

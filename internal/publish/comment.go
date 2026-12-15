@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/evansims/coverlint/internal/chart"
 	"github.com/evansims/coverlint/internal/md"
 	"github.com/evansims/coverlint/internal/record"
+	"github.com/evansims/coverlint/internal/report"
 )
 
 const (
@@ -37,12 +39,14 @@ type CommentInput struct {
 	RunID      int64
 	DataSHA    string
 	Charts     bool
+	ReportURL  string
 }
 
 type PushSummaryInput struct {
-	Record  *record.Record
-	History []HistoryLine
-	Branch  string
+	Record    *record.Record
+	History   []HistoryLine
+	Branch    string
+	ReportURL string
 }
 
 func RenderComment(in CommentInput) string {
@@ -72,7 +76,27 @@ func RenderPushSummary(in PushSummaryInput) string {
 	if !rec.Passed {
 		blocks = append(blocks, failingAlert(rec))
 	}
-	return joinBlocks(append(blocks, minimumSentence(rec)))
+	blocks = append(blocks, minimumSentence(rec))
+	if in.ReportURL != "" {
+		blocks = append(blocks, reportLink(in.ReportURL))
+	}
+	return joinBlocks(blocks)
+}
+
+func reportLink(target string) string {
+	return "[Coverage report](" + target + ")"
+}
+
+func reportURL(serverURL, repo, branch string) string {
+	return serverURL + "/" + escapeSegments(repo) + "/blob/" + escapeSegments(branch) + "/" + report.HomePage
+}
+
+func escapeSegments(p string) string {
+	segments := strings.Split(p, "/")
+	for i, segment := range segments {
+		segments[i] = url.PathEscape(segment)
+	}
+	return strings.Join(segments, "/")
 }
 
 type comment struct {
@@ -374,6 +398,9 @@ func directories(path string) []string {
 
 func (c *comment) footer() string {
 	run := "[Workflow run](" + c.in.ServerURL + "/" + c.in.Repo + "/actions/runs/" + strconv.FormatInt(c.in.RunID, 10) + ")"
+	if c.in.ReportURL != "" {
+		run += " · " + reportLink(c.in.ReportURL)
+	}
 	head := md.Code(shortSHA(c.in.HeadSHA))
 	if c.base == nil {
 		return "<sub>" + head + " · " + run + " · Coverlint</sub>"
