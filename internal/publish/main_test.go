@@ -1009,15 +1009,18 @@ func TestMainCommentDataBranchErrors(t *testing.T) {
 }
 
 func TestMainDataBranches(t *testing.T) {
-	const warning = "::warning::The branch list could not be read, so coverage data of deleted branches was kept\n"
+	warning := func(cause string) string {
+		return "::warning::The branch list could not be read (" + cause + "), so coverage data of deleted branches was kept\n"
+	}
 	cases := map[string]struct {
 		file   func(t *testing.T) string
 		pruned bool
 		want   string
 	}{
 		"listed":       {file: func(t *testing.T) string { return writeTemp(t, "main\nfeature/x\n\n") }, pruned: true, want: "::notice::Removed the coverage data of 1 deleted branch\n"},
-		"missing file": {file: func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent") }, want: warning},
-		"bad name":     {file: func(t *testing.T) string { return writeTemp(t, "main\na//b\n") }, want: warning},
+		"missing file": {file: func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent") }, want: warning("the file is missing")},
+		"bad name":     {file: func(t *testing.T) string { return writeTemp(t, "main\na//b\n") }, want: warning("line 2 is not a valid branch name")},
+		"unreadable":   {file: func(t *testing.T) string { return t.TempDir() }, want: warning("the file could not be read")},
 		"unset":        {file: func(t *testing.T) string { return "" }},
 	}
 	for name, tc := range cases {
