@@ -20,7 +20,7 @@ func TestCoverageScore(t *testing.T) {
 			branch:   floatPtr(60),
 			function: floatPtr(90),
 			weights:  DefaultWeights(), // 50/30/20
-			want:     76, // (80*50 + 60*30 + 90*20) / 100
+			want:     76,               // (80*50 + 60*30 + 90*20) / 100
 		},
 		{
 			name:     "line only redistributes weight",

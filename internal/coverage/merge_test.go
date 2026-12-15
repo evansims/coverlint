@@ -90,7 +90,7 @@ func TestMergeResults(t *testing.T) {
 		r1 := &CoverageResult{
 			BlockDetails: map[string]map[string]*BlockEntry{
 				"foo.go": {
-					"1.1,5.1": {Stmts: 3, Count: 1},
+					"1.1,5.1":  {Stmts: 3, Count: 1},
 					"6.1,10.1": {Stmts: 2, Count: 0},
 				},
 			},
@@ -98,7 +98,7 @@ func TestMergeResults(t *testing.T) {
 		r2 := &CoverageResult{
 			BlockDetails: map[string]map[string]*BlockEntry{
 				"foo.go": {
-					"1.1,5.1": {Stmts: 3, Count: 0},
+					"1.1,5.1":  {Stmts: 3, Count: 0},
 					"6.1,10.1": {Stmts: 2, Count: 1},
 				},
 			},

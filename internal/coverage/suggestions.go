@@ -54,11 +54,11 @@ func RankSuggestions(files []FileCoverage) []Suggestion {
 // suggestionHeap is a min-heap ordered by UncoveredLines (smallest at root).
 type suggestionHeap []Suggestion
 
-func (h suggestionHeap) Len() int            { return len(h) }
-func (h suggestionHeap) Less(i, j int) bool  { return h[i].UncoveredLines < h[j].UncoveredLines }
-func (h suggestionHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *suggestionHeap) Push(x any)         { *h = append(*h, x.(Suggestion)) }
-func (h *suggestionHeap) Pop() any           { old := *h; n := len(old); x := old[n-1]; *h = old[:n-1]; return x }
+func (h suggestionHeap) Len() int           { return len(h) }
+func (h suggestionHeap) Less(i, j int) bool { return h[i].UncoveredLines < h[j].UncoveredLines }
+func (h suggestionHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *suggestionHeap) Push(x any)        { *h = append(*h, x.(Suggestion)) }
+func (h *suggestionHeap) Pop() any          { old := *h; n := len(old); x := old[n-1]; *h = old[:n-1]; return x }
 
 // FormatSuggestions renders the suggestions as a markdown section for the job summary.
 func FormatSuggestions(suggestions []Suggestion) string {
