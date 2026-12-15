@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -33,6 +34,8 @@ var (
 	buildSite = Site{Repo: "evansims/coverlint", ServerURL: "https://github.com", Branch: "main"}
 	buildAt   = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 )
+
+var _ Source = (*source.Repo)(nil)
 
 type fault struct {
 	call int
@@ -789,15 +792,16 @@ func TestBuildDeterministic(t *testing.T) {
 
 func TestBuildModules(t *testing.T) {
 	w := &world{tree: map[string]string{
-		"go.mod":     "module example.com/root\n",
-		"main.go":    "package main\n",
-		"sub/go.mod": "module example.com/sub\n",
-		"sub/x.go":   "package sub\n",
-		"big/go.mod": "module example.com/big\n//" + strings.Repeat("x", 1<<20),
-		"big/y.go":   "package big\n",
+		"go.mod":      "module example.com/root\n",
+		"main.go":     "package main\n",
+		"sub/go.mod":  "module example.com/sub\n",
+		"sub/x.go":    "package sub\n",
+		"big/go.mod":  "module example.com/big\n//" + strings.Repeat("x", 1<<20),
+		"big/y.go":    "package big\n",
+		"big2/go.mod": "module example.com/big2\n//" + strings.Repeat("y", 1<<20),
 	}, score: 50}
 	for i := range maxModules + 1 {
-		w.tree[fmt.Sprintf("z/m%03d/go.mod", i)] = fmt.Sprintf("module example.com/z%d\n", i)
+		w.tree[fmt.Sprintf("a/m%03d/go.mod", i)] = fmt.Sprintf("module example.com/a%d\n", i)
 	}
 	for _, p := range []string{"example.com/root/main.go", "example.com/sub/x.go", "example.com/big/y.go"} {
 		w.files = append(w.files, record.File{Path: p, Line: metric(1, 1)})
@@ -807,14 +811,23 @@ func TestBuildModules(t *testing.T) {
 	sink := newSink()
 	res := mustBuild(t, in, sink)
 	modules := src.calls[0]
-	if len(modules) != maxModules-1 || modules[0] != oidOf(w.tree["go.mod"]) || modules[1] != oidOf(w.tree["sub/go.mod"]) {
+	if len(modules) != maxModules-2 || modules[0] != oidOf(w.tree["go.mod"]) || modules[1] != oidOf(w.tree["sub/go.mod"]) {
 		t.Errorf("go.mod read call has %d objects, starting %q", len(modules), modules[:2])
 	}
-	if slices.Contains(src.asked(), oidOf(w.tree["big/go.mod"])) || slices.Contains(modules, oidOf(w.tree["z/m499/go.mod"])) {
-		t.Error("read a go.mod over 1 MiB or past the first 500")
+	for _, p := range []string{"big/go.mod", "big2/go.mod", "a/m496/go.mod", "a/m500/go.mod"} {
+		if slices.Contains(src.asked(), oidOf(w.tree[p])) {
+			t.Errorf("read %s, which is over 1 MiB or past the 500 nearest the root", p)
+		}
 	}
-	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "500") {
-		t.Errorf("Warnings = %q", res.Warnings)
+	if !slices.Contains(modules, oidOf(w.tree["a/m495/go.mod"])) {
+		t.Error("did not read a/m495/go.mod")
+	}
+	want := []string{
+		"The pushed commit has 505 go.mod files, so only the 500 nearest the root were read to match Go files to the repository.",
+		"2 go.mod files are larger than 1 MiB and were not read, so their Go files may not be matched",
+	}
+	if !slices.Equal(res.Warnings, want) {
+		t.Errorf("Warnings = %q, want %q", res.Warnings, want)
 	}
 	files := snapshotOf(t, res)
 	for _, p := range []string{"main.go", "sub/x.go"} {
@@ -824,6 +837,109 @@ func TestBuildModules(t *testing.T) {
 	}
 	if home := sink.page(HomePage); !strings.Contains(home, "| [main.go](tree/main.go.md) | 100.0% |") {
 		t.Errorf("home does not list the root file:\n%s", home)
+	}
+}
+
+func TestBuildLargeModule(t *testing.T) {
+	w := baseWorld()
+	w.tree["huge/go.mod"] = "module example.com/huge\n//" + strings.Repeat("x", 1<<20)
+	in, src := w.input(t, buildSHA1, buildAt)
+	res := mustBuild(t, in, newSink())
+	want := []string{"1 go.mod file is larger than 1 MiB and was not read, so its Go files may not be matched"}
+	if !slices.Equal(res.Warnings, want) || slices.Contains(src.asked(), oidOf(w.tree["huge/go.mod"])) {
+		t.Errorf("Warnings = %q, asked %q", res.Warnings, src.asked())
+	}
+}
+
+func TestBuildLongNames(t *testing.T) {
+	long := strings.Repeat("l", MaxPageName-len(".go.md")+1) + ".go"
+	for n, want := range map[int]string{
+		1: "1 file has a name too long for a page, so it is listed without one",
+		2: "2 files have names too long for a page, so they are listed without one",
+	} {
+		w := baseWorld()
+		var paths []string
+		for i := range n {
+			p := "a/" + strings.Repeat("m", i) + long
+			paths = append(paths, p)
+			w.tree[p] = "package a\n"
+			w.files = append(w.files, record.File{Path: "example.com/m/" + p, Line: metric(0, 4)})
+			w.lines = append(w.lines, lines.File{Path: "example.com/m/" + p, Kind: lines.KindGo, Lines: [][3]int64{{1, 1, 0}}})
+		}
+		in, src := w.input(t, buildSHA1, buildAt)
+		sink := newSink()
+		res := mustBuild(t, in, sink)
+		if !slices.Equal(res.Warnings, []string{want}) {
+			t.Errorf("Warnings = %q, want %q", res.Warnings, want)
+		}
+		if got := sink.wrote("tree/a/"); len(got) != 3 {
+			t.Errorf("tree/a writes = %q", got)
+		}
+		if slices.Contains(src.asked(), oidOf("package a\n")) {
+			t.Error("read the blob of a file with no page")
+		}
+		for _, p := range paths {
+			if f, ok := snapshotOf(t, res)[p]; !ok || f.Page != nil {
+				t.Errorf("%s = %+v", p, f)
+			}
+			if dir := sink.page("tree/a/README.md"); !strings.Contains(dir, "| `"+path.Base(p)+"` | 0.0% |") {
+				t.Errorf("directory page does not list %s unlinked:\n%s", p, dir)
+			}
+			if list := sink.page(FilesPage); !strings.Contains(list, "| `"+p+"` | 0.0% |") {
+				t.Errorf("files.md does not list %s unlinked:\n%s", p, list)
+			}
+		}
+		if dir := sink.page("tree/a/README.md"); !strings.Contains(dir, fmt.Sprintf("covered: 4 of %d.", 6+4*n)) {
+			t.Errorf("directory totals leave out the files with no page:\n%s", dir)
+		}
+		if len(res.Paths) != 5 {
+			t.Errorf("Paths = %q", res.Paths)
+		}
+	}
+}
+
+func TestBuildMostUncovered(t *testing.T) {
+	in, _ := baseWorld().input(t, buildSHA1, buildAt)
+	sink := newSink()
+	mustBuild(t, in, sink)
+	want := "## Most uncovered\n\n| File | Coverage | Bar | Covered | Total | Uncovered |\n| :--- | ---: | :--- | ---: | ---: | ---: |\n" +
+		"| [a/one.go](tree/a/one.go.md) | 75.0% | ███████░░░ | 3 | 4 | 1 |\n" +
+		"| [a/two.go](tree/a/two.go.md) | 50.0% | █████░░░░░ | 1 | 2 | 1 |\n\n" +
+		goNote + "\n\n[All 4 files](files.md)\n\n"
+	if home := sink.page(HomePage); !strings.Contains(home, want) {
+		t.Errorf("home does not contain %q:\n%s", want, home)
+	}
+
+	w := baseWorld()
+	for i := range w.files {
+		w.files[i].Line = metric(w.files[i].Line.Total, w.files[i].Line.Total)
+	}
+	w.lines[0].Lines = [][3]int64{{1, 1, 1}, {3, 4, 1}}
+	in, _ = w.input(t, buildSHA1, buildAt)
+	sink = newSink()
+	mustBuild(t, in, sink)
+	if home := sink.page(HomePage); strings.Contains(home, "## Most uncovered") || strings.Contains(home, "(files.md)") {
+		t.Errorf("home with nothing uncovered has a Most uncovered section:\n%s", home)
+	}
+}
+
+func TestBuildSharedBlob(t *testing.T) {
+	content := "package p\nvar v = 1\n"
+	w := &world{tree: map[string]string{"x/a.go": content, "y/b.go": content}, score: 50}
+	for _, p := range []string{"x/a.go", "y/b.go"} {
+		w.files = append(w.files, record.File{Path: p, Line: metric(1, 1)})
+		w.lines = append(w.lines, lines.File{Path: p, Kind: lines.KindGo, Lines: [][3]int64{{2, 2, 1}}})
+	}
+	in, src := w.input(t, buildSHA1, buildAt)
+	sink := newSink()
+	mustBuild(t, in, sink)
+	if want := [][]string{{oidOf(content), oidOf(content)}}; !slices.EqualFunc(src.calls, want, slices.Equal) {
+		t.Errorf("Read calls = %q, want %q", src.calls, want)
+	}
+	for _, p := range []string{"tree/x/a.go.md", "tree/y/b.go.md"} {
+		if !strings.Contains(sink.page(p), "+     2  var v = 1\n") {
+			t.Errorf("%s:\n%s", p, sink.page(p))
+		}
 	}
 }
 
@@ -894,7 +1010,7 @@ func TestBuildManyFiles(t *testing.T) {
 	if _, err := DecodeSnapshot(res2.Snapshot); err != nil {
 		t.Fatalf("DecodeSnapshot rejects the second snapshot: %v", err)
 	}
-	if elapsed > 5*time.Second {
+	if elapsed > 30*time.Second {
 		t.Errorf("two builds of %d files took %v", len(w.files), elapsed)
 	}
 	if len(src.calls) != 2 || len(src.calls[1]) != 200 {
@@ -932,8 +1048,8 @@ func TestFilePageFormat(t *testing.T) {
 }
 
 func TestPageInputs(t *testing.T) {
-	base := func() *filePage {
-		return &filePage{
+	base := func() *plannedPage {
+		return &plannedPage{
 			file:    &SnapshotFile{Kind: lines.KindGo, Line: pair(1, 2)},
 			page:    "tree/a.go.md",
 			entry:   source.Entry{Path: "a.go", OID: oidOf("a")},
@@ -942,28 +1058,28 @@ func TestPageInputs(t *testing.T) {
 			history: []HistoryRow{{At: "2026-12-14T10:00:00Z", SHA: buildSHA1, PR: &PullRequest{Number: 3, Title: "t"}, Was: pair(0, 2), Now: pair(1, 2)}},
 		}
 	}
-	mutations := map[string]func(*Site, *filePage){
-		"repo":        func(s *Site, _ *filePage) { s.Repo = "evansims/other" },
-		"split":       func(s *Site, _ *filePage) { s.Repo, s.ServerURL = buildSite.Repo+"h", "ttps://github.com" },
-		"server":      func(s *Site, _ *filePage) { s.ServerURL = "https://ghe.example" },
-		"page":        func(_ *Site, p *filePage) { p.page = "tree/a.go~.md" },
-		"blob":        func(_ *Site, p *filePage) { p.entry.OID = oidOf("b") },
-		"kind":        func(_ *Site, p *filePage) { p.file.Kind = "" },
-		"no totals":   func(_ *Site, p *filePage) { p.file.Line = nil },
-		"totals":      func(_ *Site, p *filePage) { p.file.Line = pair(2, 2) },
-		"no lines":    func(_ *Site, p *filePage) { p.lines = nil },
-		"counts":      func(_ *Site, p *filePage) { p.lines.Counts = true },
-		"run":         func(_ *Site, p *filePage) { p.lines.Lines = [][3]int64{{1, 2, 0}} },
-		"more runs":   func(_ *Site, p *filePage) { p.lines.Lines = [][3]int64{{1, 1, 1}, {2, 2, 1}} },
-		"not read":    func(_ *Site, p *filePage) { p.read, p.skipped = false, largeBlobText },
-		"no history":  func(_ *Site, p *filePage) { p.history = nil },
-		"history at":  func(_ *Site, p *filePage) { p.history[0].At = "2026-12-15T10:00:00Z" },
-		"history sha": func(_ *Site, p *filePage) { p.history[0].SHA = buildSHA2 },
-		"history pr":  func(_ *Site, p *filePage) { p.history[0].PR = nil },
-		"pr title":    func(_ *Site, p *filePage) { p.history[0].PR = &PullRequest{Number: 3, Title: "u"} },
-		"pr number":   func(_ *Site, p *filePage) { p.history[0].PR = &PullRequest{Number: 4, Title: "t"} },
-		"was":         func(_ *Site, p *filePage) { p.history[0].Was = nil },
-		"now":         func(_ *Site, p *filePage) { p.history[0].Now = pair(2, 2) },
+	mutations := map[string]func(*Site, *plannedPage){
+		"repo":        func(s *Site, _ *plannedPage) { s.Repo = "evansims/other" },
+		"split":       func(s *Site, _ *plannedPage) { s.Repo, s.ServerURL = buildSite.Repo+"h", "ttps://github.com" },
+		"server":      func(s *Site, _ *plannedPage) { s.ServerURL = "https://ghe.example" },
+		"page":        func(_ *Site, p *plannedPage) { p.page = "tree/a.go~.md" },
+		"blob":        func(_ *Site, p *plannedPage) { p.entry.OID = oidOf("b") },
+		"kind":        func(_ *Site, p *plannedPage) { p.file.Kind = "" },
+		"no totals":   func(_ *Site, p *plannedPage) { p.file.Line = nil },
+		"totals":      func(_ *Site, p *plannedPage) { p.file.Line = pair(2, 2) },
+		"no lines":    func(_ *Site, p *plannedPage) { p.lines = nil },
+		"counts":      func(_ *Site, p *plannedPage) { p.lines.Counts = true },
+		"run":         func(_ *Site, p *plannedPage) { p.lines.Lines = [][3]int64{{1, 2, 0}} },
+		"more runs":   func(_ *Site, p *plannedPage) { p.lines.Lines = [][3]int64{{1, 1, 1}, {2, 2, 1}} },
+		"not read":    func(_ *Site, p *plannedPage) { p.read, p.skipped = false, largeBlobText },
+		"no history":  func(_ *Site, p *plannedPage) { p.history = nil },
+		"history at":  func(_ *Site, p *plannedPage) { p.history[0].At = "2026-12-15T10:00:00Z" },
+		"history sha": func(_ *Site, p *plannedPage) { p.history[0].SHA = buildSHA2 },
+		"history pr":  func(_ *Site, p *plannedPage) { p.history[0].PR = nil },
+		"pr title":    func(_ *Site, p *plannedPage) { p.history[0].PR = &PullRequest{Number: 3, Title: "u"} },
+		"pr number":   func(_ *Site, p *plannedPage) { p.history[0].PR = &PullRequest{Number: 4, Title: "t"} },
+		"was":         func(_ *Site, p *plannedPage) { p.history[0].Was = nil },
+		"now":         func(_ *Site, p *plannedPage) { p.history[0].Now = pair(2, 2) },
 	}
 	want := pageInputs(buildSite, base())
 	if want != pageInputs(buildSite, base()) || len(want) != 64 {

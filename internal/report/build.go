@@ -1,6 +1,7 @@
 package report
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -66,7 +67,7 @@ type Result struct {
 	Warnings []string
 }
 
-type filePage struct {
+type plannedPage struct {
 	file    *SnapshotFile
 	path    string
 	page    string
@@ -90,7 +91,7 @@ type builder struct {
 	files     []SnapshotFile
 	changes   []Change
 	pagePaths map[string]string
-	pages     []*filePage
+	pages     []*plannedPage
 	paths     []string
 }
 
@@ -110,7 +111,11 @@ func Build(in Input, out Sink) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	b.planPages(tree)
+	if n := b.planPages(tree); n == 1 {
+		warnings = append(warnings, "1 file has a name too long for a page, so it is listed without one")
+	} else if n > 1 {
+		warnings = append(warnings, fmt.Sprintf("%d files have names too long for a page, so they are listed without one", n))
+	}
 	if err := b.writeFilePages(); err != nil {
 		return Result{}, err
 	}
@@ -140,12 +145,22 @@ func readModules(src Source, tree []source.Entry) ([]Module, []string, error) {
 			gomods = append(gomods, e)
 		}
 	}
+	slices.SortStableFunc(gomods, func(a, b source.Entry) int {
+		return cmp.Or(cmp.Compare(strings.Count(a.Path, "/"), strings.Count(b.Path, "/")), strings.Compare(a.Path, b.Path))
+	})
 	var warnings []string
 	if len(gomods) > maxModules {
-		warnings = append(warnings, fmt.Sprintf("The pushed commit has %d go.mod files, so only the first %d by path were read to match Go files to the repository.", len(gomods), maxModules))
+		warnings = append(warnings, fmt.Sprintf("The pushed commit has %d go.mod files, so only the %d nearest the root were read to match Go files to the repository.", len(gomods), maxModules))
 		gomods = gomods[:maxModules]
 	}
+	kept := len(gomods)
 	gomods = slices.DeleteFunc(gomods, func(e source.Entry) bool { return e.Size > maxModuleBytes })
+	switch skipped := kept - len(gomods); {
+	case skipped == 1:
+		warnings = append(warnings, "1 go.mod file is larger than 1 MiB and was not read, so its Go files may not be matched")
+	case skipped > 1:
+		warnings = append(warnings, fmt.Sprintf("%d go.mod files are larger than 1 MiB and were not read, so their Go files may not be matched", skipped))
+	}
 	if len(gomods) == 0 {
 		return nil, warnings, nil
 	}
@@ -245,7 +260,7 @@ func (b *builder) recordChange() ([]byte, error) {
 	return changes, nil
 }
 
-func (b *builder) planPages(tree []source.Entry) {
+func (b *builder) planPages(tree []source.Entry) int {
 	blobs := make(map[string]source.Entry, len(tree))
 	for _, e := range tree {
 		blobs[e.Path] = e
@@ -266,12 +281,18 @@ func (b *builder) planPages(tree []source.Entry) {
 			}
 		}
 	}
+	pageless := 0
 	for i := range b.files {
 		f := &b.files[i]
 		if f.Path == nil {
 			continue
 		}
-		p := &filePage{file: f, path: *f.Path, page: b.pagePaths[*f.Path], entry: blobs[*f.Path], lines: b.lines[f.ReportPath], history: history[*f.Path]}
+		page, ok := b.pagePaths[*f.Path]
+		if !ok {
+			pageless++
+			continue
+		}
+		p := &plannedPage{file: f, path: *f.Path, page: page, entry: blobs[*f.Path], lines: b.lines[f.ReportPath], history: history[*f.Path]}
 		if p.lines != nil {
 			p.read = p.entry.Size <= MaxPageBytes
 			if !p.read {
@@ -280,7 +301,7 @@ func (b *builder) planPages(tree []source.Entry) {
 		}
 		b.pages = append(b.pages, p)
 	}
-	slices.SortFunc(b.pages, func(x, y *filePage) int { return strings.Compare(x.page, y.page) })
+	slices.SortFunc(b.pages, func(x, y *plannedPage) int { return strings.Compare(x.page, y.page) })
 	for _, p := range b.pages {
 		b.paths = append(b.paths, p.page)
 		inputs := pageInputs(b.in.Site, p)
@@ -291,6 +312,7 @@ func (b *builder) planPages(tree []source.Entry) {
 		p.file.Page = &PageState{SHA: b.in.SHA, Inputs: inputs}
 		p.write = true
 	}
+	return pageless
 }
 
 func (b *builder) histories() map[string][]HistoryRow {
@@ -333,7 +355,7 @@ func (d *digest) pair(p *[2]int64) {
 	}
 }
 
-func pageInputs(s Site, p *filePage) string {
+func pageInputs(s Site, p *plannedPage) string {
 	d := digest{h: sha256.New()}
 	d.number(pageFormat)
 	d.text(s.Repo)
@@ -370,7 +392,7 @@ func pageInputs(s Site, p *filePage) string {
 	return hex.EncodeToString(d.h.Sum(nil))
 }
 
-func (b *builder) renderFile(p *filePage, src []byte) []byte {
+func (b *builder) renderFile(p *plannedPage, src []byte) []byte {
 	return RenderFile(FilePage{
 		Site: b.in.Site, Path: p.path, PagePath: p.page, SHA: b.in.SHA,
 		Kind: p.file.Kind, Line: p.file.Line, Lines: p.lines,
@@ -379,7 +401,7 @@ func (b *builder) renderFile(p *filePage, src []byte) []byte {
 }
 
 func (b *builder) writeFilePages() error {
-	var reads []*filePage
+	var reads []*plannedPage
 	for _, p := range b.pages {
 		switch {
 		case !p.write:
@@ -443,7 +465,7 @@ func (b *builder) writeIndexes() error {
 	if err != nil {
 		return err
 	}
-	worst := slices.Clone(listed)
+	worst := slices.DeleteFunc(slices.Clone(listed), func(r Row) bool { return r.Total-r.Hit <= 0 })
 	slices.SortStableFunc(worst, byUncovered)
 	names := make([]string, len(unmatched))
 	for i, r := range unmatched {
@@ -458,10 +480,10 @@ func (b *builder) writeIndexes() error {
 	return b.out.Write(HomePage, RenderHome(home))
 }
 
-func (b *builder) fileRow(p *filePage) Row {
-	r := Row{Name: path.Base(p.path), Path: p.path, Page: p.page, Kind: p.file.Kind}
-	if p.file.Line != nil {
-		r.Hit, r.Total = p.file.Line[0], p.file.Line[1]
+func (b *builder) fileRow(f SnapshotFile) Row {
+	r := Row{Name: path.Base(*f.Path), Path: *f.Path, Page: b.pagePaths[*f.Path], Kind: f.Kind}
+	if f.Line != nil {
+		r.Hit, r.Total = f.Line[0], f.Line[1]
 	}
 	return r
 }
@@ -469,9 +491,12 @@ func (b *builder) fileRow(p *filePage) Row {
 func (b *builder) directories() ([]Row, []*dirSummary) {
 	byPath := map[string]*dirSummary{}
 	var top []Row
-	for _, p := range b.pages {
-		row := b.fileRow(p)
-		parent := path.Dir(p.path)
+	for _, f := range b.files {
+		if f.Path == nil {
+			continue
+		}
+		row := b.fileRow(f)
+		parent := path.Dir(row.Path)
 		if parent == "." {
 			top = append(top, row)
 			continue

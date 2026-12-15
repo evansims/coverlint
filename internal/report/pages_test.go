@@ -18,6 +18,8 @@ const (
 	commitURL    = "https://github.com/evansims/coverlint/commit/" + pageSHA
 )
 
+var longName = strings.Repeat("n", MaxPageName-len(".md"))
+
 func TestPagePaths(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -33,6 +35,8 @@ func TestPagePaths(t *testing.T) {
 		{"renamed name taken", []string{"a", "a~", "a.md/x.go"}, map[string]string{"a": "tree/a~~.md", "a~": "tree/a~.md", "a.md/x.go": "tree/a.md/x.go.md"}},
 		{"three of a kind", []string{"x.go", "X.go", "X.GO"}, map[string]string{"X.GO": "tree/X.GO.md", "X.go": "tree/X.go~.md", "x.go": "tree/x.go~~.md"}},
 		{"repeated path", []string{"a.go", "a.go"}, map[string]string{"a.go": "tree/a.go.md"}},
+		{"name too long", []string{"a/" + longName, "a/" + longName + "x", "b.go"}, map[string]string{"a/" + longName: "tree/a/" + longName + ".md", "b.go": "tree/b.go.md"}},
+		{"renamed name too long", []string{"d/N" + longName[1:], "d/" + longName}, map[string]string{"d/N" + longName[1:]: "tree/d/N" + longName[1:] + ".md"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
