@@ -425,6 +425,14 @@ func show(files []FileChange) string {
 	return b.String()
 }
 
+func TestNewChangeRerunKeepsTime(t *testing.T) {
+	rerun := &Change{SHA: shaA, At: "2026-12-14T10:00:00Z", Score: [2]*float64{num(1), num(2)}, Files: []FileChange{}}
+	c := NewChange(ChangeInput{SHA: shaA, At: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), After: 2, Rerun: rerun})
+	if c.At != rerun.At {
+		t.Errorf("re-run at = %s, want the stored %s", c.At, rerun.At)
+	}
+}
+
 func TestNewChangeRerunCapped(t *testing.T) {
 	stored := &Change{
 		SHA:   shaA,

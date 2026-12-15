@@ -357,7 +357,7 @@ func pageInputs(s Site, p *filePage) string {
 	d.text(p.skipped)
 	d.number(int64(len(p.history)))
 	for _, r := range p.history {
-		d.text(r.At)
+		d.text(historyDate(r.At))
 		d.text(r.SHA)
 		d.flag(r.PR != nil)
 		if r.PR != nil {

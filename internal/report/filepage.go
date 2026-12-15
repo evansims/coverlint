@@ -199,11 +199,15 @@ func historySection(s Site, rows []HistoryRow) string {
 	return strings.Join(out, "\n")
 }
 
-func historyRow(s Site, r HistoryRow) string {
-	date := ""
-	if _, err := time.Parse(time.RFC3339, r.At); err == nil {
-		date = r.At[:10]
+func historyDate(at string) string {
+	if _, err := time.Parse(time.RFC3339, at); err != nil {
+		return ""
 	}
+	return at[:10]
+}
+
+func historyRow(s Site, r HistoryRow) string {
+	date := historyDate(r.At)
 	coverage := ""
 	if now, ok := percentTenths(r.Now); ok {
 		coverage = percentText(now)
