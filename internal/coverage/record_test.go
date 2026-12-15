@@ -407,7 +407,7 @@ func TestRunRecordsLines(t *testing.T) {
 
 	t.Run("a line out of range is left out", func(t *testing.T) {
 		dir := t.TempDir()
-		report := "TN:\nSF:src/a.ts\nDA:0,1\nDA:1,0\nDA:2,3\nLF:2\nLH:1\nend_of_record\n"
+		report := "TN:\nSF:src/a.ts\nDA:0,1\nDA:1,0\nDA:2,3\nLF:3\nLH:2\nend_of_record\n"
 		if err := os.WriteFile(filepath.Join(dir, "lcov.info"), []byte(report), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -429,6 +429,63 @@ func TestRunRecordsLines(t *testing.T) {
 			t.Errorf("line data = %+v, want %+v", got, want)
 		}
 		assertLinesJoinRecord(t, recordDir)
+	})
+
+	t.Run("a negative count is not covered", func(t *testing.T) {
+		dir := t.TempDir()
+		report := "TN:\nSF:src/a.ts\nDA:1,-1\nDA:2,0\nDA:3,4\nLF:3\nLH:1\nend_of_record\n"
+		if err := os.WriteFile(filepath.Join(dir, "lcov.info"), []byte(report), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r, recordDir := runRecord(t, map[string]string{"INPUT_PATH": "lcov.info", "INPUT_WORKING-DIRECTORY": dir})
+
+		if r.err != nil {
+			t.Fatalf("Run() error = %v, want the run to pass", r.err)
+		}
+		if strings.Contains(r.stdout, "::warning::") {
+			t.Errorf("stdout = %q, want no warning", r.stdout)
+		}
+		want := &lines.Data{Schema: lines.Schema, Files: []lines.File{{
+			Path:   "src/a.ts",
+			Kind:   lines.KindLines,
+			Counts: true,
+			Lines:  [][3]int64{{1, 2, 0}, {3, 3, 4}},
+		}}}
+		if got := readLines(t, outputValue(t, r.output, "lines")); !reflect.DeepEqual(got, want) {
+			t.Errorf("line data = %+v, want %+v", got, want)
+		}
+		assertLinesJoinRecord(t, recordDir)
+	})
+
+	t.Run("save failure is a warning", func(t *testing.T) {
+		previous := buildLineData
+		buildLineData = func(*Input, *CoverageResult) *lines.Data {
+			return &lines.Data{Schema: lines.Schema, Files: []lines.File{
+				{Path: "/src/main.ts", Kind: lines.KindLines, Counts: true, Lines: [][3]int64{{0, 0, 1}}},
+			}}
+		}
+		t.Cleanup(func() { buildLineData = previous })
+
+		r, recordDir := runRecord(t, env)
+
+		if r.err != nil {
+			t.Fatalf("Run() error = %v, want the run to pass", r.err)
+		}
+		warning := "::warning::line coverage skipped: the report has values the line data cannot hold"
+		if !slices.Contains(strings.Split(r.stdout, "\n"), warning) {
+			t.Errorf("stdout = %q, want the line %q", r.stdout, warning)
+		}
+		if strings.Contains(r.output, "lines<<") {
+			t.Errorf("output = %q, want no lines output", r.output)
+		}
+		recordPath := filepath.Join(recordDir, record.FileName)
+		if got := outputValue(t, r.output, "record"); got != recordPath {
+			t.Errorf("record output = %q, want %q", got, recordPath)
+		}
+		readRecord(t, recordPath)
+		if _, err := os.Stat(filepath.Join(recordDir, lines.FileName)); !os.IsNotExist(err) {
+			t.Errorf("line data file stat error = %v, want it not to exist", err)
+		}
 	})
 
 	t.Run("go profile", func(t *testing.T) {
