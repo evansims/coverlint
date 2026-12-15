@@ -6,12 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"sort"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/evansims/coverlint/internal/record"
+	"github.com/evansims/coverlint/internal/strictjson"
 )
 
 const (
@@ -30,7 +28,7 @@ var ErrTooLarge = errors.New("the line data is larger than 32 MiB")
 
 var errRun = errors.New("lines: a run is not three numbers")
 
-var fieldPattern = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
+var strict = strictjson.Decoder{Prefix: "lines", MaxBytes: MaxBytes, TooLarge: ErrTooLarge}
 
 type Data struct {
 	Schema           int    `json:"schema"`
@@ -65,24 +63,10 @@ func (d *Data) Encode(w io.Writer) error {
 }
 
 func Decode(r io.Reader) (*Data, error) {
-	data, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("lines: %w", err)
-	}
-	if len(data) > MaxBytes {
-		return nil, ErrTooLarge
-	}
-	if !utf8.Valid(data) {
-		return nil, errors.New("lines: not valid UTF-8")
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var d Data
-	if err := dec.Decode(&d); err != nil {
-		return nil, decodeError(err)
-	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return nil, errors.New("lines: trailing data after the object")
+	data, err := strict.Decode(r, &d)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkShape(data); err != nil {
 		return nil, err
@@ -222,25 +206,10 @@ func checkShape(data []byte) error {
 		if errors.Is(err, errRun) {
 			return errRun
 		}
-		return decodeError(err)
+		return strict.Error(err)
 	}
 	if shape.Files == nil {
 		return errors.New("lines: files is missing")
 	}
 	return nil
-}
-
-func decodeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	switch {
-	case errors.As(err, &typeErr):
-		field := "a value"
-		if len(typeErr.Field) <= 100 && fieldPattern.MatchString(strings.ToLower(typeErr.Field)) {
-			field = strings.ToLower(typeErr.Field)
-		}
-		return fmt.Errorf("lines: %s has the wrong type", field)
-	case strings.HasPrefix(err.Error(), "json: unknown field"):
-		return errors.New("lines: unknown field")
-	}
-	return errors.New("lines: not valid JSON")
 }
