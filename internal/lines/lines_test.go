@@ -40,7 +40,7 @@ func exampleData() *Data {
 func manyFiles(n int) []File {
 	files := make([]File, n)
 	for i := range files {
-		files[i] = File{Path: fmt.Sprintf("f%d.go", i), Kind: KindLines, Lines: [][3]int64{}}
+		files[i] = File{Path: fmt.Sprintf("f%d.go", i), Kind: KindLines, Lines: [][3]int64{{1, 1, 0}}}
 	}
 	return files
 }
@@ -108,7 +108,6 @@ func TestValidateAcceptsBoundaries(t *testing.T) {
 		{"kind lines", func(d *Data) { d.Files[0].Kind = KindLines }},
 		{"no working directory", func(d *Data) { d.WorkingDirectory = "" }},
 		{"absolute report path", func(d *Data) { d.Files[0].Path = "/home/runner/work/app/src/a.go" }},
-		{"no runs", func(d *Data) { d.Files[0].Lines = nil }},
 		{"adjacent runs", func(d *Data) { d.Files[0].Lines = [][3]int64{{1, 1, 0}, {2, 3, 0}} }},
 		{"last line at MaxLine", func(d *Data) { d.Files[0].Lines = [][3]int64{{MaxLine, MaxLine, 1}} }},
 		{"counts false with 0 and 1", func(d *Data) {
@@ -176,6 +175,19 @@ func TestDecodeRejects(t *testing.T) {
 		{name: "run with trailing junk", raw: func() []byte {
 			return []byte(strings.Replace(example, "[133, 133, 0]", `[133, 133, 0, "x", {"a": [1]}]`, 1))
 		}, want: "lines: a run is not three numbers"},
+		{name: "file without a lines key", raw: func() []byte {
+			return []byte(strings.Replace(example, `,
+      "lines": [[130, 131, 131], [133, 133, 0], [197, 219, 12]]`, "", 1))
+		}, want: "lines: files[0].lines has no runs"},
+		{name: "file with null lines", raw: func() []byte {
+			return []byte(strings.Replace(example, "[[130, 131, 131], [133, 133, 0], [197, 219, 12]]", "null", 1))
+		}, want: "lines: files[0].lines has no runs"},
+		{name: "file with empty lines", raw: func() []byte {
+			return []byte(strings.Replace(example, "[[130, 131, 131], [133, 133, 0], [197, 219, 12]]", "[]", 1))
+		}, want: "lines: files[0].lines has no runs"},
+		{name: "second file with no runs", edit: func(d *Data) {
+			d.Files = append(d.Files, File{Path: "b.go", Kind: KindLines})
+		}, want: "lines: files[1].lines has no runs"},
 		{name: "duplicate path", edit: func(d *Data) {
 			d.Files = append(d.Files, d.Files[0])
 		}, want: "files[1].path is a duplicate"},
