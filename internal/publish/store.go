@@ -233,6 +233,9 @@ func (s *store) push() error {
 	if err != nil {
 		return err
 	}
+	if err := s.recordBranchBadge(h); err != nil {
+		return err
+	}
 	if invalid {
 		s.warnings = append(s.warnings, "The latest record for this branch could not be read and was replaced")
 	}
@@ -280,6 +283,21 @@ func (s *store) recordHistory() (history, error) {
 		return nil, err
 	}
 	return h, s.write(filepath.Join(s.branchDir, historyFile), h.bytes())
+}
+
+func (s *store) recordBranchBadge(h history) error {
+	lines := h.lines()
+	for i := len(lines) - 1; i >= 0; i-- {
+		if !lines[i].Passed {
+			continue
+		}
+		score := lines[i].Score
+		if err := s.write(filepath.Join(s.branchDir, badgeFile), []byte(coverage.GenerateBadgeSVG(score))); err != nil {
+			return err
+		}
+		return s.write(filepath.Join(s.branchDir, endpointFile), []byte(coverage.GenerateBadgeJSON(score)))
+	}
+	return nil
 }
 
 func (s *store) recordLatest() error {
