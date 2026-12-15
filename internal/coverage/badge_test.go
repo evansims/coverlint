@@ -114,26 +114,51 @@ func TestGenerateBadgeJSON(t *testing.T) {
 	}
 }
 
-func TestGenerateBadgeJSONRoundsToWholeNumber(t *testing.T) {
+func TestGenerateBadgeJSONRoundsDown(t *testing.T) {
 	tests := []struct {
 		pct     float64
 		wantMsg string
 	}{
-		{0.0, "0%"},
+		{0, "0%"},
 		{50.4, "50%"},
-		{50.5, "50%"}, // banker's rounding: rounds to even
-		{50.6, "51%"},
-		{99.9, "100%"},
-		{100.0, "100%"},
+		{50.5, "50%"},
+		{50.6, "50%"},
+		{89.5, "89%"},
+		{89.999, "89%"},
+		{99.9, "99%"},
+		{100, "100%"},
+		{56.99999999999999, "57%"},
+		{math.NaN(), "0%"},
+		{math.Inf(1), "0%"},
 	}
 	for _, tt := range tests {
 		result := GenerateBadgeJSON(tt.pct)
 		var endpoint shieldsEndpoint
 		if err := json.Unmarshal([]byte(result), &endpoint); err != nil {
-			t.Fatalf("invalid JSON for pct %.1f: %v", tt.pct, err)
+			t.Fatalf("invalid JSON for pct %v: %v", tt.pct, err)
 		}
 		if endpoint.Message != tt.wantMsg {
-			t.Errorf("pct %.1f: message = %q, want %q", tt.pct, endpoint.Message, tt.wantMsg)
+			t.Errorf("pct %v: message = %q, want %q", tt.pct, endpoint.Message, tt.wantMsg)
+		}
+	}
+}
+
+func TestGenerateBadgeJSONColorFollowsUnroundedScore(t *testing.T) {
+	tests := []struct {
+		pct       float64
+		wantMsg   string
+		wantColor string
+	}{
+		{89.5, "89%", "green"},
+		{90, "90%", "brightgreen"},
+	}
+	for _, tt := range tests {
+		var endpoint shieldsEndpoint
+		if err := json.Unmarshal([]byte(GenerateBadgeJSON(tt.pct)), &endpoint); err != nil {
+			t.Fatalf("invalid JSON for pct %v: %v", tt.pct, err)
+		}
+		if endpoint.Message != tt.wantMsg || endpoint.Color != tt.wantColor {
+			t.Errorf("pct %v: got %q %q, want %q %q", tt.pct, endpoint.Message, endpoint.Color, tt.wantMsg, tt.wantColor)
 		}
 	}
 }
@@ -175,30 +200,47 @@ func TestGenerateBadgeSVG(t *testing.T) {
 	if !strings.Contains(svg, "coverage") {
 		t.Error("SVG should contain label 'coverage'")
 	}
-	// 82.5 rounds to 82% (banker's rounding)
 	if !strings.Contains(svg, "82%") {
-		t.Error("SVG should contain rounded value '82%'")
+		t.Error("SVG should contain value '82%'")
 	}
 	if !strings.Contains(svg, "#97ca00") {
 		t.Error("SVG should contain green color for 82.5%")
 	}
 }
 
-func TestGenerateBadgeSVGRoundsToWholeNumber(t *testing.T) {
+func TestGenerateBadgeSVGRoundsDown(t *testing.T) {
 	tests := []struct {
 		pct     float64
 		wantVal string
 	}{
-		{0.0, "0%"},
-		{75.3, "75%"},
-		{75.7, "76%"},
-		{100.0, "100%"},
+		{0, "0%"},
+		{50.4, "50%"},
+		{50.5, "50%"},
+		{50.6, "50%"},
+		{89.5, "89%"},
+		{89.999, "89%"},
+		{99.9, "99%"},
+		{100, "100%"},
+		{56.99999999999999, "57%"},
+		{math.NaN(), "0%"},
+		{math.Inf(1), "0%"},
 	}
 	for _, tt := range tests {
 		svg := GenerateBadgeSVG(tt.pct)
-		if !strings.Contains(svg, tt.wantVal) {
-			t.Errorf("SVG for %.1f%% should contain %q", tt.pct, tt.wantVal)
+		if !strings.Contains(svg, "<title>coverage: "+tt.wantVal+"</title>") {
+			t.Errorf("SVG for %v should show %q", tt.pct, tt.wantVal)
 		}
+	}
+}
+
+func TestGenerateBadgeSVGColorFollowsUnroundedScore(t *testing.T) {
+	svg := GenerateBadgeSVG(89.5)
+	if !strings.Contains(svg, "<title>coverage: 89%</title>") || !strings.Contains(svg, "#97ca00") {
+		t.Error("89.5 should read 89% in green")
+	}
+	svg = GenerateBadgeSVG(90)
+	if !strings.Contains(svg, "<title>coverage: 90%</title>") || !strings.Contains(svg, "#4c1") {
+		t.Error("90 should read 90% in bright green")
 	}
 }
 

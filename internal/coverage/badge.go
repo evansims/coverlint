@@ -15,6 +15,10 @@ func clampPct(pct float64) float64 {
 	return pct
 }
 
+func badgePercent(pct float64) string {
+	return fmt.Sprintf("%.0f%%", math.Floor(clampPct(pct)+1e-9))
+}
+
 // badgeColor returns a color based on coverage percentage,
 // using the conventional thresholds for coverage badges.
 func badgeColor(pct float64) string {
@@ -67,7 +71,7 @@ func GenerateBadgeJSON(pct float64) string {
 	endpoint := shieldsEndpoint{
 		SchemaVersion: 1,
 		Label:         "coverage",
-		Message:       fmt.Sprintf("%.0f%%", pct),
+		Message:       badgePercent(pct),
 		Color:         badgeColor(pct),
 	}
 	data, _ := json.Marshal(endpoint)
@@ -80,7 +84,7 @@ func GenerateBadgeJSON(pct float64) string {
 func GenerateBadgeSVG(pct float64) string {
 	pct = clampPct(pct)
 	label := "coverage"
-	value := fmt.Sprintf("%.0f%%", pct)
+	value := badgePercent(pct)
 	color := badgeColorHex(pct)
 
 	// Approximate text widths using Verdana 11px metrics.
