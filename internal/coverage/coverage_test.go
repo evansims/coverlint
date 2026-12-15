@@ -1233,7 +1233,7 @@ func TestRunConfigError(t *testing.T) {
 	setupGitHubEnv(t)
 
 	setInputEnv(t, map[string]string{
-		"INPUT_FORMAT":     "invalid_format",
+		"INPUT_FORMAT": "invalid_format",
 	})
 
 	err := Run()

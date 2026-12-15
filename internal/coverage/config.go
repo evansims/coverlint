@@ -32,22 +32,22 @@ type AnnotationConfig struct {
 
 // Input holds the parsed and validated action inputs.
 type Input struct {
-	Path        string
-	Formats     []string
-	AutoFormat  bool
-	WorkDir     string
-	FailOnError bool
-	Suggestions bool
-	Annotations AnnotationConfig
-	Threshold   Threshold
-	Baseline    string
-	MinDelta    *float64
+	Path            string
+	Formats         []string
+	AutoFormat      bool
+	WorkDir         string
+	FailOnError     bool
+	Suggestions     bool
+	Annotations     AnnotationConfig
+	Threshold       Threshold
+	Baseline        string
+	MinDelta        *float64
 	SARIFMaxResults int // 0 = disabled, >0 = max SARIF results to emit
-	MinPatch    *float64
-	DiffPath    string
-	Record      bool
-	RecordDir   string
-	ToolVersion string
+	MinPatch        *float64
+	DiffPath        string
+	Record          bool
+	RecordDir       string
+	ToolVersion     string
 }
 
 // ParseInputs reads action inputs from INPUT_* environment variables and validates them.

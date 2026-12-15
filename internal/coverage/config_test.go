@@ -15,8 +15,8 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "valid minimal",
 			env: map[string]string{
-				"INPUT_PATH":           "cover.out",
-				"INPUT_FORMAT":         "gocover",
+				"INPUT_PATH":     "cover.out",
+				"INPUT_FORMAT":   "gocover",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: []string{"gocover"},
@@ -24,9 +24,9 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "valid all thresholds",
 			env: map[string]string{
-				"INPUT_PATH":               "lcov.info",
-				"INPUT_FORMAT":             "lcov",
-					"INPUT_MIN-LINE":     "80",
+				"INPUT_PATH":         "lcov.info",
+				"INPUT_FORMAT":       "lcov",
+				"INPUT_MIN-LINE":     "80",
 				"INPUT_MIN-BRANCH":   "70",
 				"INPUT_MIN-FUNCTION": "75",
 			},
@@ -35,7 +35,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "path optional",
 			env: map[string]string{
-				"INPUT_FORMAT":         "lcov",
+				"INPUT_FORMAT":   "lcov",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: []string{"lcov"},
@@ -43,7 +43,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "multiple formats",
 			env: map[string]string{
-				"INPUT_FORMAT":         "gocover,lcov",
+				"INPUT_FORMAT":   "gocover,lcov",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: []string{"gocover", "lcov"},
@@ -51,7 +51,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "multiple formats with spaces",
 			env: map[string]string{
-				"INPUT_FORMAT":         "gocover, lcov, cobertura",
+				"INPUT_FORMAT":   "gocover, lcov, cobertura",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: []string{"gocover", "lcov", "cobertura"},
@@ -59,7 +59,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "multiple formats newline-separated",
 			env: map[string]string{
-				"INPUT_FORMAT":         "gocover\nlcov\ncobertura",
+				"INPUT_FORMAT":   "gocover\nlcov\ncobertura",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: []string{"gocover", "lcov", "cobertura"},
@@ -67,7 +67,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "mixed newlines and commas",
 			env: map[string]string{
-				"INPUT_FORMAT":         "gocover,lcov\ncobertura",
+				"INPUT_FORMAT":   "gocover,lcov\ncobertura",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: []string{"gocover", "lcov", "cobertura"},
@@ -89,7 +89,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "format auto-detected when omitted",
 			env: map[string]string{
-				"INPUT_PATH":           "cover.out",
+				"INPUT_PATH":     "cover.out",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantFormats: formatOrder,
@@ -97,8 +97,8 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "invalid format",
 			env: map[string]string{
-				"INPUT_PATH":           "cover.out",
-				"INPUT_FORMAT":         "invalid",
+				"INPUT_PATH":     "cover.out",
+				"INPUT_FORMAT":   "invalid",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantErr: "not valid",
@@ -106,7 +106,7 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "one invalid in multi-format",
 			env: map[string]string{
-				"INPUT_FORMAT":         "gocover,invalid",
+				"INPUT_FORMAT":   "gocover,invalid",
 				"INPUT_MIN-LINE": "80",
 			},
 			wantErr: "not valid",
@@ -122,8 +122,8 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "negative threshold",
 			env: map[string]string{
-				"INPUT_PATH":           "cover.out",
-				"INPUT_FORMAT":         "lcov",
+				"INPUT_PATH":     "cover.out",
+				"INPUT_FORMAT":   "lcov",
 				"INPUT_MIN-LINE": "-5",
 			},
 			wantErr: "between 0 and 100",
@@ -131,8 +131,8 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "threshold over 100",
 			env: map[string]string{
-				"INPUT_PATH":           "cover.out",
-				"INPUT_FORMAT":         "lcov",
+				"INPUT_PATH":     "cover.out",
+				"INPUT_FORMAT":   "lcov",
 				"INPUT_MIN-LINE": "200",
 			},
 			wantErr: "between 0 and 100",
@@ -140,8 +140,8 @@ func TestParseInputs(t *testing.T) {
 		{
 			name: "non-numeric threshold",
 			env: map[string]string{
-				"INPUT_PATH":           "cover.out",
-				"INPUT_FORMAT":         "lcov",
+				"INPUT_PATH":     "cover.out",
+				"INPUT_FORMAT":   "lcov",
 				"INPUT_MIN-LINE": "abc",
 			},
 			wantErr: "not a valid number",
@@ -1003,7 +1003,6 @@ func TestFormatOrderAndParsersInSync(t *testing.T) {
 		}
 	}
 }
-
 
 func TestParseInputsMinPatch(t *testing.T) {
 	t.Run("set", func(t *testing.T) {

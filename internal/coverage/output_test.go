@@ -797,10 +797,10 @@ func TestWriteOutputsViaClosedPipe(t *testing.T) {
 	bl := 75.0
 	br := 65.0
 	baseline := &BaselineData{
-		Score:    90.0,
-		Line:     &bl,
-		Branch:   &br,
-		Function: &fn,
+		Score:     90.0,
+		Line:      &bl,
+		Branch:    &br,
+		Function:  &fn,
 		Timestamp: "2025-01-01T00:00:00Z",
 	}
 

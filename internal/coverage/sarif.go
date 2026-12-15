@@ -325,4 +325,3 @@ func parseBlockRange(key string) (startLine, endLine int, err error) {
 
 	return startLine, endLine, nil
 }
-

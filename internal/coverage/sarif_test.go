@@ -167,9 +167,9 @@ func TestParseBlockRange(t *testing.T) {
 		{"14.40,16.2", 14, 16, false},
 		{"invalid", 0, 0, true},
 		{"file.go:bad", 0, 0, true},
-		{"file.go:5.1", 0, 0, true},            // missing comma
-		{"file.go:abc.1,10.1", 0, 0, true},     // non-numeric start
-		{"file.go:5.1,abc.1", 0, 0, true},      // non-numeric end
+		{"file.go:5.1", 0, 0, true},        // missing comma
+		{"file.go:abc.1,10.1", 0, 0, true}, // non-numeric start
+		{"file.go:5.1,abc.1", 0, 0, true},  // non-numeric end
 	}
 
 	for _, tt := range tests {
@@ -198,7 +198,7 @@ func TestSanitizeSARIFPath(t *testing.T) {
 		{"src/../../../etc/passwd", "src/etc/passwd"},
 		{"/absolute/path.go", "absolute/path.go"},
 		{"", "unknown"},
-		{"a/b/../c", "a/b/c"},                       // .. stripped but other parts kept
+		{"a/b/../c", "a/b/c"}, // .. stripped but other parts kept
 		{"src\\windows\\path.go", "src/windows/path.go"}, // backslash normalized
 	}
 	for _, tt := range tests {
