@@ -18,7 +18,7 @@ Coverage checks for GitHub Actions — no external services, no secrets, no acco
     min-coverage: 80
 ```
 
-Coverlint parses coverage reports in [all major formats](#supported-formats), enforces configurable thresholds, and runs entirely within your GitHub Actions runner. It supports Linux, macOS, and Windows runners on x64 and arm64.
+Coverlint parses coverage files in [all major formats](#supported-formats), enforces configurable thresholds, and runs entirely within your GitHub Actions runner. It supports Linux, macOS, and Windows runners on x64 and arm64.
 
 ## What You Get
 
@@ -71,7 +71,7 @@ Codecov and Coveralls are hosted services. Coverlint is an alternative for teams
 |                                | Coverlint                                                                                                                       | Hosted service                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Account with a third party     | None                                                                                                                            | Required                                                                   |
-| Where the coverage report goes | Stays on the runner                                                                                                             | Uploaded to the service                                                    |
+| Where your coverage file goes  | Stays on the runner                                                                                                             | Uploaded to the service                                                    |
 | Credentials                    | None for the check. The workflow's `GITHUB_TOKEN` for [`min-patch`](#changed-lines) and [Coverage Insights](#coverage-insights) | Codecov: an upload token or OIDC. Coveralls: the workflow's `GITHUB_TOKEN` |
 | History                        | Kept on a [branch of your repository](#coverage-insights), one line per recorded push                                           | Hosted dashboards and trend charts                                         |
 | Pull request comments          | One comment per pull request with a trend chart, from the [publish action](#coverage-insights)                                  | Posted by the service                                                      |
@@ -82,7 +82,7 @@ A hosted service is the better choice when you want one dashboard across several
 
 ### Migrating from Codecov or Coveralls
 
-Keep the step that writes your coverage report and replace the upload step. For example, from Codecov:
+Keep the step that writes your coverage file and replace the upload step. For example, from Codecov:
 
 ```yaml
 - uses: codecov/codecov-action@v5
@@ -333,7 +333,7 @@ In your test workflow, set `record: true` on the Coverlint step:
     record: true
 ```
 
-The step uploads a record of the run as a workflow artifact, whether its checks pass or fail. The test job needs only `contents: read`, plus `pull-requests: read` if you check out the pull request's head commit (see [Changed Lines](#changed-lines)).
+The step uploads a record of the run as a workflow artifact, whether its checks pass or fail. The line data, which lines of each file ran, is uploaded with the record. The test job needs only `contents: read`, plus `pull-requests: read` if you check out the pull request's head commit (see [Changed Lines](#changed-lines)).
 
 Your test workflow must also run on pushes to your base branch. The comparison, the chart, the baseline, and the report come from push runs, not from pull request runs.
 
@@ -380,7 +380,7 @@ If your organization allows only selected actions, every job that uses Coverlint
 ### What Gets Published
 
 - A push records the branch's totals in its history and keeps its latest record. A push to the default branch also removes the chart images of pull requests that are no longer open and, when its checks passed, updates the badge and the baseline.
-- With `report: true`, a push to any branch also stores the line data its record holds, and a push to the default branch updates the [coverage report](#the-coverage-report).
+- With `report: true`, a push to any branch also stores the line data uploaded with its record, and a push to the default branch updates the [coverage report](#the-coverage-report).
 - A pull request run updates the pull request's comment and its chart images. It writes nothing else.
 - A run that recorded nothing publishes nothing, and the publish job still succeeds. This happens when `record` is off, or when the test job failed before the Coverlint step uploaded its record.
 - A run with two records is an error. Coverlint publishes one record per run: merge the reports and run Coverlint once, or set `record: true` on a single step.
@@ -398,7 +398,7 @@ Everything is stored on a data branch, `coverlint` by default, which the publish
 | `tree/`                                            | The report's directory and file pages                                                                                                |
 | `branches/<branch>/history.jsonl`                  | One line of totals per recorded push to that branch                                                                                  |
 | `branches/<branch>/latest.json`                    | The latest record for that branch, which pull request comments compare against                                                       |
-| `branches/<branch>/lines.json`                     | Line data from the latest record for that branch                                                                                     |
+| `branches/<branch>/lines.json`                     | The line data uploaded with the latest record for that branch                                                                        |
 | `branches/<branch>/report.json`                    | Each file in the default branch's latest report, which the next push compares against                                                |
 | `branches/<branch>/changes.jsonl`                  | One line per recorded push to the default branch: the score before and after, the pull request, and the files whose coverage changed |
 | `pulls/<number>/trend-light.svg`, `trend-dark.svg` | The pull request's trend chart, in light and dark                                                                                    |
@@ -452,16 +452,17 @@ The home page draws trend charts for the last 3 months, the last 30 pushes, the 
 
 Go files are counted in statements, as `go test` counts them. Other formats are counted in lines.
 
-Source views need the Coverlint step with `record: true` and the publish action both at v1.6.0 or later, because the record carries the line data they are made from. With an older Coverlint step, the report has every page but shows no source.
+Source views need the Coverlint step with `record: true` and the publish action both at v1.6.0 or later. An older Coverlint step uploads no line data with the record, so the report has every page, but a file's page has no source and no links to its uncovered lines.
 
 Limits:
 
 - A source view is shown for a file up to 10,000 lines whose page stays under 400,000 bytes. A line longer than 1,000 characters is cut. A larger file's page has a sentence in place of its source.
 - `files.md` lists up to 3,000 files, and `changes.md` up to 1,000 pushes.
-- A file in the coverage report that matches no file in the repository, such as a generated file that is not committed, is listed without a page, and the home page names up to 100 of them. A file whose name, or the name of one of its directories, is longer than 200 bytes is also listed without a page.
+- A file named in your coverage file that matches no file in the repository, such as a generated file that is not committed, is listed without a page. The home page and `files.md` each name up to 100 of these files and count the rest.
+- A file's page is named after the file with `.md` added, and a page name can be up to 200 bytes, so a file whose name is longer than 197 bytes is listed without a page. So is a file in a directory whose name is longer than 200 bytes.
 - If the publish action cannot fetch the pushed commit, it still publishes the history, the badge, and the baseline, leaves the report as it was, and adds a warning.
 
-A file's page is rewritten only when something it shows has changed, so each push adds to the data branch only what it changed. Setting `report` back to `false` leaves the report as it was after the last push that wrote it. The publish action reads the pushed commit's files as data and never runs them. See [Security](#security).
+A file's page is rewritten only when something it shows has changed. A page shows how many times each line ran when the coverage format records it, so a file whose counts change gets a new page even when the same lines are covered. The home page, `changes.md`, the charts, `lines.json`, and `report.json` are rewritten on each push. Setting `report` back to `false` leaves the report as it was after the last push that wrote it. [Security](#security) describes how the publish action reads the pushed commit.
 
 > [!WARNING]
 > The report puts a copy of each measured source file on the data branch. If your repository is private and a public GitHub Pages site is built from the data branch, for example to serve the badge, that site publishes those copies.
