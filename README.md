@@ -760,7 +760,7 @@ A deleted branch's badge is removed with its other data on the next push to the 
 <details>
 <summary><strong>Example <code>results</code> output</strong></summary>
 
-The `results` JSON has one entry per format, each with its weighted `score` and the metrics that format reports. A run with more than one format adds a `Total` entry, which alone carries the result: every per-format entry has `passed: true`. Real values are not rounded as they are here, so a `line` can read `66.66666666666666`.
+The `results` JSON has one entry per format, each with its weighted `score` and the metrics that format reports. A run with more than one format adds a `Total` entry, which alone carries the result: every per-format entry has `passed: true`. Real values are not rounded as they are here, so a `line` can read `66.66666666666667`.
 
 ```json
 [
