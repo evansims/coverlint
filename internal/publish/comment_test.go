@@ -687,3 +687,24 @@ func TestCommentFixturesAddUp(t *testing.T) {
 		t.Errorf("a clean comment shows a file going down:\n%s", got)
 	}
 }
+
+const testReportURL = "https://github.com/evansims/coverlint/blob/coverlint/README.md"
+
+func TestReportLinkGolden(t *testing.T) {
+	in := commentInput(t, nil)
+	in.ReportURL = testReportURL
+	golden(t, "report-link", RenderComment(in))
+	golden(t, "push-report-link", RenderPushSummary(PushSummaryInput{Record: testRecord(t, nil), History: commentHistory(), Branch: "main", ReportURL: testReportURL}))
+}
+
+func TestReportURL(t *testing.T) {
+	for _, tt := range []struct{ server, repo, branch, want string }{
+		{"https://github.com", "evansims/coverlint", "coverlint", testReportURL},
+		{"https://ghe.example:8443", "a-b/c.d", "data/x y?z", "https://ghe.example:8443/a-b/c.d/blob/data/x%20y%3Fz/README.md"},
+		{"https://github.com", "o/r", "ü/%", "https://github.com/o/r/blob/%C3%BC/%25/README.md"},
+	} {
+		if got := reportURL(tt.server, tt.repo, tt.branch); got != tt.want {
+			t.Errorf("reportURL(%q, %q, %q) = %q, want %q", tt.server, tt.repo, tt.branch, got, tt.want)
+		}
+	}
+}

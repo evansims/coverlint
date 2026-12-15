@@ -2,13 +2,16 @@ package publish
 
 import (
 	"bytes"
+	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,7 +19,10 @@ import (
 
 	"github.com/evansims/coverlint/internal/chart"
 	"github.com/evansims/coverlint/internal/coverage"
+	"github.com/evansims/coverlint/internal/lines"
 	"github.com/evansims/coverlint/internal/record"
+	"github.com/evansims/coverlint/internal/report"
+	"github.com/evansims/coverlint/internal/source"
 )
 
 var (
@@ -912,4 +918,749 @@ func TestUpdateDataReportsWriteFailures(t *testing.T) {
 			t.Error("UpdateData succeeded, want an error")
 		}
 	})
+}
+
+const (
+	reportServer  = "https://github.com"
+	notUpdated    = "The coverage report was not updated: the pushed commit could not be read"
+	stateRebuilt  = "The stored report state could not be read, so the report was rebuilt"
+	firstSource   = "one\ntwo\nthree\n"
+	secondSource  = "four\nfive\nsix\n"
+	mainLines     = "branches/main/lines.json"
+	mainReport    = "branches/main/report.json"
+	mainChanges   = "branches/main/changes.jsonl"
+	sourceFailure = "git cat-file stopped before answering"
+)
+
+type fakeSource struct {
+	files     map[string]string
+	filesErr  error
+	failAfter int
+	visits    int
+}
+
+func blobID(content string) string {
+	sum := sha1.Sum([]byte(content))
+	return hex.EncodeToString(sum[:])
+}
+
+func newSource(files ...string) *fakeSource {
+	src := &fakeSource{files: map[string]string{}}
+	for i := 0; i+1 < len(files); i += 2 {
+		src.files[files[i]] = files[i+1]
+	}
+	return src
+}
+
+func (f *fakeSource) Files() ([]source.Entry, error) {
+	if f.filesErr != nil {
+		return nil, f.filesErr
+	}
+	var entries []source.Entry
+	for p, c := range f.files {
+		entries = append(entries, source.Entry{Path: p, OID: blobID(c), Size: int64(len(c))})
+	}
+	slices.SortFunc(entries, func(a, b source.Entry) int { return strings.Compare(a.Path, b.Path) })
+	return entries, nil
+}
+
+func (f *fakeSource) Read(oids []string, visit func(string, []byte) error) error {
+	blobs := map[string]string{}
+	for _, c := range f.files {
+		blobs[blobID(c)] = c
+	}
+	for _, oid := range oids {
+		if f.failAfter > 0 && f.visits >= f.failAfter {
+			return errors.New(sourceFailure)
+		}
+		c, ok := blobs[oid]
+		if !ok {
+			return fmt.Errorf("no object %s", oid)
+		}
+		f.visits++
+		if err := visit(oid, []byte(c)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reportRecord(t *testing.T, score float64, paths ...string) *record.Record {
+	t.Helper()
+	return testRecord(t, func(r *record.Record) {
+		passing(score)(r)
+		r.Files = nil
+		r.Line = &record.Metric{}
+		for _, p := range paths {
+			r.Files = append(r.Files, record.File{Path: p, Line: &record.Metric{Hit: 2, Total: 3}})
+			r.Line.Hit += 2
+			r.Line.Total += 3
+		}
+	})
+}
+
+func lineData(paths ...string) *lines.Data {
+	data := &lines.Data{Schema: lines.Schema, Files: []lines.File{}}
+	for _, p := range paths {
+		data.Files = append(data.Files, lines.File{Path: p, Kind: lines.KindLines, Lines: [][3]int64{{1, 2, 1}, {3, 3, 0}}})
+	}
+	return data
+}
+
+func reportPush(dir, sha string, when time.Time, rec *record.Record, src report.Source) DataInput {
+	in := pushInput(dir, sha, when, rec)
+	in.Report = true
+	in.Repo = testRepo
+	in.ServerURL = reportServer
+	in.Source = src
+	paths := make([]string, len(rec.Files))
+	for i, f := range rec.Files {
+		paths[i] = f.Path
+	}
+	in.Lines = lineData(paths...)
+	return in
+}
+
+func standardPush(t *testing.T, dir, sha string, when time.Time) DataInput {
+	t.Helper()
+	return reportPush(dir, sha, when, reportRecord(t, 66.7, "src/a.js", "sub/b.js"), newSource("src/a.js", firstSource, "sub/b.js", secondSource, "README.md", "# repo\n"))
+}
+
+func listing(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		switch {
+		case d.IsDir():
+			files[rel] = "dir"
+		case d.Type()&fs.ModeSymlink != 0:
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			files[rel] = "link to " + target
+		default:
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			sum := sha256.Sum256(data)
+			files[rel] = hex.EncodeToString(sum[:])
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func reportOwned(name string) bool {
+	for _, top := range []string{"tree", "charts"} {
+		if name == top || strings.HasPrefix(name, top+"/") {
+			return true
+		}
+	}
+	switch name {
+	case "README.md", "files.md", "changes.md", mainLines, mainReport, mainChanges:
+		return true
+	}
+	return false
+}
+
+func diffListings(got, want map[string]string) []string {
+	var diffs []string
+	for name, sum := range want {
+		if got[name] != sum {
+			diffs = append(diffs, name)
+		}
+	}
+	for name := range got {
+		if _, ok := want[name]; !ok {
+			diffs = append(diffs, name)
+		}
+	}
+	slices.Sort(diffs)
+	return diffs
+}
+
+func TestReportOffWritesNothingNew(t *testing.T) {
+	kinds := map[string]func(t *testing.T, dir string) DataInput{
+		"default branch push": func(t *testing.T, dir string) DataInput {
+			in := pushInput(dir, shaB, at(18, 0), testRecord(t, passing(91)))
+			in.OpenPRsKnown = true
+			return in
+		},
+		"other branch push": func(t *testing.T, dir string) DataInput {
+			in := pushInput(dir, shaB, at(18, 0), testRecord(t, passing(91)))
+			in.Branch = "feature/x"
+			return in
+		},
+		"pull request": func(t *testing.T, dir string) DataInput { return prInput(dir, testRecord(t, nil)) },
+	}
+	for name, input := range kinds {
+		for _, earlier := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s after a report %v", name, earlier), func(t *testing.T) {
+				run := func(fields bool) (before, after map[string]string, res DataResult) {
+					dir := t.TempDir()
+					writeData(t, dir, "pulls/39/trend-light.svg", "<svg/>")
+					if earlier {
+						update(t, standardPush(t, dir, shaA, at(17, 0)))
+					}
+					before = listing(t, dir)
+					in := input(t, dir)
+					if fields {
+						in.Lines = lineData("src/a.js")
+						in.Source = newSource("src/a.js", firstSource)
+						in.MergedPR = report.NewPullRequest(55, "Add a thing")
+						in.Repo, in.ServerURL = testRepo, reportServer
+					}
+					res = update(t, in)
+					return before, listing(t, dir), res
+				}
+				before, got, gotRes := run(true)
+				_, want, wantRes := run(false)
+				if diffs := diffListings(got, want); len(diffs) != 0 {
+					t.Errorf("with the report off the data changed %v", diffs)
+				}
+				if !reflect.DeepEqual(gotRes, wantRes) {
+					t.Errorf("result = %+v, want %+v", gotRes, wantRes)
+				}
+				for name, sum := range before {
+					if reportOwned(name) && got[name] != sum {
+						t.Errorf("%s from the earlier push changed", name)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestReportFirstPush(t *testing.T) {
+	dir := t.TempDir()
+	plain := t.TempDir()
+	in := standardPush(t, dir, shaA, at(18, 4))
+	off := pushInput(plain, shaA, at(18, 4), in.Record)
+
+	res := update(t, in)
+	update(t, off)
+
+	if !res.Changed || len(res.Warnings) != 0 {
+		t.Errorf("result = %+v", res)
+	}
+	if home := readData(t, dir, "README.md"); !strings.HasPrefix(home, "# Coverage for") {
+		t.Errorf("README.md =\n%s", home)
+	}
+	for _, name := range []string{"files.md", "changes.md", "tree/src/a.js.md", "tree/sub/b.js.md", "tree/src/README.md", mainLines, mainReport, mainChanges} {
+		if !exists(t, dir, name) {
+			t.Errorf("%s is missing", name)
+		}
+	}
+	var encoded bytes.Buffer
+	if err := in.Lines.Encode(&encoded); err != nil {
+		t.Fatal(err)
+	}
+	if got := readData(t, dir, mainLines); got != encoded.String() {
+		t.Errorf("lines.json = %s", got)
+	}
+	snap, err := report.DecodeSnapshot([]byte(readData(t, dir, mainReport)))
+	if err != nil || snap.SHA != shaA || len(snap.Files) != 2 {
+		t.Errorf("report.json = %+v, %v", snap, err)
+	}
+	if changes := report.DecodeChanges([]byte(readData(t, dir, mainChanges))); len(changes) != 1 || changes[0].SHA != shaA {
+		t.Errorf("changes.jsonl = %+v", changes)
+	}
+	if page := readData(t, dir, "tree/src/a.js.md"); !strings.Contains(page, "## Source") || !strings.Contains(page, "three") {
+		t.Errorf("tree/src/a.js.md =\n%s", page)
+	}
+	want := snapshot(t, plain)
+	got := snapshot(t, dir)
+	for _, name := range []string{mainHistory, "branches/main/latest.json", "coverage.svg", "coverage.json", "coverage-baseline.json"} {
+		if got[name] == "" || got[name] != want[name] {
+			t.Errorf("%s differs from a push with the report off", name)
+		}
+	}
+}
+
+func TestReportReplacesNotice(t *testing.T) {
+	dir := t.TempDir()
+	update(t, pushInput(dir, shaA, at(17, 0), testRecord(t, passing(91))))
+	if readData(t, dir, "README.md") != readmeText {
+		t.Fatal("the first push did not write the notice")
+	}
+
+	update(t, standardPush(t, dir, shaB, at(18, 0)))
+
+	if home := readData(t, dir, "README.md"); !strings.HasPrefix(home, "# Coverage for") {
+		t.Errorf("README.md =\n%s", home)
+	}
+}
+
+func TestReportOtherBranch(t *testing.T) {
+	dir := t.TempDir()
+	in := standardPush(t, dir, shaA, at(18, 4))
+	in.Branch = "feature/x"
+
+	res := update(t, in)
+
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q", res.Warnings)
+	}
+	for _, name := range []string{"history.jsonl", "latest.json", "lines.json"} {
+		if !exists(t, dir, "branches/feature~2Fx/"+name) {
+			t.Errorf("%s is missing", name)
+		}
+	}
+	for _, name := range []string{"files.md", "changes.md", "tree", "charts", "branches/feature~2Fx/report.json", "branches/feature~2Fx/changes.jsonl"} {
+		if exists(t, dir, name) {
+			t.Errorf("%s written by a push to another branch", name)
+		}
+	}
+	if readData(t, dir, "README.md") != readmeText {
+		t.Error("README.md is not the notice")
+	}
+}
+
+func TestReportPullRequestRun(t *testing.T) {
+	run := func(on bool) map[string]string {
+		dir := t.TempDir()
+		update(t, standardPush(t, dir, shaA, at(17, 0)))
+		update(t, standardPush(t, dir, shaB, at(18, 0)))
+		in := prInput(dir, testRecord(t, nil))
+		if on {
+			in.Report = true
+			in.Repo, in.ServerURL = testRepo, reportServer
+			in.Lines = lineData("src/a.js")
+			in.Source = newSource("src/a.js", secondSource)
+		}
+		update(t, in)
+		return listing(t, dir)
+	}
+	if diffs := diffListings(run(true), run(false)); len(diffs) != 0 {
+		t.Errorf("a pull request run with the report on changed %v", diffs)
+	}
+}
+
+func TestReportLateRun(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(18, 0)))
+	before := listing(t, dir)
+	late := reportPush(dir, shaB, at(17, 0), reportRecord(t, 50, "src/a.js"), newSource("src/a.js", secondSource))
+
+	res := update(t, late)
+
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q", res.Warnings)
+	}
+	if diffs := diffListings(listing(t, dir), before); !reflect.DeepEqual(diffs, []string{mainHistory}) {
+		t.Errorf("a late run changed %v, want only the history", diffs)
+	}
+	if got := historySHAs(t, dir, "main"); len(got) != 2 {
+		t.Errorf("history = %v", got)
+	}
+}
+
+func TestReportRerun(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	update(t, standardPush(t, dir, shaB, at(18, 0)))
+
+	update(t, standardPush(t, dir, shaB, at(19, 0)))
+
+	changes := report.DecodeChanges([]byte(readData(t, dir, mainChanges)))
+	if len(changes) != 2 || changes[0].SHA != shaA || changes[1].SHA != shaB {
+		t.Errorf("changes = %+v", changes)
+	}
+	if n := strings.Count(readData(t, dir, mainChanges), "\n"); n != 2 {
+		t.Errorf("changes.jsonl has %d lines", n)
+	}
+}
+
+func TestReportOffThenOn(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	update(t, pushInput(dir, shaB, at(18, 0), testRecord(t, passing(92))))
+	c := standardPush(t, dir, shaC, at(19, 0))
+	c.Record.Files[0].Line = &record.Metric{Hit: 3, Total: 3}
+
+	update(t, c)
+
+	changes := report.DecodeChanges([]byte(readData(t, dir, mainChanges)))
+	if len(changes) != 2 {
+		t.Fatalf("changes = %+v", changes)
+	}
+	last := changes[1]
+	if last.SHA != shaC || last.Score[0] == nil || *last.Score[0] != 92 || len(last.Files) != 0 {
+		t.Errorf("C's change = %+v", last)
+	}
+}
+
+func TestReportComparesWithPreviousPush(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	b := standardPush(t, dir, shaB, at(18, 0))
+	b.Record.Files[0].Line = &record.Metric{Hit: 3, Total: 3}
+	b.MergedPR = report.NewPullRequest(55, "Cover a")
+
+	update(t, b)
+
+	changes := report.DecodeChanges([]byte(readData(t, dir, mainChanges)))
+	if len(changes) != 2 {
+		t.Fatalf("changes = %+v", changes)
+	}
+	last := changes[1]
+	if last.Score[0] == nil || *last.Score[0] != 66.7 || len(last.Files) != 1 || last.Files[0].Path != "src/a.js" || last.PR == nil || last.PR.Number != 55 {
+		t.Errorf("B's change = %+v", last)
+	}
+}
+
+func TestReportRerunAfterReportOff(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	update(t, pushInput(dir, shaB, at(18, 0), testRecord(t, passing(92))))
+
+	update(t, standardPush(t, dir, shaB, at(19, 0)))
+
+	changes := report.DecodeChanges([]byte(readData(t, dir, mainChanges)))
+	if len(changes) != 2 || changes[1].SHA != shaB || changes[1].Score[0] != nil {
+		t.Errorf("changes = %+v, want B's change with no score before", changes)
+	}
+}
+
+func TestReportNoSource(t *testing.T) {
+	failing := newSource()
+	failing.filesErr = errors.New("git ls-tree could not list the commit's files")
+	for name, src := range map[string]report.Source{"no source": nil, "files fails": failing} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			update(t, standardPush(t, dir, shaA, at(17, 0)))
+			before := listing(t, dir)
+			in := reportPush(dir, shaB, at(18, 0), reportRecord(t, 50, "src/a.js"), src)
+
+			res := update(t, in)
+
+			if !reflect.DeepEqual(res.Warnings, []string{notUpdated}) {
+				t.Errorf("warnings = %q", res.Warnings)
+			}
+			latest, err := ReadLatest(dir, "main")
+			if err != nil || latest == nil || latest.SHA != shaB {
+				t.Errorf("latest = %+v, %v", latest, err)
+			}
+			if got := historySHAs(t, dir, "main"); len(got) != 2 {
+				t.Errorf("history = %v", got)
+			}
+			stored := readData(t, dir, mainLines)
+			if !strings.Contains(stored, "\"src/a.js\"") || strings.Contains(stored, "\"sub/b.js\"") {
+				t.Errorf("lines.json = %s", stored)
+			}
+			after := listing(t, dir)
+			for path, sum := range before {
+				if (path == "README.md" || path == "files.md" || path == "changes.md" || path == mainChanges || strings.HasPrefix(path, "tree")) && after[path] != sum {
+					t.Errorf("%s changed", path)
+				}
+			}
+		})
+	}
+}
+
+func TestReportNoLineData(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	in := standardPush(t, dir, shaB, at(18, 0))
+	in.Lines = nil
+
+	update(t, in)
+
+	if exists(t, dir, mainLines) {
+		t.Error("lines.json was kept")
+	}
+	if page := readData(t, dir, "tree/src/a.js.md"); strings.Contains(page, "## Source") || strings.Contains(page, "\x60\x60\x60") {
+		t.Errorf("tree/src/a.js.md =\n%s", page)
+	}
+}
+
+func TestReportRemovesStalePages(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	writeData(t, dir, "charts/trend-12-months-light.svg", "<svg/>")
+	writeData(t, dir, "pulls/39/trend-light.svg", "<svg/>")
+	writeData(t, dir, "branches/main/notes.md", "mine")
+	in := reportPush(dir, shaB, at(18, 0), reportRecord(t, 66.7, "src/a.js"), newSource("src/a.js", firstSource))
+
+	update(t, in)
+
+	for _, name := range []string{"tree/sub/b.js.md", "tree/sub", "charts/trend-12-months-light.svg"} {
+		if exists(t, dir, name) {
+			t.Errorf("%s was kept", name)
+		}
+	}
+	for _, name := range []string{"tree/src/a.js.md", "pulls/39/trend-light.svg", "branches/main/notes.md"} {
+		if !exists(t, dir, name) {
+			t.Errorf("%s was removed", name)
+		}
+	}
+}
+
+func TestReportDrawsCharts(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	update(t, standardPush(t, dir, shaB, at(18, 0)))
+
+	for _, name := range []string{"charts/trend-3-months-light.svg", "charts/trend-3-months-dark.svg"} {
+		if !exists(t, dir, name) {
+			t.Errorf("%s is missing", name)
+		}
+	}
+	if home := readData(t, dir, "README.md"); !strings.Contains(home, "charts/trend-3-months-light.svg") {
+		t.Errorf("README.md =\n%s", home)
+	}
+}
+
+func TestReportChartsUseEveryHistoryLine(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	for i := range chart.MaxPoints + 5 {
+		b.WriteString(historyJSON(fmt.Sprintf("%040x", i+1), at(0, 0).AddDate(0, 0, -400+i*10), 50+float64(i)) + "\n")
+	}
+	writeData(t, dir, mainHistory, b.String())
+
+	update(t, standardPush(t, dir, shaA, at(18, 0)))
+
+	if !exists(t, dir, "charts/trend-all-light.svg") {
+		t.Errorf("charts = %v, want an all-time chart", listing(t, dir))
+	}
+}
+
+func TestReportFailingRecord(t *testing.T) {
+	dir := t.TempDir()
+	in := standardPush(t, dir, shaA, at(18, 0))
+	in.Record.Passed = false
+	in.Record.Violations = []string{"coverage: score 66.7% < 90.0% required"}
+
+	update(t, in)
+
+	home := readData(t, dir, "README.md")
+	if !strings.Contains(home, failingAlert(in.Record)) || !strings.Contains(home, minimumSentence(in.Record)) {
+		t.Errorf("README.md =\n%s", home)
+	}
+	if exists(t, dir, "coverage.svg") {
+		t.Error("a failing push wrote the badge")
+	}
+}
+
+func TestReportPageChangesKind(t *testing.T) {
+	asFile := func(dir, sha string, when time.Time) DataInput {
+		return reportPush(dir, sha, when, reportRecord(t, 66.7, "a"), newSource("a", firstSource))
+	}
+	asDir := func(dir, sha string, when time.Time) DataInput {
+		return reportPush(dir, sha, when, reportRecord(t, 66.7, "a.md/x.js"), newSource("a.md/x.js", secondSource))
+	}
+	tests := map[string]struct {
+		first, second func(dir, sha string, when time.Time) DataInput
+		page, want    string
+	}{
+		"file then directory": {asFile, asDir, "tree/a.md/x.js.md", "five"},
+		"directory then file": {asDir, asFile, "tree/a.md", "two"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			update(t, tt.first(dir, shaA, at(17, 0)))
+			if res := update(t, tt.second(dir, shaB, at(18, 0))); len(res.Warnings) != 0 {
+				t.Fatalf("warnings = %q", res.Warnings)
+			}
+			if page := readData(t, dir, tt.page); !strings.Contains(page, tt.want) {
+				t.Errorf("%s =\n%s", tt.page, page)
+			}
+		})
+	}
+}
+
+func TestReportClearsLinksInTheWay(t *testing.T) {
+	outside := t.TempDir()
+	writeData(t, outside, "src/a.js.md", "outside")
+	writeData(t, outside, "file", "outside")
+	dir := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(dir, "tree")); err != nil {
+		t.Skip(err)
+	}
+	writeData(t, dir, "charts/real.svg", "<svg/>")
+	if err := os.Symlink(filepath.Join(outside, "file"), filepath.Join(dir, "charts", "link.svg")); err != nil {
+		t.Fatal(err)
+	}
+
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+
+	if info, err := os.Lstat(filepath.Join(dir, "tree")); err != nil || !info.IsDir() {
+		t.Errorf("tree = %v, %v, want a directory", info, err)
+	}
+	if !strings.Contains(readData(t, dir, "tree/src/a.js.md"), "three") {
+		t.Error("the page was not written inside the data directory")
+	}
+	if exists(t, dir, "charts") {
+		t.Error("charts with a stale link was kept")
+	}
+	if readData(t, outside, "src/a.js.md") != "outside" || readData(t, outside, "file") != "outside" {
+		t.Error("a file outside the data directory changed")
+	}
+}
+
+func TestReportReplacesLinkedPage(t *testing.T) {
+	dir := t.TempDir()
+	update(t, standardPush(t, dir, shaA, at(17, 0)))
+	page := filepath.Join(dir, "tree", "src", "a.js.md")
+	if err := os.Rename(page, filepath.Join(dir, "elsewhere.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "..", "elsewhere.md"), page); err != nil {
+		t.Skip(err)
+	}
+	sub := filepath.Join(dir, "tree", "sub")
+	if err := os.Rename(sub, filepath.Join(dir, "subdir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "subdir"), sub); err != nil {
+		t.Fatal(err)
+	}
+
+	update(t, standardPush(t, dir, shaB, at(18, 0)))
+
+	for _, name := range []string{"tree/src/a.js.md", "tree/sub", "tree/sub/b.js.md"} {
+		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil || info.Mode()&fs.ModeSymlink != 0 {
+			t.Errorf("%s = %v, %v, want a plain file or directory", name, info, err)
+		}
+	}
+	if !strings.Contains(readData(t, dir, "tree/sub/b.js.md"), "six") {
+		t.Error("tree/sub/b.js.md was not rewritten")
+	}
+	if !exists(t, dir, "elsewhere.md") || !exists(t, dir, "subdir/b.js.md") {
+		t.Error("removed a file outside tree/ and charts/")
+	}
+}
+
+func TestReportFailedBuildRebuildsPages(t *testing.T) {
+	rec := func() *record.Record { return reportRecord(t, 66.7, "src/a.js", "src/b.js") }
+	first := func() *fakeSource { return newSource("src/a.js", firstSource, "src/b.js", firstSource+"b") }
+	dir := t.TempDir()
+	update(t, reportPush(dir, shaA, at(17, 0), rec(), first()))
+	broken := newSource("src/a.js", secondSource, "src/b.js", secondSource+"b")
+	broken.failAfter = 1
+
+	res := update(t, reportPush(dir, shaB, at(18, 0), rec(), broken))
+
+	if !reflect.DeepEqual(res.Warnings, []string{notUpdated}) {
+		t.Errorf("warnings = %q", res.Warnings)
+	}
+	if !strings.Contains(readData(t, dir, "tree/src/a.js.md"), "five") || exists(t, dir, mainReport) {
+		t.Fatal("the failed build did not write its first page or kept the stored state")
+	}
+
+	update(t, reportPush(dir, shaC, at(19, 0), rec(), first()))
+
+	clean := t.TempDir()
+	update(t, reportPush(clean, shaC, at(19, 0), rec(), first()))
+	if got, want := readData(t, dir, "tree/src/a.js.md"), readData(t, clean, "tree/src/a.js.md"); got != want {
+		t.Errorf("tree/src/a.js.md =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestReportUnreadableState(t *testing.T) {
+	tests := map[string]string{
+		"not json":  "{",
+		"too large": strings.Repeat(" ", report.MaxSnapshotBytes+1),
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			update(t, standardPush(t, dir, shaA, at(17, 0)))
+			writeData(t, dir, mainReport, content)
+
+			res := update(t, standardPush(t, dir, shaB, at(18, 0)))
+
+			if !reflect.DeepEqual(res.Warnings, []string{stateRebuilt}) {
+				t.Errorf("warnings = %q", res.Warnings)
+			}
+			snap, err := report.DecodeSnapshot([]byte(readData(t, dir, mainReport)))
+			if err != nil || snap.SHA != shaB {
+				t.Errorf("report.json = %+v, %v", snap, err)
+			}
+		})
+	}
+}
+
+func TestReportBuildWriteFailure(t *testing.T) {
+	tests := map[string]string{
+		"files page is a directory":   "files.md/x",
+		"report state is a directory": "branches/main/report.json/x",
+		"changes is a directory":      "branches/main/changes.jsonl/x",
+	}
+	for name, blocker := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(blocker)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := UpdateData(standardPush(t, dir, shaA, at(17, 0))); err == nil {
+				t.Error("UpdateData succeeded, want an error")
+			}
+		})
+	}
+	t.Run("nothing stored after a failed page write", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "files.md", "x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = UpdateData(standardPush(t, dir, shaA, at(17, 0)))
+		if exists(t, dir, mainReport) || exists(t, dir, mainChanges) {
+			t.Error("the report state was written after a failed build")
+		}
+	})
+}
+
+func TestReportWarningsOrder(t *testing.T) {
+	dir := t.TempDir()
+	long := strings.Repeat("x", 200) + ".js"
+	in := reportPush(dir, shaA, at(17, 0), reportRecord(t, 66.7, "src/a.js", long), newSource("src/a.js", firstSource, long, secondSource))
+	in.Warnings = []string{"The line data could not be read and was ignored: lines: not valid JSON"}
+
+	res := update(t, in)
+
+	want := []string{in.Warnings[0], "1 file has a name too long for a page, so it is listed without one"}
+	if !reflect.DeepEqual(res.Warnings, want) {
+		t.Errorf("warnings = %q, want %q", res.Warnings, want)
+	}
+	in.SHA, in.At, in.Source = shaB, at(18, 0), nil
+	if res := update(t, in); !reflect.DeepEqual(res.Warnings, []string{in.Warnings[0], notUpdated}) {
+		t.Errorf("warnings = %q", res.Warnings)
+	}
+	in.Branch = strings.Repeat("ü", 100)
+	in.DefaultBranch = in.Branch
+	if res := update(t, in); len(res.Warnings) != 2 || res.Warnings[0] != in.Warnings[0] {
+		t.Errorf("warnings = %q", res.Warnings)
+	}
+}
+
+func TestUpdateDataRejectsBadReportSite(t *testing.T) {
+	for name, change := range map[string]func(in *DataInput){
+		"repository": func(in *DataInput) { in.Repo = "a/b)[x](y" },
+		"server url": func(in *DataInput) { in.ServerURL = "http://github.com" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			in := standardPush(t, dir, shaA, at(17, 0))
+			change(&in)
+			if _, err := UpdateData(in); err == nil {
+				t.Error("UpdateData succeeded, want an error")
+			}
+		})
+	}
 }

@@ -5,8 +5,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/evansims/coverlint/internal/report"
 )
 
 func TestMain(m *testing.M) {
@@ -254,6 +257,9 @@ func dataEnv(t *testing.T, kind string) (dataDir, outDir, outputPath string) {
 	t.Setenv("COVERLINT_PR", "")
 	t.Setenv("COVERLINT_OPEN_PRS_FILE", "")
 	t.Setenv("COVERLINT_CHARTS", "true")
+	for _, name := range []string{"COVERLINT_REPORT", "COVERLINT_LINES", "COVERLINT_SOURCE_DIR", "COVERLINT_MERGED_PR_FILE", "COVERLINT_DATA_BRANCH"} {
+		t.Setenv(name, "")
+	}
 	return dataDir, outDir, outputPath
 }
 
@@ -633,4 +639,323 @@ func TestMainCommentPushErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func reportEnv(t *testing.T, kind string) (dataDir, outDir string) {
+	t.Helper()
+	dataDir, outDir, _ = dataEnv(t, kind)
+	t.Setenv("COVERLINT_REPORT", "true")
+	t.Setenv("GITHUB_REPOSITORY", testRepo)
+	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
+	t.Setenv("COVERLINT_DATA_BRANCH", "coverlint")
+	return dataDir, outDir
+}
+
+const (
+	linesIgnored  = "The line data could not be read and was ignored: "
+	mergedIgnored = "The merged pull request could not be read, so the report shows a direct push"
+	validLines    = "{\"schema\":1,\"files\":[{\"path\":\"src/a.js\",\"kind\":\"lines\",\"counts\":false,\"lines\":[[1,2,1]]}]}"
+)
+
+func reportInputs(t *testing.T) DataInput {
+	t.Helper()
+	in, err := dataInputFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reportInputsFromEnv(&in)
+	return in
+}
+
+func TestReportInputsFromEnv(t *testing.T) {
+	reportEnv(t, "push")
+	t.Setenv("COVERLINT_LINES", writeTemp(t, validLines))
+	t.Setenv("COVERLINT_SOURCE_DIR", t.TempDir())
+	t.Setenv("COVERLINT_MERGED_PR_FILE", writeTemp(t, "{\"number\": 55, \"title\": \"Add\\u0007 a thing\"}"))
+
+	in := reportInputs(t)
+
+	if !in.Report || in.Repo != testRepo || in.ServerURL != "https://github.com" || len(in.Warnings) != 0 {
+		t.Errorf("input = %+v", in)
+	}
+	if in.Lines == nil || len(in.Lines.Files) != 1 || in.Lines.Files[0].Path != "src/a.js" {
+		t.Errorf("lines = %+v", in.Lines)
+	}
+	if in.Source == nil {
+		t.Error("source is nil")
+	}
+	if in.MergedPR == nil || *in.MergedPR != *report.NewPullRequest(55, "Add\a a thing") {
+		t.Errorf("merged pull request = %+v", in.MergedPR)
+	}
+}
+
+func TestReportInputsLineData(t *testing.T) {
+	tests := map[string]struct {
+		path func(t *testing.T) string
+		want string
+	}{
+		"not json":   {func(t *testing.T) string { return writeTemp(t, "{") }, linesIgnored + "lines: not valid JSON"},
+		"bad schema": {func(t *testing.T) string { return writeTemp(t, "{\"schema\":2,\"files\":[]}") }, linesIgnored + "lines: schema 2 is not 1"},
+		"missing":    {func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent.json") }, linesIgnored + "open "},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			reportEnv(t, "push")
+			t.Setenv("COVERLINT_LINES", tt.path(t))
+			in := reportInputs(t)
+			if in.Lines != nil || len(in.Warnings) != 1 || !strings.HasPrefix(in.Warnings[0], tt.want) {
+				t.Errorf("lines %+v, warnings %q", in.Lines, in.Warnings)
+			}
+		})
+	}
+}
+
+func TestReportInputsSourceDirectory(t *testing.T) {
+	for name, dir := range map[string]func(t *testing.T) string{
+		"absent":  func(t *testing.T) string { return filepath.Join(t.TempDir(), "absent") },
+		"a file":  func(t *testing.T) string { return writeTemp(t, "") },
+		"not set": func(*testing.T) string { return "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			reportEnv(t, "push")
+			t.Setenv("COVERLINT_SOURCE_DIR", dir(t))
+			in := reportInputs(t)
+			if in.Source != nil || len(in.Warnings) != 0 {
+				t.Errorf("source %v, warnings %q", in.Source, in.Warnings)
+			}
+		})
+	}
+}
+
+func TestReportInputsMergedPullRequest(t *testing.T) {
+	bad := map[string]string{
+		"not json":      "{",
+		"empty":         "",
+		"array":         "[]",
+		"no title":      "{\"number\": 55}",
+		"no number":     "{\"title\": \"x\"}",
+		"extra key":     "{\"number\": 55, \"title\": \"x\", \"body\": \"y\"}",
+		"zero":          "{\"number\": 0, \"title\": \"x\"}",
+		"negative":      "{\"number\": -3, \"title\": \"x\"}",
+		"fraction":      "{\"number\": 5.5, \"title\": \"x\"}",
+		"string number": "{\"number\": \"55\", \"title\": \"x\"}",
+		"null title":    "{\"number\": 55, \"title\": null}",
+		"null number":   "{\"number\": null, \"title\": \"x\"}",
+		"trailing data": "{\"number\": 55, \"title\": \"x\"} {}",
+		"huge number":   "{\"number\": 99999999999999999999, \"title\": \"x\"}",
+		"over 64 KiB":   "{\"number\": 55, \"title\": \"" + strings.Repeat("x", 64<<10) + "\"}",
+		"invalid utf-8": "{\"number\": 55, \"title\": \"\xff\"}",
+	}
+	for name, content := range bad {
+		t.Run(name, func(t *testing.T) {
+			reportEnv(t, "push")
+			t.Setenv("COVERLINT_MERGED_PR_FILE", writeTemp(t, content))
+			in := reportInputs(t)
+			if in.MergedPR != nil || !reflect.DeepEqual(in.Warnings, []string{mergedIgnored}) {
+				t.Errorf("merged pull request %+v, warnings %q", in.MergedPR, in.Warnings)
+			}
+		})
+	}
+	t.Run("missing", func(t *testing.T) {
+		reportEnv(t, "push")
+		t.Setenv("COVERLINT_MERGED_PR_FILE", filepath.Join(t.TempDir(), "absent"))
+		if in := reportInputs(t); in.MergedPR != nil || !reflect.DeepEqual(in.Warnings, []string{mergedIgnored}) {
+			t.Errorf("merged pull request %+v, warnings %q", in.MergedPR, in.Warnings)
+		}
+	})
+	t.Run("just under 64 KiB", func(t *testing.T) {
+		reportEnv(t, "push")
+		prefix := "{\"number\": 55, \"title\": \""
+		t.Setenv("COVERLINT_MERGED_PR_FILE", writeTemp(t, prefix+strings.Repeat("x", 64<<10-len(prefix)-2)+"\"}"))
+		if in := reportInputs(t); in.MergedPR == nil || len(in.Warnings) != 0 {
+			t.Errorf("merged pull request %+v, warnings %q", in.MergedPR, in.Warnings)
+		}
+	})
+}
+
+func TestReportInputsReadOnlyWhenNeeded(t *testing.T) {
+	garbage := func(t *testing.T) {
+		t.Setenv("COVERLINT_LINES", writeTemp(t, "{"))
+		t.Setenv("COVERLINT_SOURCE_DIR", t.TempDir())
+		t.Setenv("COVERLINT_MERGED_PR_FILE", writeTemp(t, "{"))
+	}
+	t.Run("report unset", func(t *testing.T) {
+		dataEnv(t, "push")
+		garbage(t)
+		t.Setenv("GITHUB_REPOSITORY", "a/b)[x](y")
+		t.Setenv("GITHUB_SERVER_URL", "http://x")
+		in := reportInputs(t)
+		if in.Report || in.Lines != nil || in.Source != nil || in.MergedPR != nil || in.Repo != "" || in.ServerURL != "" || len(in.Warnings) != 0 {
+			t.Errorf("input = %+v", in)
+		}
+	})
+	t.Run("report false", func(t *testing.T) {
+		dataEnv(t, "push")
+		garbage(t)
+		t.Setenv("COVERLINT_REPORT", "false")
+		if in := reportInputs(t); in.Report || in.Lines != nil || in.Source != nil || len(in.Warnings) != 0 {
+			t.Errorf("input = %+v", in)
+		}
+	})
+	t.Run("pull request", func(t *testing.T) {
+		reportEnv(t, "pull_request")
+		t.Setenv("COVERLINT_PR", "39")
+		garbage(t)
+		if in := reportInputs(t); in.Lines != nil || in.Source != nil || in.MergedPR != nil || len(in.Warnings) != 0 {
+			t.Errorf("input = %+v", in)
+		}
+	})
+	t.Run("other branch", func(t *testing.T) {
+		reportEnv(t, "push")
+		garbage(t)
+		t.Setenv("COVERLINT_BRANCH", "feature/x")
+		in := reportInputs(t)
+		if in.Source != nil || in.MergedPR != nil || len(in.Warnings) != 1 || !strings.HasPrefix(in.Warnings[0], linesIgnored) {
+			t.Errorf("source %v, merged %+v, warnings %q", in.Source, in.MergedPR, in.Warnings)
+		}
+	})
+	t.Run("comment", func(t *testing.T) {
+		reportEnv(t, "push")
+		garbage(t)
+		in, err := dataInputFromEnv()
+		if err != nil || in.Lines != nil || in.Source != nil || in.MergedPR != nil || len(in.Warnings) != 0 {
+			t.Errorf("input = %+v, %v", in, err)
+		}
+	})
+}
+
+func TestMainDataReport(t *testing.T) {
+	dataDir, _ := reportEnv(t, "push")
+	t.Setenv("COVERLINT_LINES", writeTemp(t, "{"))
+	t.Setenv("COVERLINT_SOURCE_DIR", filepath.Join(t.TempDir(), "absent"))
+	out := captureStdout(t)
+
+	if code := Main([]string{"data"}); code != 0 {
+		t.Fatalf("Main = %d, stdout %q", code, out)
+	}
+	want := "::warning::" + linesIgnored + "lines: not valid JSON\n::warning::The coverage report was not updated: the pushed commit could not be read\n"
+	if out.String() != want {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "branches", "main", "history.jsonl")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "branches", "main", "lines.json")); !os.IsNotExist(err) {
+		t.Errorf("lines.json: %v", err)
+	}
+}
+
+func TestMainDataReportOffIgnoresReportInputs(t *testing.T) {
+	dataDir, _, _ := dataEnv(t, "push")
+	t.Setenv("COVERLINT_LINES", writeTemp(t, "{"))
+	t.Setenv("COVERLINT_SOURCE_DIR", filepath.Join(t.TempDir(), "absent"))
+	t.Setenv("COVERLINT_MERGED_PR_FILE", writeTemp(t, "{"))
+	t.Setenv("GITHUB_REPOSITORY", "")
+	t.Setenv("GITHUB_SERVER_URL", "")
+	out := captureStdout(t)
+
+	if code := Main([]string{"data"}); code != 0 || out.Len() != 0 {
+		t.Fatalf("Main = %d, stdout %q", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "branches", "main", "lines.json")); !os.IsNotExist(err) {
+		t.Errorf("lines.json: %v", err)
+	}
+}
+
+func TestMainDataReportErrors(t *testing.T) {
+	tests := map[string]struct {
+		set  func(t *testing.T)
+		want string
+	}{
+		"bad report":      {func(t *testing.T) { t.Setenv("COVERLINT_REPORT", "yes") }, "COVERLINT_REPORT is not true or false"},
+		"no repository":   {func(t *testing.T) { t.Setenv("GITHUB_REPOSITORY", "") }, "GITHUB_REPOSITORY is not an owner/name repository"},
+		"repository path": {func(t *testing.T) { t.Setenv("GITHUB_REPOSITORY", "a/b/c") }, "GITHUB_REPOSITORY is not an owner/name repository"},
+		"no server url":   {func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "") }, "GITHUB_SERVER_URL is not an https URL with only a host"},
+		"server url path": {func(t *testing.T) { t.Setenv("GITHUB_SERVER_URL", "https://github.com/x") }, "GITHUB_SERVER_URL is not an https URL with only a host"},
+	}
+	for _, command := range []string{"data", "comment"} {
+		for name, tt := range tests {
+			t.Run(command+" "+name, func(t *testing.T) {
+				reportEnv(t, "push")
+				t.Setenv("COVERLINT_RUN_ID", "1")
+				tt.set(t)
+				out := captureStdout(t)
+				if code := Main([]string{command}); code != 2 {
+					t.Fatalf("Main = %d, want 2", code)
+				}
+				if out.String() != "::error::"+tt.want+"\n" {
+					t.Errorf("stdout = %q, want %q", out, tt.want)
+				}
+			})
+		}
+	}
+}
+
+func TestMainCommentReportLink(t *testing.T) {
+	const link = "[Coverage report](https://github.com/evansims/coverlint/blob/coverlint/README.md)"
+	tests := map[string]struct {
+		kind   string
+		report string
+		files  bool
+		branch string
+		want   string
+		linked bool
+	}{
+		"push":           {"push", "true", true, "coverlint", link, true},
+		"pull request":   {"pull_request", "true", true, "coverlint", link, true},
+		"no file list":   {"push", "true", false, "coverlint", link, false},
+		"report off":     {"push", "", true, "coverlint", link, false},
+		"encoded branch": {"push", "true", true, "data/a b#c", "[Coverage report](https://github.com/evansims/coverlint/blob/data/a%20b%23c/README.md)", true},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			dataDir, outDir := commentEnv(t, tt.kind)
+			t.Setenv("COVERLINT_REPORT", tt.report)
+			t.Setenv("COVERLINT_DATA_BRANCH", tt.branch)
+			t.Setenv("COVERLINT_LINES", writeTemp(t, "{"))
+			if tt.files {
+				writeData(t, dataDir, "files.md", "# files\n")
+			}
+			out := captureStdout(t)
+			if code := Main([]string{"comment"}); code != 0 || out.Len() != 0 {
+				t.Fatalf("Main = %d, stdout %q", code, out)
+			}
+			summary := readOut(t, outDir, "summary.md")
+			if tt.kind == "push" {
+				if got := strings.HasSuffix(summary, "\n\n"+tt.want+"\n"); got != tt.linked {
+					t.Errorf("summary.md =\n%s", summary)
+				}
+				return
+			}
+			comment := readOut(t, outDir, "comment.md")
+			if got := strings.Contains(comment, " · "+tt.want+" · Coverlint</sub>\n"); got != tt.linked {
+				t.Errorf("comment.md =\n%s", comment)
+			}
+		})
+	}
+}
+
+func TestMainCommentDataBranchErrors(t *testing.T) {
+	for name, tt := range map[string]struct{ branch, want string }{
+		"no data branch":  {"", "COVERLINT_DATA_BRANCH is not set"},
+		"bad data branch": {"a//b", "COVERLINT_DATA_BRANCH is not a valid branch name"},
+		"control":         {"a\x01b", "COVERLINT_DATA_BRANCH is not a valid branch name"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			commentEnv(t, "push")
+			t.Setenv("COVERLINT_REPORT", "true")
+			t.Setenv("COVERLINT_DATA_BRANCH", tt.branch)
+			out := captureStdout(t)
+			if code := Main([]string{"comment"}); code != 2 || out.String() != "::error::"+tt.want+"\n" {
+				t.Errorf("Main = %d, stdout %q", code, out)
+			}
+		})
+	}
+	t.Run("report off", func(t *testing.T) {
+		commentEnv(t, "push")
+		t.Setenv("COVERLINT_DATA_BRANCH", "")
+		if code := Main([]string{"comment"}); code != 0 {
+			t.Errorf("Main = %d", code)
+		}
+	})
 }
