@@ -13,7 +13,7 @@ export COVERLINT_BINARY="$work/coverlint"
 export COVERLINT_TEST_RETRY_PAUSE=0
 export COVERLINT_DATA_BRANCH=coverlint
 export GITHUB_REPOSITORY=evansims/coverlint
-unset COVERLINT_TEST_FIXTURE COVERLINT_TOKEN COVERLINT_OPEN_PRS_FILE COVERLINT_TOKEN_IS_DEFAULT COVERLINT_REPORT COVERLINT_LINES COVERLINT_SOURCE_DIR COVERLINT_MERGED_PR_FILE
+unset COVERLINT_TEST_FIXTURE COVERLINT_TOKEN COVERLINT_OPEN_PRS_FILE COVERLINT_TOKEN_IS_DEFAULT COVERLINT_REPORT COVERLINT_LINES COVERLINT_SOURCE_DIR COVERLINT_MERGED_PR_FILE COVERLINT_BRANCHES_FILE
 
 source "$here/publish.sh"
 
@@ -538,6 +538,22 @@ assert "a reported push without the pushed commit records the history" [ "$(hist
 assert "a reported push without the pushed commit warns" contains "$err" "The coverage report was not updated: the pushed commit could not be read"
 assert "a reported push without the pushed commit still stores the line data" remote_has "$sourceless" branches/main/lines.json
 
+pruned=$(new_remote)
+dir=$(new_checkout "$pruned")
+use_fixture push-branch
+run data_publish "$dir"
+assert "a push to another branch succeeds" [ "$rc" = 0 ]
+assert "a push to another branch writes its badge" remote_has "$pruned" branches/feature~2Fx/coverage.svg
+dir=$(new_checkout "$pruned")
+use_fixture push-prune
+printf 'main\n' > "$work/live-branches"
+COVERLINT_BRANCHES_FILE="$work/live-branches" run data_publish "$dir"
+assert "a default-branch push with a branch list succeeds" [ "$rc" = 0 ]
+assert "a default-branch push with a branch list prints no warning" lacks "$out$err" "::warning::"
+assert "a default-branch push removes the history of a deleted branch" remote_lacks "$pruned" branches/feature~2Fx/history.jsonl
+assert "a default-branch push removes the badge of a deleted branch" remote_lacks "$pruned" branches/feature~2Fx/coverage.svg
+assert "a default-branch push writes the default branch's badge" remote_has "$pruned" branches/main/coverage.svg
+
 mkdir "$work/bin"
 cat > "$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
@@ -686,6 +702,27 @@ run list_open_prs "$prs"
 assert "a failed listing returns 1" [ "$rc" = 1 ]
 assert "a failed listing leaves no file" [ -z "$(ls -A "$work/prs")" ]
 
+listed=$(new_remote)
+empty_tree=$(git --git-dir="$listed" mktree < /dev/null)
+listed_commit=$(git --git-dir="$listed" -c user.name="Fixture Author" -c user.email=fixture@example.com commit-tree "$empty_tree" -m "Seed the branches")
+for ref in refs/heads/main refs/heads/release/1.x refs/heads/feature/a-b refs/tags/v1 refs/pull/1/head; do
+  git --git-dir="$listed" update-ref "$ref" "$listed_commit"
+done
+dir=$(new_checkout "$listed")
+mkdir "$work/branches"
+run list_branches "$dir" "$work/branches/list"
+assert "the branches are listed" [ "$rc:$(cat "$work/branches/list" 2> /dev/null)" = $'0:feature/a-b\nmain\nrelease/1.x' ]
+rm -f "$work/branches/list"
+dir=$(mktemp -d "$work/data.XXXXXX")
+COVERLINT_REMOTE="$work/missing.git" origin_init "$dir"
+run list_branches "$dir" "$work/branches/list"
+assert "a branch listing of a remote that cannot be read returns 1" [ "$rc" = 1 ]
+assert "a branch listing of a remote that cannot be read leaves no file" [ -z "$(ls -A "$work/branches")" ]
+dir=$(new_checkout "$(new_remote)")
+run list_branches "$dir" "$work/branches/list"
+assert "a branch listing of a remote without branches returns 1" [ "$rc" = 1 ]
+assert "a branch listing of a remote without branches leaves no file" [ -z "$(ls -A "$work/branches")" ]
+
 comment="$work/comment.md"
 printf '<!-- coverlint -->\nCoverage report\n' > "$comment"
 comments='[{"id":1,"user":{"login":"mallory"},"body":"<!-- coverlint -->\nfake"},{"id":2,"user":{"login":"github-actions[bot]"},"body":"<!-- coverlint -->\nold"}]'
@@ -743,6 +780,12 @@ assert "a fixture supplies the merged pull request" [ "$rc:$(cat "$merged_dir/fi
 COVERLINT_TEST_FIXTURE="$here/testdata/push" run find_merged_pr "$sha" "$merged_dir/no-fixture.json"
 assert "a fixture without a merged pull request supplies none" [ "$rc" = 0 ]
 assert "a fixture without a merged pull request writes no file" [ ! -e "$merged_dir/no-fixture.json" ]
+COVERLINT_TEST_FIXTURE="$here/testdata/tag-push" run list_branches "$work" "$work/branches/fixture"
+assert "a fixture supplies the branches" [ "$rc:$(cat "$work/branches/fixture" 2> /dev/null)" = "0:main" ]
+rm -f "$work/branches/fixture"
+COVERLINT_TEST_FIXTURE="$here/testdata/push" run list_branches "$work" "$work/branches/fixture"
+assert "a fixture without a branches file fails the branch listing" [ "$rc" = 1 ]
+assert "a fixture without a branches file leaves no branch list" [ -z "$(ls -A "$work/branches")" ]
 assert "fixture runs make no gh call" [ ! -s "$FAKE_GH_DIR/calls" ]
 
 echo "${passed} passed, ${failed} failed"
