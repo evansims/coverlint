@@ -1,6 +1,6 @@
-[evansims/coverlint](../../README.md) / [x\]\(javascript:alert\(1\)\)](README.md) / `` `tick`\|<b>.go ``
+[evansims/coverlint](../../README.md) / [x\]\(javascript:alert\(1\)\)](README.md) / `` `tick`|<b>.go ``
 
-# ``x](javascript:alert(1))/`tick`\|<b>.go``
+# ``x](javascript:alert(1))/`tick`|<b>.go``
 
 **50.0%** of statements covered: 1 of 2. 9 lines not covered.
 

@@ -72,10 +72,10 @@ func RenderFile(p FilePage) []byte {
 	src, note := sourceLines(p)
 	fits := p.Lines == nil || src == nil || int64(len(src)) >= p.Lines.End()
 	head := []string{
-		breadcrumb(p),
-		"# " + md.Code(p.Path),
+		breadcrumb(p.Site, p.PagePath, p.Path),
+		"# " + md.Span(p.Path),
 		headline(p),
-		"[View on GitHub](" + blobURL(p.Site, p.SHA, p.Path) + ") at " + md.Code(shortSHA(p.SHA)),
+		"[View on GitHub](" + blobURL(p.Site, p.SHA, p.Path) + ") at " + md.Span(shortSHA(p.SHA)),
 		uncoveredSection(p, fits),
 		historySection(p.Site, p.History),
 	}
@@ -88,7 +88,7 @@ func RenderFile(p FilePage) []byte {
 
 func DirPage(dir string) string {
 	if dir == "" {
-		return "README.md"
+		return HomePage
 	}
 	return "tree/" + dir + "/README.md"
 }
@@ -125,15 +125,15 @@ func escapeSegment(s string) string {
 	return segmentSafe.Replace(url.PathEscape(s))
 }
 
-func breadcrumb(p FilePage) string {
-	dirs := strings.Split(p.Path, "/")
+func breadcrumb(s Site, page, path string) string {
+	dirs := strings.Split(path, "/")
 	name := dirs[len(dirs)-1]
 	dirs = dirs[:len(dirs)-1]
-	parts := []string{"[" + md.Text(p.Site.Repo) + "](" + relLink(p.PagePath, DirPage("")) + ")"}
+	parts := []string{"[" + md.Text(s.Repo) + "](" + relLink(page, DirPage("")) + ")"}
 	for i, dir := range dirs {
-		parts = append(parts, "["+md.Text(dir)+"]("+relLink(p.PagePath, DirPage(strings.Join(dirs[:i+1], "/")))+")")
+		parts = append(parts, "["+md.Text(dir)+"]("+relLink(page, DirPage(strings.Join(dirs[:i+1], "/")))+")")
 	}
-	return strings.Join(append(parts, md.Code(name)), " / ")
+	return strings.Join(append(parts, md.Span(name)), " / ")
 }
 
 func headline(p FilePage) string {
@@ -204,34 +204,19 @@ func historyRow(s Site, r HistoryRow) string {
 	if _, err := time.Parse(time.RFC3339, r.At); err == nil {
 		date = r.At[:10]
 	}
-	was, wasOK := percentTenths(r.Was)
-	now, nowOK := percentTenths(r.Now)
-	change, coverage := "", ""
-	switch {
-	case r.Was == nil:
-		change = "added"
-	case r.Now == nil:
-		change = "removed"
-	case wasOK && nowOK:
-		change = changeText(now - was)
-	}
-	if nowOK {
+	coverage := ""
+	if now, ok := percentTenths(r.Now); ok {
 		coverage = percentText(now)
 	}
-	pr := "direct push"
-	if r.PR != nil && r.PR.Number >= 1 {
-		n := strconv.Itoa(r.PR.Number)
-		label := "#" + n
-		if title := md.Text(r.PR.Title); title != "" {
-			label += " " + title
-		}
-		pr = "[" + label + "](" + s.ServerURL + "/" + s.Repo + "/pull/" + n + ")"
+	pr, ok := pullLink(s, r.PR)
+	if !ok {
+		pr = "direct push"
 	}
 	sha := "unknown"
 	if commitPattern.MatchString(r.SHA) {
 		sha = md.Code(shortSHA(r.SHA))
 	}
-	return "| " + date + " | " + change + " | " + coverage + " | " + pr + " " + sha + " |"
+	return "| " + date + " | " + movementText(r.Was, r.Now) + " | " + coverage + " | " + pr + " " + sha + " |"
 }
 
 func sourceLines(p FilePage) ([]string, string) {
@@ -332,6 +317,20 @@ func sourceText(s string) string {
 		}
 	}
 	return b.String()
+}
+
+func movementText(was, now *[2]int64) string {
+	before, beforeOK := percentTenths(was)
+	after, afterOK := percentTenths(now)
+	switch {
+	case was == nil:
+		return "added"
+	case now == nil:
+		return "removed"
+	case beforeOK && afterOK:
+		return changeText(after - before)
+	}
+	return ""
 }
 
 func percentTenths(v *[2]int64) (int64, bool) {
