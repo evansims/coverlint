@@ -277,8 +277,13 @@ func Run() error {
 	}
 
 	if inp.Record {
-		if err := saveRecord(inp.RecordDir, buildRecord(inp, cr, combined, patchResult)); err != nil {
+		recordPath, err := saveRecord(inp.RecordDir, buildRecord(inp, cr, combined, patchResult))
+		if err != nil {
 			annotator.Emit("warning", err.Error())
+		} else if data := buildLineData(inp, combined); data != nil {
+			if err := saveLines(recordPath, data); err != nil {
+				annotator.Emit("warning", err.Error())
+			}
 		}
 	}
 

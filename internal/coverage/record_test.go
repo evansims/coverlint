@@ -1,6 +1,7 @@
 package coverage
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/evansims/coverlint/internal/lines"
 	"github.com/evansims/coverlint/internal/record"
 )
 
@@ -324,4 +326,105 @@ func assertRecordSkipped(t *testing.T, with, without patchRun, warning string) {
 	if strings.Contains(with.output, "record<<") || strings.Contains(with.output, "record-id<<") {
 		t.Errorf("output = %q, want no record outputs", with.output)
 	}
+}
+
+func readLines(t *testing.T, path string) *lines.Data {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	data, err := lines.Decode(f)
+	if err != nil {
+		t.Fatalf("lines.Decode() error = %v", err)
+	}
+	return data
+}
+
+func TestRunRecordsLines(t *testing.T) {
+	env := map[string]string{"INPUT_MIN-COVERAGE": "50", "COVERLINT_TOOL_VERSION": "v1.5.0"}
+
+	t.Run("written beside the record", func(t *testing.T) {
+		with, withDir := runRecord(t, env)
+		if with.err != nil {
+			t.Fatalf("Run() error = %v", with.err)
+		}
+		path := filepath.Join(withDir, lines.FileName)
+		if got := outputValue(t, with.output, "lines"); got != path {
+			t.Errorf("lines output = %q, want %q", got, path)
+		}
+		want := &lines.Data{Schema: lines.Schema, Files: []lines.File{{
+			Path:   "/src/main.ts",
+			Kind:   lines.KindLines,
+			Counts: true,
+			Lines:  [][3]int64{{1, 2, 5}, {3, 3, 0}, {10, 10, 3}},
+		}}}
+		if got := readLines(t, path); !reflect.DeepEqual(got, want) {
+			t.Errorf("line data = %+v, want %+v", got, want)
+		}
+
+		previous := buildLineData
+		buildLineData = func(*Input, *CoverageResult) *lines.Data { return nil }
+		t.Cleanup(func() { buildLineData = previous })
+		without, withoutDir := runRecord(t, env)
+		buildLineData = previous
+		if without.err != nil {
+			t.Fatalf("Run() without line data error = %v", without.err)
+		}
+		if strings.Contains(without.output, "lines<<") {
+			t.Errorf("output = %q, want no lines output without line data", without.output)
+		}
+		if entries, err := os.ReadDir(withoutDir); err != nil || len(entries) != 1 {
+			t.Errorf("record directory entries without line data = %d (%v), want only the record", len(entries), err)
+		}
+		withRecord, err := os.ReadFile(filepath.Join(withDir, record.FileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		withoutRecord, err := os.ReadFile(filepath.Join(withoutDir, record.FileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(withRecord, withoutRecord) {
+			t.Errorf("record with line data = %s, want the bytes written without it: %s", withRecord, withoutRecord)
+		}
+	})
+
+	t.Run("record off", func(t *testing.T) {
+		r, dir := runRecord(t, mergeEnv(env, map[string]string{"INPUT_RECORD": "false"}))
+		if r.err != nil {
+			t.Fatalf("Run() error = %v", r.err)
+		}
+		if strings.Contains(r.output, "lines<<") {
+			t.Errorf("output = %q, want no lines output", r.output)
+		}
+		if _, err := os.Stat(filepath.Join(dir, lines.FileName)); !os.IsNotExist(err) {
+			t.Errorf("line data file stat error = %v, want it not to exist", err)
+		}
+	})
+
+	t.Run("save failure is a warning", func(t *testing.T) {
+		dir := t.TempDir()
+		report := "TN:\nSF:src/a.ts\nDA:0,1\nDA:1,0\nLF:2\nLH:1\nend_of_record\n"
+		if err := os.WriteFile(filepath.Join(dir, "lcov.info"), []byte(report), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r, recordDir := runRecord(t, map[string]string{"INPUT_PATH": "lcov.info", "INPUT_WORKING-DIRECTORY": dir})
+
+		if r.err != nil {
+			t.Fatalf("Run() error = %v, want the run to pass", r.err)
+		}
+		warning := "::warning::line coverage skipped: the report has values the line data cannot hold"
+		if !slices.Contains(strings.Split(r.stdout, "\n"), warning) {
+			t.Errorf("stdout = %q, want the line %q", r.stdout, warning)
+		}
+		if strings.Contains(r.output, "lines<<") {
+			t.Errorf("output = %q, want no lines output", r.output)
+		}
+		readRecord(t, outputValue(t, r.output, "record"))
+		if _, err := os.Stat(filepath.Join(recordDir, lines.FileName)); !os.IsNotExist(err) {
+			t.Errorf("line data file stat error = %v, want it not to exist", err)
+		}
+	})
 }

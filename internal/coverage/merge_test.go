@@ -200,3 +200,75 @@ func TestMergeResults(t *testing.T) {
 		}
 	})
 }
+
+func TestMergeKeepsLineFlags(t *testing.T) {
+	parse := func(t *testing.T, profile string) *CoverageResult {
+		t.Helper()
+		result, err := parseGocover([]byte(profile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	lcov := func(t *testing.T) *CoverageResult {
+		t.Helper()
+		result, err := parseLcov([]byte("SF:src/b.ts\nDA:1,1\nend_of_record\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+
+	t.Run("set mode wins", func(t *testing.T) {
+		counted := parse(t, "mode: count\nm/a.go:1.1,2.2 1 3\n")
+		set := parse(t, "mode: set\nm/a.go:1.1,2.2 1 1\n")
+		for name, results := range map[string][]*CoverageResult{
+			"count then set": {counted, set},
+			"set then count": {set, counted},
+			"mixed formats":  {lcov(t), counted, set},
+		} {
+			t.Run(name, func(t *testing.T) {
+				if got := MergeResults(results); !got.GoSetMode {
+					t.Error("GoSetMode = false, want true")
+				}
+			})
+		}
+	})
+
+	t.Run("count mode stays", func(t *testing.T) {
+		counted := parse(t, "mode: count\nm/a.go:1.1,2.2 1 3\n")
+		atomic := parse(t, "mode: atomic\nm/b.go:1.1,2.2 1 3\n")
+		for name, results := range map[string][]*CoverageResult{
+			"go only":       {counted, atomic},
+			"mixed formats": {lcov(t), counted},
+		} {
+			t.Run(name, func(t *testing.T) {
+				if got := MergeResults(results); got.GoSetMode {
+					t.Error("GoSetMode = true, want false")
+				}
+			})
+		}
+	})
+
+	t.Run("no counts wins", func(t *testing.T) {
+		detail := func(noCounts bool) *CoverageResult {
+			return &CoverageResult{FileDetails: map[string]*FileLineDetail{
+				"A.java": {Lines: map[int]int64{1: 2}, NoCounts: noCounts},
+			}}
+		}
+		for name, results := range map[string][]*CoverageResult{
+			"no counts first":  {detail(true), detail(false)},
+			"no counts second": {detail(false), detail(true)},
+			"mixed formats":    {detail(false), detail(true), parse(t, "mode: count\nm/a.go:1.1,2.2 1 3\n")},
+		} {
+			t.Run(name, func(t *testing.T) {
+				if got := MergeResults(results).FileDetails["A.java"]; !got.NoCounts {
+					t.Error("NoCounts = false, want true")
+				}
+			})
+		}
+		if got := MergeResults([]*CoverageResult{detail(false), detail(false)}).FileDetails["A.java"]; got.NoCounts {
+			t.Error("NoCounts = true for two counted reports, want false")
+		}
+	})
+}

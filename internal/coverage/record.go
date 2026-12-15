@@ -90,23 +90,23 @@ func recordPatch(p *patch.Result) *record.Patch {
 	return out
 }
 
-func saveRecord(dir string, rec *record.Record) error {
+func saveRecord(dir string, rec *record.Record) (string, error) {
 	var buf bytes.Buffer
 	if err := rec.Encode(&buf); errors.Is(err, record.ErrTooLarge) {
-		return errRecordTooLarge
+		return "", errRecordTooLarge
 	} else if err != nil {
-		return errRecordInvalid
+		return "", errRecordInvalid
 	}
 	path, err := writeRecordFile(dir, buf.Bytes())
 	if err != nil {
-		return errRecordUnwritable
+		return "", errRecordUnwritable
 	}
 	id := make([]byte, 6)
 	_, _ = rand.Read(id)
 	if WriteOutput("record-id", hex.EncodeToString(id)) != nil || WriteOutput("record", path) != nil {
-		return errRecordUnwritable
+		return "", errRecordUnwritable
 	}
-	return nil
+	return path, nil
 }
 
 func writeRecordFile(dir string, data []byte) (string, error) {
