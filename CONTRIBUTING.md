@@ -35,6 +35,8 @@ When a target fails, Go writes the input to the package's `testdata/fuzz` direct
 - `internal/coverage` holds the parsers (`parse_<format>.go`), threshold logic, the `min-patch` gate, and the summary, annotation, badge, baseline, SARIF, and record output.
 - `internal/patch` parses unified diffs and computes the coverage of the lines they change.
 - `internal/record` defines the run record and its strict decoder.
+- `internal/lines` defines the line data file, the run's coverage line by line, and its strict decoder.
+- `internal/strictjson` holds the strict JSON decoding the record and the line data share: a size cap, valid UTF-8, no unknown fields or trailing data, and errors that never echo the input.
 - `internal/publish` reads the `workflow_run` event, updates the data branch, and renders the pull request comment and job summary.
 - `internal/chart` renders the coverage trend chart as SVG and its text-only alternative.
 - `internal/md` writes text as a Markdown code span that is safe in a table cell.
