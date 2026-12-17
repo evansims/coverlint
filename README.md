@@ -681,7 +681,7 @@ jobs:
 
 The output holds at most 500 results by default, taken in path order, so files that sort later are left out. Pass a number instead of `true` to set another cap, such as `sarif: 200`. The workflow above passes the SARIF between jobs as a job output, and GitHub limits a job's outputs to 1 MB, so a much higher cap can exceed it.
 
-Each result names its file by its path from the repository root, matched the same way as the coverage report's pages, so Go import paths and absolute paths land on the right file. Results for files the repository does not track, such as generated code, are left out.
+Each result names its file by its path from the repository root, so Go import paths and absolute paths land on the right file. The action finds those paths with `git ls-files` when the repository is checked out at the workspace root; otherwise results keep the report's paths and a warning says why. Results for files that match no single tracked file, including files inside Git submodules and generated files, are left out with a notice.
 
 ## Coverage Badges
 
