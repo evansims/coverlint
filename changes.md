@@ -6,6 +6,7 @@ One row per recorded push to `main`, newest first. Change is against the push be
 
 | Date (UTC) | Pull request | Coverage after | Change | Files moved |
 | :--- | :--- | ---: | ---: | :--- |
+| 2026-12-17 05:25 | direct push [`2277ea1`](https://github.com/evansims/coverlint/commit/2277ea197103d1c65d00708f5df1c57287ae35dc) | 98.2% | no change |  |
 | 2026-12-17 05:22 | direct push [`a23819e`](https://github.com/evansims/coverlint/commit/a23819e6fa6cee2a158a24779037060c70f2cbc0) | 98.2% | no change |  |
 | 2026-12-17 05:19 | [#64 feat\(action\): load the stored baseline when min-delta is set](https://github.com/evansims/coverlint/pull/64) | 98.2% | ▲ 0.1 | 1 up: [internal/coverage/config.go](tree/internal/coverage/config.go.md) no change, [internal/coverage/coverage.go](tree/internal/coverage/coverage.go.md) ▲ 0.2 |
 | 2026-12-17 04:46 | direct push [`5b56a51`](https://github.com/evansims/coverlint/commit/5b56a5142a32abfe80b7fd54f3d807304925ca41) | 98.1% | no change |  |
