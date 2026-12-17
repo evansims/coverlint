@@ -3,6 +3,8 @@ package coverage
 import (
 	"encoding/xml"
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 type coberturaCoverage struct {
@@ -30,8 +32,72 @@ type coberturaMethod struct {
 }
 
 type coberturaLine struct {
-	Number int64 `xml:"number,attr"`
-	Hits   int64 `xml:"hits,attr"`
+	Number            int64  `xml:"number,attr"`
+	Hits              int64  `xml:"hits,attr"`
+	ConditionCoverage string `xml:"condition-coverage,attr"`
+}
+
+func coberturaConditions(conditionCoverage string) (covered, total int64, ok bool) {
+	open := strings.LastIndexByte(conditionCoverage, '(')
+	if open < 0 || !strings.HasSuffix(conditionCoverage, ")") {
+		return 0, 0, false
+	}
+	coveredText, totalText, found := strings.Cut(conditionCoverage[open+1:len(conditionCoverage)-1], "/")
+	if !found {
+		return 0, 0, false
+	}
+	covered, err := strconv.ParseInt(coveredText, 10, 64)
+	if err != nil {
+		return 0, 0, false
+	}
+	total, err = strconv.ParseInt(totalText, 10, 64)
+	if err != nil || total <= 0 || covered < 0 || covered > total {
+		return 0, 0, false
+	}
+	return covered, total, true
+}
+
+type coberturaLineKey struct {
+	file string
+	line int
+}
+
+type coberturaBranchSlots struct {
+	perLine    map[coberturaLineKey]int64
+	perFile    map[string]int64
+	inReport   int64
+	overBudget bool
+}
+
+func (s *coberturaBranchSlots) record(detail *FileLineDetail, file string, line coberturaLine) {
+	if s.overBudget {
+		return
+	}
+	covered, total, ok := coberturaConditions(line.ConditionCoverage)
+	if !ok {
+		return
+	}
+	key := coberturaLineKey{file: file, line: int(line.Number)}
+	added := max(0, total-s.perLine[key])
+	budget := min(maxJacocoCounterExpansion-s.perFile[file], maxJacocoReportExpansion-s.inReport)
+	if added > budget {
+		s.overBudget = true
+		return
+	}
+	s.perLine[key] += added
+	s.perFile[file] += added
+	s.inReport += added
+	prefix := strconv.Itoa(key.line) + ":"
+	for i := int64(0); i < total; i++ {
+		var hit int64
+		if i < covered {
+			hit = 1
+		}
+		slot := prefix + strconv.FormatInt(i, 10)
+		if prev, exists := detail.Branches[slot]; !exists || hit > prev {
+			detail.Branches[slot] = hit
+		}
+	}
 }
 
 func parseCobertura(data []byte) (*CoverageResult, error) {
@@ -57,6 +123,10 @@ func parseCobertura(data []byte) (*CoverageResult, error) {
 	}
 
 	fileDetails := map[string]*FileLineDetail{}
+	slots := &coberturaBranchSlots{
+		perLine: map[coberturaLineKey]int64{},
+		perFile: map[string]int64{},
+	}
 
 	for _, pkg := range cov.Packages {
 		for _, cls := range pkg.Classes {
@@ -76,6 +146,7 @@ func parseCobertura(data []byte) (*CoverageResult, error) {
 				if line.Hits > detail.Lines[lineNum] {
 					detail.Lines[lineNum] = line.Hits
 				}
+				slots.record(detail, cls.Filename, line)
 			}
 
 			// Track methods and their lines
@@ -86,6 +157,7 @@ func parseCobertura(data []byte) (*CoverageResult, error) {
 					if line.Hits > detail.Lines[lineNum] {
 						detail.Lines[lineNum] = line.Hits
 					}
+					slots.record(detail, cls.Filename, line)
 					if line.Hits > 0 {
 						methodHit = true
 					}
@@ -98,6 +170,12 @@ func parseCobertura(data []byte) (*CoverageResult, error) {
 					detail.Functions[funcKey] = 0
 				}
 			}
+		}
+	}
+
+	if slots.overBudget {
+		for _, detail := range fileDetails {
+			detail.Branches = map[string]int64{}
 		}
 	}
 

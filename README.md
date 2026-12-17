@@ -541,7 +541,7 @@ List several formats and paths to check more than one language in one step. The 
     min-coverage: 80
 ```
 
-Thresholds are checked against `Total` only, so a format's own row has no status, and its entry in the `results` output always has `passed: true`. The two lists are not paired by position: each file is tried against the listed formats in order. A format listed twice counts once. A metric that a report gives only as totals, such as Cobertura's branch counts or an LCOV file without `DA` lines, cannot be merged line by line, so the totals of each report are added.
+Thresholds are checked against `Total` only, so a format's own row has no status, and its entry in the `results` output always has `passed: true`. The two lists are not paired by position: each file is tried against the listed formats in order. A format listed twice counts once. A metric that a report gives only as totals, such as an LCOV file without `DA` lines, cannot be merged line by line, so the totals of each report are added. Cobertura and JaCoCo give each line's branches as a count, so a merged line has the most branches any one report covered.
 
 ## Auto-Detection and Discovery
 

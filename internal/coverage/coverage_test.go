@@ -368,6 +368,53 @@ func TestRunMergesCoberturaBranchTotals(t *testing.T) {
 	}
 }
 
+func TestRunMergesCoberturaBranchesByCondition(t *testing.T) {
+	report := func(covered int) string {
+		return fmt.Sprintf(`<?xml version="1.0"?><coverage lines-covered="1" lines-valid="1" branches-covered="%[1]d" branches-valid="2"><packages><package><classes><class filename="foo.go"><lines><line number="5" hits="3" branch="true" condition-coverage="%[2]d%% (%[1]d/2)"/></lines></class></classes></package></packages></coverage>`, covered, covered*50)
+	}
+	tests := []struct {
+		name       string
+		a, b       string
+		wantPass   bool
+		wantBranch string
+	}{
+		{name: "1 of 2 and 2 of 2", a: report(1), b: report(2), wantPass: true, wantBranch: `"branch":100`},
+		{name: "the same report twice", a: report(1), b: report(1), wantPass: false, wantBranch: `"branch":50`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			outputFile, _ := setupGitHubEnv(t)
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(tt.a), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "b.xml"), []byte(tt.b), 0644); err != nil {
+				t.Fatal(err)
+			}
+			setInputEnv(t, map[string]string{
+				"INPUT_PATH":              "a.xml, b.xml",
+				"INPUT_FORMAT":            "cobertura",
+				"INPUT_WORKING-DIRECTORY": dir,
+				"INPUT_FAIL-ON-ERROR":     "true",
+				"INPUT_MIN-BRANCH":        "99",
+			})
+			captureStdout(t)
+
+			err := Run()
+			if tt.wantPass && err != nil {
+				t.Fatalf("Run() returned error: %v", err)
+			}
+			if !tt.wantPass && err == nil {
+				t.Fatal("Run() passed, want it to fail min-branch: 99")
+			}
+			output, _ := os.ReadFile(outputFile)
+			if results := outputValue(t, string(output), "results"); !strings.Contains(results, tt.wantBranch+",") && !strings.Contains(results, tt.wantBranch+"}") {
+				t.Errorf("results output should carry %s, got %s", tt.wantBranch, results)
+			}
+		})
+	}
+}
+
 func TestRunMergesJacocoBranchesAndMethodsBySlot(t *testing.T) {
 	report := func(mb, cb, methodsMissed, methodsCovered int) string {
 		return fmt.Sprintf(`<report name="r"><package name="com/example"><sourcefile name="Foo.java"><line nr="12" mi="0" ci="3" mb="%[1]d" cb="%[2]d"/><counter type="LINE" missed="0" covered="1"/><counter type="BRANCH" missed="%[1]d" covered="%[2]d"/><counter type="METHOD" missed="%[3]d" covered="%[4]d"/></sourcefile></package><counter type="LINE" missed="0" covered="1"/><counter type="BRANCH" missed="%[1]d" covered="%[2]d"/><counter type="METHOD" missed="%[3]d" covered="%[4]d"/></report>`, mb, cb, methodsMissed, methodsCovered)

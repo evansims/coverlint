@@ -1,6 +1,7 @@
 package coverage
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -196,4 +197,165 @@ func TestParseCoberturaMultipleClassesSameFile(t *testing.T) {
 	if detail.Lines[2] != 5 {
 		t.Errorf("line 2 count = %d, want 5 (max of both classes)", detail.Lines[2])
 	}
+}
+
+func coberturaBranchReport(classes ...string) []byte {
+	return []byte(`<?xml version="1.0"?><coverage lines-valid="1" lines-covered="1" branches-valid="2" branches-covered="1"><packages><package><classes>` + strings.Join(classes, "") + `</classes></package></packages></coverage>`)
+}
+
+func coberturaBranchLine(number int, conditionCoverage string) string {
+	return fmt.Sprintf(`<line number="%d" hits="3" branch="true" condition-coverage="%s"/>`, number, conditionCoverage)
+}
+
+func coberturaBranchClass(filename string, methodLines, classLines string) string {
+	return fmt.Sprintf(`<class filename="%s"><methods><method name="run"><lines>%s</lines></method></methods><lines>%s</lines></class>`, filename, methodLines, classLines)
+}
+
+func branchHits(branches map[string]int64) (hit, total int) {
+	for _, count := range branches {
+		total++
+		if count > 0 {
+			hit++
+		}
+	}
+	return hit, total
+}
+
+func TestParseCoberturaConditionCoverage(t *testing.T) {
+	line := coberturaBranchLine(5, "50% (1/2)")
+	tests := []struct {
+		name  string
+		class string
+	}{
+		{name: "class line", class: coberturaBranchClass("foo.go", "", line)},
+		{name: "same line under a method and the class", class: coberturaBranchClass("foo.go", line, line)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := parseCobertura(coberturaBranchReport(tt.class))
+			if err != nil {
+				t.Fatal(err)
+			}
+			detail := result.FileDetails["foo.go"]
+			if detail == nil {
+				t.Fatal("expected detail for foo.go")
+			}
+			if hit, total := branchHits(detail.Branches); hit != 1 || total != 2 {
+				t.Errorf("branches = %d of %d, want 1 of 2: %v", hit, total, detail.Branches)
+			}
+			for key := range detail.Branches {
+				if !strings.HasPrefix(key, "5:") {
+					t.Errorf("branch key %q is not a slot of line 5", key)
+				}
+			}
+			assertMetric(t, "branch", result.Branch, &Metric{Hit: 1, Total: 2})
+		})
+	}
+}
+
+func TestParseCoberturaBranchFromRootAttributes(t *testing.T) {
+	result, err := parseCobertura(coberturaBranchReport(coberturaBranchClass("foo.go", "", coberturaBranchLine(5, "100% (4/4)"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMetric(t, "branch", result.Branch, &Metric{Hit: 1, Total: 2})
+}
+
+func TestParseCoberturaIgnoresMalformedConditionCoverage(t *testing.T) {
+	for _, value := range []string{"abc", "50%", "(3/2)", "(1/0)", "(-1/2)", "(1/-2)", "(1/)", "(/2)", "(2)", "50% (1/2", ""} {
+		t.Run(value, func(t *testing.T) {
+			class := coberturaBranchClass("foo.go", "", coberturaBranchLine(5, value)+coberturaBranchLine(6, "50% (1/2)"))
+			result, err := parseCobertura(coberturaBranchReport(class))
+			if err != nil {
+				t.Fatalf("parseCobertura() error = %v, want the line ignored", err)
+			}
+			detail := result.FileDetails["foo.go"]
+			if hit, total := branchHits(detail.Branches); hit != 1 || total != 2 {
+				t.Errorf("branches = %d of %d, want line 6's 1 of 2: %v", hit, total, detail.Branches)
+			}
+			for key := range detail.Branches {
+				if !strings.HasPrefix(key, "6:") {
+					t.Errorf("branch key %q is not a slot of line 6", key)
+				}
+			}
+		})
+	}
+}
+
+func TestParseCoberturaConditionCoverageIgnoresBranchAttribute(t *testing.T) {
+	class := coberturaBranchClass("foo.go", "", `<line number="5" hits="3" branch="yes" condition-coverage="50% (1/2)"/>`)
+	result, err := parseCobertura(coberturaBranchReport(class))
+	if err != nil {
+		t.Fatalf("parseCobertura() error = %v, want branch=\"yes\" read as 1.6.0 read it", err)
+	}
+	if hit, total := branchHits(result.FileDetails["foo.go"].Branches); hit != 1 || total != 2 {
+		t.Errorf("branches = %d of %d, want 1 of 2", hit, total)
+	}
+}
+
+func TestParseCoberturaBranchBudgetPerFile(t *testing.T) {
+	tests := []struct {
+		name      string
+		class     string
+		wantSlots int
+	}{
+		{
+			name:      "one line at the budget",
+			class:     coberturaBranchClass("foo.go", "", coberturaBranchLine(5, fmt.Sprintf("0%% (1/%d)", maxJacocoCounterExpansion))),
+			wantSlots: maxJacocoCounterExpansion,
+		},
+		{
+			name:  "one line past the budget",
+			class: coberturaBranchClass("foo.go", "", coberturaBranchLine(5, "0% (1/100000000)")),
+		},
+		{
+			name:  "two lines past the budget together",
+			class: coberturaBranchClass("foo.go", "", coberturaBranchLine(5, fmt.Sprintf("0%% (1/%d)", maxJacocoCounterExpansion/2+1))+coberturaBranchLine(6, fmt.Sprintf("0%% (1/%d)", maxJacocoCounterExpansion/2))),
+		},
+		{
+			name:      "a line repeated counts once",
+			class:     coberturaBranchClass("foo.go", coberturaBranchLine(5, fmt.Sprintf("0%% (1/%d)", maxJacocoCounterExpansion)), coberturaBranchLine(5, fmt.Sprintf("0%% (1/%d)", maxJacocoCounterExpansion))),
+			wantSlots: maxJacocoCounterExpansion,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			other := coberturaBranchClass("bar.go", "", coberturaBranchLine(1, "50% (1/2)"))
+			result, err := parseCobertura(coberturaBranchReport(tt.class, other))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var slots int
+			for _, detail := range result.FileDetails {
+				slots += len(detail.Branches)
+			}
+			want := tt.wantSlots
+			if want > 0 {
+				want += 2
+			}
+			if slots != want {
+				t.Errorf("report holds %d branch slots, want %d", slots, want)
+			}
+			assertMetric(t, "branch", result.Branch, &Metric{Hit: 1, Total: 2})
+		})
+	}
+}
+
+func TestParseCoberturaBranchBudgetPerReport(t *testing.T) {
+	perFile := maxJacocoReportExpansion / maxJacocoCounterExpansion
+	line := coberturaBranchLine(5, fmt.Sprintf("0%% (1/%d)", maxJacocoCounterExpansion))
+	classes := make([]string, perFile+1)
+	for i := range classes {
+		classes[i] = coberturaBranchClass(fmt.Sprintf("f%d.go", i), "", line)
+	}
+	result, err := parseCobertura(coberturaBranchReport(classes...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, detail := range result.FileDetails {
+		if len(detail.Branches) != 0 {
+			t.Fatalf("file %q holds %d branch slots in a report past its budget, want none", path, len(detail.Branches))
+		}
+	}
+	assertMetric(t, "branch", result.Branch, &Metric{Hit: 1, Total: 2})
 }
