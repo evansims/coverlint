@@ -6,6 +6,7 @@ One row per recorded push to `main`, newest first. Change is against the push be
 
 | Date (UTC) | Pull request | Coverage after | Change | Files moved |
 | :--- | :--- | ---: | ---: | :--- |
+| 2026-12-17 04:33 | direct push [`b58f9e1`](https://github.com/evansims/coverlint/commit/b58f9e18de255df961b5cbd32b834e13bce609a2) | 98.2% | no change |  |
 | 2026-12-17 04:30 | direct push [`4612cb8`](https://github.com/evansims/coverlint/commit/4612cb8f7a3e193e850a2a479e2119087db0813e) | 98.2% | no change |  |
 | 2026-12-17 04:29 | [#61 fix: merge overlapping JaCoCo and Cobertura branches](https://github.com/evansims/coverlint/pull/61) | 98.2% | ▲ 0.1 | [internal/coverage/parse\_cobertura.go](tree/internal/coverage/parse_cobertura.go.md) no change, [internal/coverage/parse\_jacoco.go](tree/internal/coverage/parse_jacoco.go.md) no change |
 | 2026-12-15 21:34 | direct push [`b7c44db`](https://github.com/evansims/coverlint/commit/b7c44db524834942bbb8e747988143e588844b67) | 98.1% | no change |  |
