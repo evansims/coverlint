@@ -5,3 +5,4 @@
 {"sha":"5c879b695aa3d4f212b4ea887678436596c90e89","at":"2026-12-15T21:31:41Z","score":[98.13391877058177,98.13391877058177],"files":[]}
 {"sha":"b7c44db524834942bbb8e747988143e588844b67","at":"2026-12-15T21:34:37Z","score":[98.13391877058177,98.13391877058177],"files":[]}
 {"sha":"3b69b1e7729546ff2a3020c0e293f885e8094a13","at":"2026-12-17T04:29:51Z","pr":{"number":61,"title":"fix: merge overlapping JaCoCo and Cobertura branches"},"score":[98.13391877058177,98.15016322089227],"files":[{"path":"internal/coverage/parse_cobertura.go","was":[62,62],"now":[103,103]},{"path":"internal/coverage/parse_jacoco.go","was":[82,82],"now":[81,81]}]}
+{"sha":"4612cb8f7a3e193e850a2a479e2119087db0813e","at":"2026-12-17T04:30:38Z","score":[98.15016322089227,98.15016322089227],"files":[]}
