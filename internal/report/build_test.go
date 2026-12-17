@@ -20,6 +20,7 @@ import (
 	"github.com/evansims/coverlint/internal/chart"
 	"github.com/evansims/coverlint/internal/lines"
 	"github.com/evansims/coverlint/internal/record"
+	"github.com/evansims/coverlint/internal/repopath"
 	"github.com/evansims/coverlint/internal/source"
 )
 
@@ -800,7 +801,7 @@ func TestBuildModules(t *testing.T) {
 		"big/y.go":    "package big\n",
 		"big2/go.mod": "module example.com/big2\n//" + strings.Repeat("y", 1<<20),
 	}, score: 50}
-	for i := range maxModules + 1 {
+	for i := range repopath.MaxModules + 1 {
 		w.tree[fmt.Sprintf("a/m%03d/go.mod", i)] = fmt.Sprintf("module example.com/a%d\n", i)
 	}
 	for _, p := range []string{"example.com/root/main.go", "example.com/sub/x.go", "example.com/big/y.go"} {
@@ -811,7 +812,7 @@ func TestBuildModules(t *testing.T) {
 	sink := newSink()
 	res := mustBuild(t, in, sink)
 	modules := src.calls[0]
-	if len(modules) != maxModules-2 || modules[0] != oidOf(w.tree["go.mod"]) || modules[1] != oidOf(w.tree["sub/go.mod"]) {
+	if len(modules) != repopath.MaxModules-2 || modules[0] != oidOf(w.tree["go.mod"]) || modules[1] != oidOf(w.tree["sub/go.mod"]) {
 		t.Errorf("go.mod read call has %d objects, starting %q", len(modules), modules[:2])
 	}
 	for _, p := range []string{"big/go.mod", "big2/go.mod", "a/m496/go.mod", "a/m500/go.mod"} {
