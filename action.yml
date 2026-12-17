@@ -152,9 +152,9 @@ runs:
         here=$(cd "$workspace" && pwd -P) || exit 0
         [[ "$root" == "$here" ]] || exit 0
         temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
-        dir="$(mktemp -d "${temp_root//\\//}/coverlint-tree.XXXXXX")"
+        dir="$(mktemp -d "${temp_root//\\//}/coverlint-tree.XXXXXX")" || exit 0
         git -C "$workspace" ls-files -z > "${dir}/tree.partial" || exit 0
-        mv "${dir}/tree.partial" "${dir}/tree"
+        mv "${dir}/tree.partial" "${dir}/tree" || exit 0
         echo "path=${dir}/tree" >> "$GITHUB_OUTPUT"
 
     - name: Run coverage check
