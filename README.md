@@ -89,12 +89,12 @@ Set `record: true` on the Coverlint step and add the publish action in a second 
 | `suggestions`       | Show the 5 files with the most uncovered lines in the job summary (default: `true`)                    |
 | `annotations`       | Annotation output: `true` (default), `false`, or a max count                                           |
 | `baseline`          | JSON from an earlier run's `baseline` output, compared instead of the stored baseline. Used only when `min-delta` is set |
-| `min-delta`         | Lowest allowed change in score against the [stored baseline](https://github.com/evansims/coverlint/blob/main/docs/baselines.md), from -100 to 100 (`0` = no drop, `-2` = a drop of up to 2 points). Skipped with a warning when it cannot be loaded |
+| `min-delta`         | Lowest allowed change in score against the [stored baseline](https://github.com/evansims/coverlint/blob/main/docs/baselines.md), from -100 to 100 (`0` = no drop, `-2` = a drop of up to 2 points). Skipped with a warning when the baseline cannot be loaded |
 | `baseline-branch`   | Branch to load the stored baseline from. Match the publish action's `branch` (default: `coverlint`)    |
 | `min-patch`         | Minimum percentage (0-100) of [changed lines](https://github.com/evansims/coverlint/blob/main/docs/thresholds.md#changed-lines) covered by tests. Checked on `pull_request` events only |
 | `sarif`             | SARIF output: `true` (default max 500 results), `false`, or a number (default: `false`)                |
 | `record`            | Upload a record of this run as a workflow artifact for the [publish action](https://github.com/evansims/coverlint/blob/main/docs/insights.md) (default: `false`) |
-| `token`             | Token used to fetch the pull request diff when `min-patch` is set or `record` is `true`, and the stored baseline when `min-delta` is set. See [Permissions](https://github.com/evansims/coverlint/blob/main/docs/thresholds.md#permissions) for the permissions it needs (default: `${{ github.token }}`) |
+| `token`             | Token used to fetch the pull request diff when `min-patch` is set or `record` is `true`, and the stored baseline when `min-delta` is set and `baseline` is empty. See [Permissions](https://github.com/evansims/coverlint/blob/main/docs/thresholds.md#permissions) for the permissions it needs (default: `${{ github.token }}`) |
 
 ## Documentation
 
