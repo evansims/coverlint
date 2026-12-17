@@ -32,7 +32,7 @@ func sarifRepoPaths(inp *Input, combined *CoverageResult) (func(string) (string,
 	for i, p := range reportPaths {
 		entries[i] = repopath.Entry{ReportPath: p, Kind: kinds[p]}
 	}
-	mapped := repopath.MapPaths(entries, lineDataDir(inp.WorkDir), tree, treeModules(tree))
+	mapped := repopath.MapPathsShared(entries, lineDataDir(inp.WorkDir), tree, treeModules(tree))
 	byReport := make(map[string]string, len(reportPaths))
 	for i, p := range reportPaths {
 		if mapped[i] != "" {

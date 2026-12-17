@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -1506,7 +1507,7 @@ func writeTestFiles(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-func sarifOutputURIs(t *testing.T, outputFile string) []string {
+func sarifOutput(t *testing.T, outputFile string) SARIFDocument {
 	t.Helper()
 	output, err := os.ReadFile(outputFile)
 	if err != nil {
@@ -1516,7 +1517,12 @@ func sarifOutputURIs(t *testing.T, outputFile string) []string {
 	if err := json.Unmarshal([]byte(outputValue(t, string(output), "sarif")), &doc); err != nil {
 		t.Fatalf("unmarshal sarif output: %v", err)
 	}
-	return sarifURIs(doc)
+	return doc
+}
+
+func sarifOutputURIs(t *testing.T, outputFile string) []string {
+	t.Helper()
+	return sarifURIs(sarifOutput(t, outputFile))
 }
 
 const (
@@ -1624,6 +1630,41 @@ func TestRunSARIFMapsPathsUnderTheWorkingDirectory(t *testing.T) {
 
 	if got, want := fmt.Sprint(sarifOutputURIs(t, outputFile)), "[svc/src/a.ts]"; got != want {
 		t.Errorf("uris = %s, want %s", got, want)
+	}
+	if strings.Contains(out.String(), sarifLeftOut) || strings.Contains(out.String(), sarifTreeWarning) {
+		t.Errorf("stdout has a SARIF path annotation:\n%s", out)
+	}
+}
+
+func TestRunSARIFKeepsFilesThatMergedReportsNameTwoWays(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+	out := captureStdout(t)
+	dir := t.TempDir()
+	writeTestFiles(t, dir, map[string]string{
+		"a.info": "SF:src/a.ts\nDA:1,0\nDA:2,1\nend_of_record\n",
+		"b.info": "SF:" + filepath.Join(dir, "src", "a.ts") + "\nDA:1,0\nDA:2,1\nend_of_record\nSF:./src/b.ts\nDA:1,0\nend_of_record\n",
+		"c.info": "SF:src/b.ts\nDA:1,0\nDA:2,0\nend_of_record\n",
+		"tree":   "src/a.ts\x00src/b.ts\x00",
+	})
+	t.Chdir(dir)
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":     "a.info,b.info,c.info",
+		"INPUT_FORMAT":   "lcov",
+		"INPUT_SARIF":    "true",
+		"COVERLINT_TREE": filepath.Join(dir, "tree"),
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	want := []string{
+		"coverage/uncovered-line src/a.ts:1",
+		"coverage/uncovered-line src/b.ts:1",
+		"coverage/uncovered-line src/b.ts:2",
+	}
+	if got := sarifPlaces(sarifOutput(t, outputFile)); !slices.Equal(got, want) {
+		t.Errorf("results = %q, want %q", got, want)
 	}
 	if strings.Contains(out.String(), sarifLeftOut) || strings.Contains(out.String(), sarifTreeWarning) {
 		t.Errorf("stdout has a SARIF path annotation:\n%s", out)
