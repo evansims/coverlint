@@ -155,5 +155,52 @@ assert "a rollback is not refused on a feature branch" lacks "$out$err" "release
 run "$clone" --digests
 assert "--digests is not refused on a feature branch" lacks "$out$err" "releases are cut from main"
 
+mkdir "$work/release-bin"
+cat > "$work/release-bin/gh" << 'EOF'
+#!/bin/sh
+case "$1 $2" in
+  "run list") echo 42 ;;
+  "repo view") echo evansims/coverlint ;;
+  "api repos/actions/checkout/git/ref/tags/v6") echo '{"object":{"sha":"fedcba9876543210fedcba9876543210fedcba98","type":"commit"}}' ;;
+esac
+exit 0
+EOF
+cat > "$work/release-bin/go" << 'EOF'
+#!/bin/sh
+out=
+while [ $# -gt 0 ]; do
+  [ "$1" = -o ] && out=$2
+  shift
+done
+[ -n "$out" ] && echo "$GOOS/$GOARCH" > "$out"
+exit 0
+EOF
+chmod +x "$work/release-bin/gh" "$work/release-bin/go"
+
+old_sha=0123456789abcdef0123456789abcdef01234567
+checkout_sha=fedcba9876543210fedcba9876543210fedcba98
+clone=$(sandbox "$with_entries")
+mkdir "$clone/docs"
+printf -- '- uses: evansims/coverlint@%s # v1.0.0\n- uses: actions/checkout@%s # v6\n' "$old_sha" "$old_sha" > "$clone/README.md"
+printf -- '- uses: evansims/coverlint@%s # v1.0.0\n- uses: evansims/coverlint/publish@%s # v1.0.0\n' "$old_sha" "$old_sha" > "$clone/docs/security.md"
+printf -- '- uses: actions/checkout@%s # v6\n' "$old_sha" > "$clone/docs/code-scanning.md"
+git -C "$clone" add -A
+git -C "$clone" commit -q -m "Add pinned examples"
+git -C "$clone" push -q origin main
+rc=0
+(cd "$clone" && PATH="$work/release-bin:$PATH" "$BASH" ./release.sh 99.0.0) <<< y > "$work/stdout" 2> "$work/stderr" || rc=$?
+out=$(cat "$work/stdout")
+released=$(git -C "$clone" rev-parse v99.0.0 2> /dev/null || true)
+published() {
+  git --git-dir="$clone/../origin.git" show "main:$1" 2> /dev/null
+}
+assert "a completed release exits 0" [ "$rc" = 0 ]
+assert "a completed release pins the README to the release commit" contains "$(published README.md)" "uses: evansims/coverlint@${released} # v99.0.0"
+assert "a completed release pins the action in a docs page to the release commit" contains "$(published docs/security.md)" "uses: evansims/coverlint@${released} # v99.0.0"
+assert "a completed release pins the publish action in a docs page to the release commit" contains "$(published docs/security.md)" "uses: evansims/coverlint/publish@${released} # v99.0.0"
+assert "a completed release pins a third-party action in the README to its tag's commit" contains "$(published README.md)" "uses: actions/checkout@${checkout_sha} # v6"
+assert "a completed release pins a third-party action in a docs page to its tag's commit" contains "$(published docs/code-scanning.md)" "uses: actions/checkout@${checkout_sha} # v6"
+assert "a completed release leaves a clean tree" [ -z "$(git -C "$clone" status --porcelain)" ]
+
 echo "${passed} passed, ${failed} failed"
 [[ $failed -eq 0 ]]
