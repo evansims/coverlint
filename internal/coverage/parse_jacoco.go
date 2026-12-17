@@ -56,6 +56,16 @@ func jacocoExpansionFits(covered, missed, budget int64) bool {
 	return covered <= budget && missed <= budget-covered
 }
 
+func expandJacocoSlots(slots map[string]int64, prefix string, covered, missed int64) {
+	for i := int64(0); i < covered+missed; i++ {
+		var hit int64
+		if i < covered {
+			hit = 1
+		}
+		slots[prefix+strconv.FormatInt(i, 10)] = hit
+	}
+}
+
 func parseJacoco(data []byte) (*CoverageResult, error) {
 	if err := rejectXMLEntities(data); err != nil {
 		return nil, err
@@ -138,12 +148,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 					} else {
 						expandedBranches += line.Mb + line.Cb
 						reportExpanded += line.Mb + line.Cb
-						for i := int64(0); i < line.Cb; i++ {
-							detail.Branches[strconv.Itoa(line.Nr)+":"+strconv.FormatInt(i, 10)] = 1
-						}
-						for i := int64(0); i < line.Mb; i++ {
-							detail.Branches[strconv.Itoa(line.Nr)+":missed:"+strconv.FormatInt(i, 10)] = 0
-						}
+						expandJacocoSlots(detail.Branches, strconv.Itoa(line.Nr)+":", line.Cb, line.Mb)
 					}
 				}
 			}
@@ -165,12 +170,7 @@ func parseJacoco(data []byte) (*CoverageResult, error) {
 						}
 					} else {
 						reportExpanded += c.Covered + c.Missed
-						for i := int64(0); i < c.Covered; i++ {
-							detail.Functions[filePath+":method:"+strconv.FormatInt(i, 10)] = 1
-						}
-						for i := int64(0); i < c.Missed; i++ {
-							detail.Functions[filePath+":method:missed:"+strconv.FormatInt(i, 10)] = 0
-						}
+						expandJacocoSlots(detail.Functions, filePath+":method:", c.Covered, c.Missed)
 					}
 				}
 			}
