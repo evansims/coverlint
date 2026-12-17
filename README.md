@@ -69,7 +69,7 @@ Set `record: true` on the Coverlint step and add the publish action in a second 
 - **[Pull request comment](https://github.com/evansims/coverlint/blob/main/docs/insights.md#the-pull-request-comment).** Each pull request gets one comment, edited by later runs, with its score against the base branch. A pull request that fails a check, lowers the score, or leaves changed lines uncovered also gets a trend chart and the uncovered lines.
 - **[Coverage report](https://github.com/evansims/coverlint/blob/main/docs/insights.md#the-coverage-report).** With `report: true`, each push to the default branch updates Markdown pages on the data branch that show each file's source marked by coverage. The report copies each measured source file to the data branch.
 - **[Badges](https://github.com/evansims/coverlint/blob/main/docs/badges.md).** The data branch holds a badge for the default branch and for each recorded branch: `![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)`.
-- **[Baselines](https://github.com/evansims/coverlint/blob/main/docs/baselines.md).** Load the baseline the publish action stores into the `baseline` input, and `min-delta` sets how far a pull request's score may drop below it.
+- **[Baselines](https://github.com/evansims/coverlint/blob/main/docs/baselines.md).** `min-delta` sets how far a pull request's score may drop below the baseline the publish action stores.
 
 ## Inputs
 
@@ -88,12 +88,13 @@ Set `record: true` on the Coverlint step and add the publish action in a second 
 | `fail-on-error`     | Fail the action when thresholds are not met (default: `true`)                                          |
 | `suggestions`       | Show the 5 files with the most uncovered lines in the job summary (default: `true`)                    |
 | `annotations`       | Annotation output: `true` (default), `false`, or a max count                                           |
-| `baseline`          | JSON from an earlier run's `baseline` output. Compared only when `min-delta` is set                    |
-| `min-delta`         | Lowest allowed change in score, from -100 to 100 (`0` = no drop, `-2` = a drop of up to 2 points). Skipped with a warning without `baseline` |
+| `baseline`          | JSON from an earlier run's `baseline` output, compared instead of the stored baseline. Used only when `min-delta` is set |
+| `min-delta`         | Lowest allowed change in score against the [stored baseline](https://github.com/evansims/coverlint/blob/main/docs/baselines.md), from -100 to 100 (`0` = no drop, `-2` = a drop of up to 2 points). Skipped with a warning when it cannot be loaded |
+| `baseline-branch`   | Branch to load the stored baseline from. Match the publish action's `branch` (default: `coverlint`)    |
 | `min-patch`         | Minimum percentage (0-100) of [changed lines](https://github.com/evansims/coverlint/blob/main/docs/thresholds.md#changed-lines) covered by tests. Checked on `pull_request` events only |
 | `sarif`             | SARIF output: `true` (default max 500 results), `false`, or a number (default: `false`)                |
 | `record`            | Upload a record of this run as a workflow artifact for the [publish action](https://github.com/evansims/coverlint/blob/main/docs/insights.md) (default: `false`) |
-| `token`             | Token used to fetch the pull request diff when `min-patch` is set or `record` is `true`. See [Permissions](https://github.com/evansims/coverlint/blob/main/docs/thresholds.md#permissions) for the permissions it needs (default: `${{ github.token }}`) |
+| `token`             | Token used to fetch the pull request diff when `min-patch` is set or `record` is `true`, and the stored baseline when `min-delta` is set. See [Permissions](https://github.com/evansims/coverlint/blob/main/docs/thresholds.md#permissions) for the permissions it needs (default: `${{ github.token }}`) |
 
 ## Documentation
 

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- With `min-delta` set and `baseline` empty, the coverage step reads `coverage-baseline.json` from the data branch itself, with the `token` input. The comparison now works in private repositories, where the `curl` load step from the docs got a 404 and was skipped. Remove that step: a baseline it passes is still compared instead, and in public repositories it could be up to 5 minutes old. When the data branch holds no baseline yet or it cannot be read, the step skips the comparison with a warning that says which.
+- The `baseline-branch` input names the branch to load the baseline from, `coverlint` by default. Set it to the publish action's `branch` if you changed that.
+
 ## [1.7.0] - 2026-12-16
 
 ### Changed
