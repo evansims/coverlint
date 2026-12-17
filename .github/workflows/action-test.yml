@@ -73,6 +73,25 @@ jobs:
           format: gocover
           sarif: true
 
+      - name: Delta against the stored baseline
+        id: delta
+        uses: ./
+        with:
+          path: testdata/lcov/basic.info
+          format: lcov
+          min-delta: 100
+          fail-on-error: false
+
+      - name: Delta without a stored baseline
+        id: delta-missing
+        uses: ./
+        with:
+          path: testdata/lcov/basic.info
+          format: lcov
+          min-delta: 100
+          baseline-branch: coverlint-does-not-exist
+          fail-on-error: false
+
       - name: Changed lines below the minimum
         id: patch
         continue-on-error: true
@@ -119,6 +138,8 @@ jobs:
           PATCH_OUTCOME: ${{ steps.patch.outcome }}
           PATCH_RESULT: ${{ steps.patch.outputs.patch }}
           SARIF_RESULT: ${{ steps.sarif.outputs.sarif }}
+          DELTA_PASSED: ${{ steps.delta.outputs.passed }}
+          DELTA_MISSING_PASSED: ${{ steps.delta-missing.outputs.passed }}
           LEG_MIN_COVERAGE: ${{ strategy.job-index }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
@@ -127,6 +148,8 @@ jobs:
           [[ "$MET_BADGE" == *"<svg"* ]] || fail "badge-svg output is not an SVG"
           [[ "$MISSED_OUTCOME" == "failure" ]] || fail "expected a failed step when thresholds are missed, got '${MISSED_OUTCOME}'"
           [[ "$TOLERATED_PASSED" == "false" ]] || fail "expected passed=false with fail-on-error=false, got '${TOLERATED_PASSED}'"
+          [[ "$DELTA_PASSED" == "false" ]] || fail "expected passed=false when min-delta 100 is compared against the stored baseline, got '${DELTA_PASSED}'"
+          [[ "$DELTA_MISSING_PASSED" == "true" ]] || fail "expected passed=true when baseline-branch holds no stored baseline, got '${DELTA_MISSING_PASSED}'"
           [[ "$PATCH_OUTCOME" == "failure" ]] || fail "expected a failed step when changed lines are below the minimum, got '${PATCH_OUTCOME}'"
           jq -e '.covered == 3 and .total == 4' <<<"$PATCH_RESULT" >/dev/null || fail "patch output does not report 3 of 4 changed lines: ${PATCH_RESULT}"
           sarif_uris=$(jq -c '[.runs[].results[].locations[].physicalLocation.artifactLocation.uri] | unique' <<<"$SARIF_RESULT") || fail "sarif output is not SARIF JSON: ${SARIF_RESULT}"

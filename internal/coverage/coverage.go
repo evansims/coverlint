@@ -184,22 +184,17 @@ func Run() error {
 	}
 
 	// Baseline comparison (before writing outputs so cr.Passed reflects delta violations)
-	if inp.Baseline != "" {
-		prev, loadErr := LoadBaseline(inp.Baseline)
-		if loadErr != nil {
-			annotator.Emit("warning", fmt.Sprintf("failed to load baseline: %v", loadErr))
-		} else {
-			deltaViolations := CompareBaseline(prev, cr.Score, inp.MinDelta)
-			if len(deltaViolations) > 0 {
-				cr.Violations = append(cr.Violations, deltaViolations...)
-				cr.Passed = false
-				for _, v := range deltaViolations {
-					annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
-				}
+	if prev, warning := resolveBaseline(inp); warning != "" {
+		annotator.Emit("warning", warning)
+	} else if prev != nil {
+		deltaViolations := CompareBaseline(prev, cr.Score, inp.MinDelta)
+		if len(deltaViolations) > 0 {
+			cr.Violations = append(cr.Violations, deltaViolations...)
+			cr.Passed = false
+			for _, v := range deltaViolations {
+				annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
 			}
 		}
-	} else if inp.MinDelta != nil {
-		annotator.Emit("warning", "min-delta is set but no baseline was provided, so the delta comparison was skipped")
 	}
 
 	if patchErr != nil {
@@ -301,6 +296,48 @@ func Run() error {
 	}
 
 	return nil
+}
+
+func resolveBaseline(inp *Input) (*BaselineData, string) {
+	source := inp.Baseline
+	switch {
+	case source != "":
+	case inp.BaselinePath != "":
+		data, err := readBaselineFile(inp.BaselinePath)
+		if err != nil {
+			return nil, fmt.Sprintf("failed to load baseline: %v", err)
+		}
+		source = data
+	case inp.MinDelta == nil:
+		return nil, ""
+	default:
+		return nil, noBaselineWarning(inp)
+	}
+	prev, err := LoadBaseline(source)
+	if err != nil {
+		return nil, fmt.Sprintf("failed to load baseline: %v", err)
+	}
+	return prev, ""
+}
+
+func noBaselineWarning(inp *Input) string {
+	switch inp.BaselineStatus {
+	case "missing":
+		return fmt.Sprintf("min-delta is set but branch %s holds no coverage-baseline.json yet, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes.", inp.BaselineBranch)
+	case "error":
+		return fmt.Sprintf("min-delta is set but the stored baseline could not be read from branch %s, so the delta comparison was skipped. The token needs contents: read.", inp.BaselineBranch)
+	}
+	return "min-delta is set but no baseline was provided, so the delta comparison was skipped"
+}
+
+func readBaselineFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxBaselineSize+1))
+	return string(data), err
 }
 
 func violationLevel(failOnError bool) string {
