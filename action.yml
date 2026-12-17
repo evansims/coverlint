@@ -64,6 +64,10 @@ inputs:
     description: 'Minimum allowed score change (can be negative to allow drops, e.g. -2.0)'
     required: false
     default: ''
+  baseline-branch:
+    description: 'Branch to load coverage-baseline.json from when min-delta is set and baseline is empty. Matches the publish action''s branch input.'
+    required: false
+    default: 'coverlint'
   min-patch:
     description: 'Minimum percentage (0-100) of changed lines covered by tests. Checked on pull_request events only.'
     required: false
@@ -72,7 +76,7 @@ inputs:
     required: false
     default: 'false'
   token:
-    description: 'Token used to fetch the pull request diff when min-patch is set or record is true. Needs contents: read, and pull-requests: read when the head commit is checked out.'
+    description: 'Token used to fetch the pull request diff when min-patch is set or record is true, and the stored baseline when min-delta is set. Needs contents: read, and pull-requests: read when the head commit is checked out.'
     required: false
     default: ${{ github.token }}
 
@@ -157,6 +161,25 @@ runs:
         mv "${dir}/tree.partial" "${dir}/tree" || exit 0
         echo "path=${dir}/tree" >> "$GITHUB_OUTPUT"
 
+    - name: Fetch the stored baseline
+      id: baseline
+      if: ${{ inputs.min-delta != '' && inputs.baseline == '' }}
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        BRANCH: ${{ inputs.baseline-branch }}
+      run: |
+        status() { echo "status=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+        temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+        dir="$(mktemp -d "${temp_root//\\//}/coverlint-baseline.XXXXXX")" || status error
+        file="${dir}/coverage-baseline.json"
+        code=$(curl -sS --retry 2 --max-filesize 1048576 --get --data-urlencode "ref=${BRANCH}" -H "Accept: application/vnd.github.raw" -H "Authorization: Bearer ${TOKEN}" -H "X-GitHub-Api-Version: 2022-11-28" -w '%{http_code}' -o "$file" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/contents/coverage-baseline.json") || status error
+        case "$code" in
+          200) echo "path=${file}" >> "$GITHUB_OUTPUT" ;;
+          404) status missing ;;
+          *) status error ;;
+        esac
+
     - name: Run coverage check
       id: run
       shell: bash
@@ -177,11 +200,14 @@ runs:
         INPUT_ANNOTATIONS: ${{ inputs.annotations }}
         INPUT_BASELINE: ${{ inputs.baseline }}
         INPUT_MIN-DELTA: ${{ inputs.min-delta }}
+        INPUT_BASELINE-BRANCH: ${{ inputs.baseline-branch }}
         INPUT_SARIF: ${{ inputs.sarif }}
         INPUT_MIN-PATCH: ${{ inputs.min-patch }}
         INPUT_RECORD: ${{ inputs.record }}
         COVERLINT_DIFF: ${{ steps.diff.outputs.path }}
         COVERLINT_TREE: ${{ steps.tree.outputs.path }}
+        COVERLINT_BASELINE_FILE: ${{ steps.baseline.outputs.path }}
+        COVERLINT_BASELINE_STATUS: ${{ steps.baseline.outputs.status }}
         COVERLINT_TOOL_VERSION: ${{ steps.install.outputs.version }}
       run: '"$COVERLINT_BINARY"'
 

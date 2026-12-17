@@ -42,6 +42,9 @@ type Input struct {
 	Annotations     AnnotationConfig
 	Threshold       Threshold
 	Baseline        string
+	BaselineBranch  string
+	BaselinePath    string
+	BaselineStatus  string
 	MinDelta        *float64
 	SARIFMaxResults int // 0 = disabled, >0 = max SARIF results to emit
 	MinPatch        *float64
@@ -161,6 +164,9 @@ func ParseInputs() (*Input, error) {
 
 	// Parse baseline and min-delta inputs
 	inp.Baseline = getInput("BASELINE", "")
+	inp.BaselineBranch = getInput("BASELINE-BRANCH", "coverlint")
+	inp.BaselinePath = os.Getenv("COVERLINT_BASELINE_FILE")
+	inp.BaselineStatus = os.Getenv("COVERLINT_BASELINE_STATUS")
 
 	minDeltaStr := strings.TrimSpace(os.Getenv("INPUT_MIN-DELTA"))
 	if minDeltaStr != "" {
