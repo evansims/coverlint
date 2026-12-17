@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-16
+
 ### Changed
 
 - SARIF results name each file by its path from the repository root. Go cover profiles and absolute paths gave paths Code Scanning could not place. Existing alerts on the old paths close and reopen on the new ones once. Without the repository's file list, results keep the report's paths and a warning says why. Results for files that match no single file in the repository, including files inside Git submodules, are left out with a notice.
@@ -180,7 +182,8 @@ Versions 1.2.0 to 1.2.3 were never published.
 - Prebuilt binaries cover Linux and macOS on x64 and arm64 and Windows on x64, and the action checks the download against the release's `checksums.txt` before running it.
 - Coverlint reads only reports inside the working directory and up to 50 MB, rejects XML with entity declarations, and sanitizes report text before it reaches annotations, outputs and the job summary.
 
-[unreleased]: https://github.com/evansims/coverlint/compare/v1.6.1...HEAD
+[unreleased]: https://github.com/evansims/coverlint/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/evansims/coverlint/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/evansims/coverlint/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/evansims/coverlint/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/evansims/coverlint/compare/v1.4.3...v1.5.0
