@@ -20,7 +20,7 @@ usage() {
   echo "     (it fails if its binaries differ from the pinned digests)"
   echo "  5. Update the major version tag (e.g., v1) for Actions marketplace"
   echo "  6. Append SHA pinning guidance and publish the release"
-  echo "  7. Update README.md examples with pinned commit SHAs"
+  echo "  7. Update the pinned commit SHAs in README.md and docs/"
   echo "  8. Reset COVERLINT_VERSION and the digests to dev placeholders"
   exit 1
 }
@@ -398,13 +398,19 @@ resolve_tag_sha() {
   echo "$sha"
 }
 
-# Update README.md usage examples with pinned SHA
-echo "Updating README.md with pinned SHA..."
-perl -pi -e "s{uses: evansims/coverlint(/publish)?\@[0-9a-f]{40}(\s+#\s*\S+)?}{uses: evansims/coverlint\$1\@${commit_sha} # ${tag}}g" README.md
+# Update the pinned examples in README.md and docs/ with the release SHA
+pinned_docs=(README.md)
+for doc in docs/*.md; do
+  if [[ -f "$doc" ]]; then
+    pinned_docs+=("$doc")
+  fi
+done
+echo "Updating pinned SHAs in README.md and docs/..."
+perl -pi -e "s{uses: evansims/coverlint(/publish)?\@[0-9a-f]{40}(\s+#\s*\S+)?}{uses: evansims/coverlint\$1\@${commit_sha} # ${tag}}g" "${pinned_docs[@]}"
 
 # Update third-party action SHAs to their latest release commits
 echo "Resolving third-party action SHAs..."
-perl -ne 'print "$1 $2\n" if m{uses:\s+(?!evansims/coverlint)(\S+?)\@\S+\s+#\s*(\S+)}' README.md | sort -u | while IFS=' ' read -r action version_tag; do
+perl -ne 'print "$1 $2\n" if m{uses:\s+(?!evansims/coverlint)(\S+?)\@\S+\s+#\s*(\S+)}' "${pinned_docs[@]}" | sort -u | while IFS=' ' read -r action version_tag; do
   [[ -z "$action" ]] && continue
 
   # Extract the repo (first two path components, e.g. github/codeql-action from github/codeql-action/upload-sarif)
@@ -416,14 +422,14 @@ perl -ne 'print "$1 $2\n" if m{uses:\s+(?!evansims/coverlint)(\S+?)\@\S+\s+#\s*(
   }
 
   echo "  ${action}@${version_tag} → ${action_sha:0:7}"
-  perl -pi -e "s{uses: \Q${action}\E\@\S+(\s+#\s*\S+)?}{uses: ${action}\@${action_sha} # ${version_tag}}g" README.md
+  perl -pi -e "s{uses: \Q${action}\E\@\S+(\s+#\s*\S+)?}{uses: ${action}\@${action_sha} # ${version_tag}}g" "${pinned_docs[@]}"
 done
 
 # Reset COVERLINT_VERSION to dev placeholder for the working branch
 perl -pi -e "s{COVERLINT_VERSION=\"[^\"]*\"}{COVERLINT_VERSION=\"v0.0.0-dev\"}g" scripts/install.sh
 perl -pi -e 's{(COVERLINT_SHA256_[A-Z0-9_]+)="[^"]*"}{$1=""}g' scripts/install.sh
 
-git add README.md scripts/install.sh
+git add "${pinned_docs[@]}" scripts/install.sh
 if ! git diff --cached --quiet; then
   git commit -m "chore(release): post-release ${tag} SHA pins and version reset"
   git push origin "${branch}"
