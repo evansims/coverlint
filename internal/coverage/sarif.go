@@ -104,9 +104,10 @@ type SARIFRegion struct {
 }
 
 // GenerateSARIF creates a SARIF 2.1.0 document from coverage data.
-// It emits one result per uncovered line in fileDetails and one result per uncovered block in blockDetails.
+// It emits one result per uncovered line in fileDetails and one result per uncovered block in blockDetails,
+// named by repoPath when it is set and left out when repoPath does not map the file.
 // Results are sorted by path, then start line, then line results before block results, and then capped at maxResults.
-func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[string]map[string]*BlockEntry, maxResults int, toolVersion string) SARIFDocument {
+func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[string]map[string]*BlockEntry, maxResults int, toolVersion string, repoPath func(reportPath string) (string, bool)) (SARIFDocument, int) {
 	rules := []SARIFRule{
 		{
 			ID:               "coverage/uncovered-line",
@@ -121,12 +122,13 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 	}
 
 	results := []SARIFResult{}
+	uris := &artifactURIs{repoPath: repoPath, seen: map[string]string{}}
 
 	if fileDetails != nil {
-		results = append(results, generateLineResults(fileDetails)...)
+		results = append(results, generateLineResults(fileDetails, uris)...)
 	}
 	if blockDetails != nil {
-		results = append(results, generateBlockResults(blockDetails)...)
+		results = append(results, generateBlockResults(blockDetails, uris)...)
 	}
 
 	sort.SliceStable(results, func(i, j int) bool {
@@ -161,11 +163,40 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 				Results: results,
 			},
 		},
+	}, uris.leftOut
+}
+
+type artifactURIs struct {
+	repoPath func(string) (string, bool)
+	seen     map[string]string
+	leftOut  int
+}
+
+func (a *artifactURIs) uri(reportPath string) (string, bool) {
+	uri, seen := a.seen[reportPath]
+	if !seen {
+		uri = a.resolve(reportPath)
+		a.seen[reportPath] = uri
+		if uri == "" {
+			a.leftOut++
+		}
 	}
+	return uri, uri != ""
+}
+
+func (a *artifactURIs) resolve(reportPath string) string {
+	if a.repoPath == nil {
+		return sanitizeSARIFPath(reportPath)
+	}
+	mapped, ok := a.repoPath(reportPath)
+	if !ok {
+		return ""
+	}
+	return sanitizeSARIFPath(mapped)
 }
 
 // generateLineResults produces SARIF results for uncovered lines from line-based formats.
-func generateLineResults(fileDetails map[string]*FileLineDetail) []SARIFResult {
+func generateLineResults(fileDetails map[string]*FileLineDetail, uris *artifactURIs) []SARIFResult {
 	// Collect all file paths and sort for deterministic order
 	paths := make([]string, 0, len(fileDetails))
 	for p := range fileDetails {
@@ -188,8 +219,14 @@ func generateLineResults(fileDetails map[string]*FileLineDetail) []SARIFResult {
 			}
 		}
 		sort.Ints(uncovered)
+		if len(uncovered) == 0 {
+			continue
+		}
 
-		safeURI := sanitizeSARIFPath(path)
+		safeURI, ok := uris.uri(path)
+		if !ok {
+			continue
+		}
 		for _, line := range uncovered {
 			results = append(results, SARIFResult{
 				RuleID:  "coverage/uncovered-line",
@@ -210,7 +247,7 @@ func generateLineResults(fileDetails map[string]*FileLineDetail) []SARIFResult {
 }
 
 // generateBlockResults produces SARIF results for uncovered blocks from gocover format.
-func generateBlockResults(blockDetails map[string]map[string]*BlockEntry) []SARIFResult {
+func generateBlockResults(blockDetails map[string]map[string]*BlockEntry, uris *artifactURIs) []SARIFResult {
 	// Collect all file paths and sort for deterministic order
 	paths := make([]string, 0, len(blockDetails))
 	for p := range blockDetails {
@@ -262,6 +299,10 @@ func generateBlockResults(blockDetails map[string]map[string]*BlockEntry) []SARI
 
 	results := make([]SARIFResult, 0, len(uncovered))
 	for _, u := range uncovered {
+		uri, ok := uris.uri(u.path)
+		if !ok {
+			continue
+		}
 		region := &SARIFRegion{StartLine: u.startLine}
 		if u.endLine != u.startLine {
 			region.EndLine = u.endLine
@@ -272,7 +313,7 @@ func generateBlockResults(blockDetails map[string]map[string]*BlockEntry) []SARI
 			Locations: []SARIFLocation{
 				{
 					PhysicalLocation: SARIFPhysicalLocation{
-						ArtifactLocation: SARIFArtifactLocation{URI: sanitizeSARIFPath(u.path)},
+						ArtifactLocation: SARIFArtifactLocation{URI: uri},
 						Region:           region,
 					},
 				},

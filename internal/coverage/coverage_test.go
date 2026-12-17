@@ -21,7 +21,7 @@ func setInputEnv(t *testing.T, env map[string]string) {
 		"INPUT_WEIGHT-LINE", "INPUT_WEIGHT-BRANCH", "INPUT_WEIGHT-FUNCTION",
 		"INPUT_SUGGESTIONS", "INPUT_ANNOTATIONS",
 		"INPUT_BASELINE", "INPUT_MIN-DELTA", "INPUT_SARIF",
-		"INPUT_MIN-PATCH", "COVERLINT_DIFF",
+		"INPUT_MIN-PATCH", "COVERLINT_DIFF", "COVERLINT_TREE",
 		"INPUT_RECORD", "COVERLINT_RECORD_DIR", "COVERLINT_TOOL_VERSION",
 	} {
 		t.Setenv(key, "")
@@ -1490,5 +1490,203 @@ func TestRunWritesWorkflowCommandsToStdoutWriter(t *testing.T) {
 
 	if !strings.Contains(buf.String(), "::notice::coverage: ") {
 		t.Errorf("Run() wrote %q to the stdout writer, want a coverage notice", buf.String())
+	}
+}
+
+func writeTestFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		full := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func sarifOutputURIs(t *testing.T, outputFile string) []string {
+	t.Helper()
+	output, err := os.ReadFile(outputFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc SARIFDocument
+	if err := json.Unmarshal([]byte(outputValue(t, string(output), "sarif")), &doc); err != nil {
+		t.Fatalf("unmarshal sarif output: %v", err)
+	}
+	return sarifURIs(doc)
+}
+
+const (
+	sarifTreeWarning = "::warning::SARIF uses the paths in the coverage report, because the repository's file list could not be read\n"
+	sarifLeftOut     = "SARIF left out"
+)
+
+func TestRunSARIFNamesRepositoryPaths(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		profile string
+		notice  string
+	}{
+		{
+			name:    "one file left out",
+			profile: "mode: set\ngithub.com/acme/app/internal/x/x.go:3.10,5.2 1 0\ngithub.com/acme/app/gen/y.go:3.10,5.2 1 0\n",
+			notice:  "::notice::SARIF left out 1 file that is not in the repository\n",
+		},
+		{
+			name:    "two files left out",
+			profile: "mode: set\ngithub.com/acme/app/internal/x/x.go:3.10,5.2 1 0\ngithub.com/acme/app/gen/y.go:3.10,5.2 1 0\ngithub.com/acme/app/gen/z.go:3.10,5.2 1 0\n",
+			notice:  "::notice::SARIF left out 2 files that are not in the repository\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			outputFile, _ := setupGitHubEnv(t)
+			out := captureStdout(t)
+			dir := t.TempDir()
+			writeTestFiles(t, dir, map[string]string{
+				"go.mod":    "module github.com/acme/app\n",
+				"cover.out": tc.profile,
+				"tree":      "go.mod\x00internal/x/x.go\x00",
+			})
+			t.Chdir(dir)
+			setInputEnv(t, map[string]string{
+				"INPUT_PATH":     "cover.out",
+				"INPUT_FORMAT":   "gocover",
+				"INPUT_SARIF":    "true",
+				"COVERLINT_TREE": filepath.Join(dir, "tree"),
+			})
+
+			if err := Run(); err != nil {
+				t.Fatalf("Run() returned error: %v", err)
+			}
+
+			if got, want := fmt.Sprint(sarifOutputURIs(t, outputFile)), "[internal/x/x.go]"; got != want {
+				t.Errorf("uris = %s, want %s", got, want)
+			}
+			if got := strings.Count(out.String(), tc.notice); got != 1 {
+				t.Errorf("notice %q appears %d times, want once; stdout:\n%s", tc.notice, got, out)
+			}
+			if strings.Contains(out.String(), sarifTreeWarning) {
+				t.Errorf("stdout has the file list warning:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestRunSARIFMapsEachGoModuleToItsDirectory(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+	dir := t.TempDir()
+	writeTestFiles(t, dir, map[string]string{
+		"go.mod":       "module github.com/acme/app\n",
+		"tools/go.mod": "module github.com/acme/tools\n",
+		"cover.out":    "mode: set\ngithub.com/acme/app/x.go:3.10,5.2 1 0\ngithub.com/acme/tools/lint/y.go:3.10,5.2 1 0\n",
+		"tree":         "go.mod\x00tools/go.mod\x00tools/lint/y.go\x00x.go\x00",
+	})
+	t.Chdir(dir)
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":     "cover.out",
+		"INPUT_FORMAT":   "gocover",
+		"INPUT_SARIF":    "true",
+		"COVERLINT_TREE": filepath.Join(dir, "tree"),
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	if got, want := fmt.Sprint(sarifOutputURIs(t, outputFile)), "[tools/lint/y.go x.go]"; got != want {
+		t.Errorf("uris = %s, want %s", got, want)
+	}
+}
+
+func TestRunSARIFMapsPathsUnderTheWorkingDirectory(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+	out := captureStdout(t)
+	dir := t.TempDir()
+	writeTestFiles(t, dir, map[string]string{
+		"svc/lcov.info": "SF:src/a.ts\nDA:1,0\nDA:2,1\nend_of_record\n",
+		"tree":          "svc/src/a.ts\x00",
+	})
+	t.Chdir(dir)
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "lcov.info",
+		"INPUT_FORMAT":            "lcov",
+		"INPUT_WORKING-DIRECTORY": "svc",
+		"INPUT_SARIF":             "true",
+		"COVERLINT_TREE":          filepath.Join(dir, "tree"),
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	if got, want := fmt.Sprint(sarifOutputURIs(t, outputFile)), "[svc/src/a.ts]"; got != want {
+		t.Errorf("uris = %s, want %s", got, want)
+	}
+	if strings.Contains(out.String(), sarifLeftOut) || strings.Contains(out.String(), sarifTreeWarning) {
+		t.Errorf("stdout has a SARIF path annotation:\n%s", out)
+	}
+}
+
+func TestRunSARIFWithoutTheFileList(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tree func(t *testing.T) string
+	}{
+		{name: "unset", tree: func(*testing.T) string { return "" }},
+		{name: "unreadable", tree: func(t *testing.T) string { return filepath.Join(t.TempDir(), "missing") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			outputFile, _ := setupGitHubEnv(t)
+			out := captureStdout(t)
+			dir := t.TempDir()
+			profile, err := os.ReadFile(filepath.Join("..", "..", "testdata", "gocover", "basic.out"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestFiles(t, dir, map[string]string{"cover.out": string(profile)})
+			setInputEnv(t, map[string]string{
+				"INPUT_PATH":              "cover.out",
+				"INPUT_FORMAT":            "gocover",
+				"INPUT_WORKING-DIRECTORY": dir,
+				"INPUT_SARIF":             "true",
+				"COVERLINT_TREE":          tc.tree(t),
+			})
+
+			if err := Run(); err != nil {
+				t.Fatalf("Run() returned error: %v", err)
+			}
+
+			if got, want := fmt.Sprint(sarifOutputURIs(t, outputFile)), "[github.com/example/pkg/main.go github.com/example/pkg/main.go]"; got != want {
+				t.Errorf("uris = %s, want %s", got, want)
+			}
+			if got := strings.Count(out.String(), sarifTreeWarning); got != 1 {
+				t.Errorf("file list warning appears %d times, want once; stdout:\n%s", got, out)
+			}
+			if strings.Contains(out.String(), sarifLeftOut) {
+				t.Errorf("stdout has the left out notice:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestRunWithoutSARIFIgnoresTheFileList(t *testing.T) {
+	setupGitHubEnv(t)
+	out := captureStdout(t)
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":              "basic.out",
+		"INPUT_FORMAT":            "gocover",
+		"INPUT_WORKING-DIRECTORY": filepath.Join("..", "..", "testdata", "gocover"),
+		"COVERLINT_TREE":          filepath.Join(t.TempDir(), "missing"),
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	if strings.Contains(out.String(), "SARIF") {
+		t.Errorf("stdout mentions SARIF with sarif off:\n%s", out)
 	}
 }

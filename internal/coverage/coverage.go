@@ -236,7 +236,16 @@ func Run() error {
 	// Generate SARIF report if configured
 	var sarifJSON string
 	if inp.SARIFMaxResults > 0 {
-		sarifDoc := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion)
+		repoPath, ok := sarifRepoPaths(inp, combined)
+		if !ok {
+			annotator.Emit("warning", "SARIF uses the paths in the coverage report, because the repository's file list could not be read")
+		}
+		sarifDoc, leftOut := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion, repoPath)
+		if leftOut == 1 {
+			annotator.Emit("notice", "SARIF left out 1 file that is not in the repository")
+		} else if leftOut > 1 {
+			annotator.Emit("notice", fmt.Sprintf("SARIF left out %d files that are not in the repository", leftOut))
+		}
 		sarifBytes, merr := json.MarshalIndent(sarifDoc, "", "  ")
 		if merr != nil {
 			annotator.Emit("warning", fmt.Sprintf("failed to marshal SARIF: %v", merr))
