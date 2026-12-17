@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
 ### Fixed
 
 - Merging JaCoCo reports that cover the same lines no longer lowers branch or method coverage. Two reports with 1 of 2 and 2 of 2 branches on a line read 66.7%; they now read 100%.
@@ -173,7 +175,8 @@ Versions 1.2.0 to 1.2.3 were never published.
 - Prebuilt binaries cover Linux and macOS on x64 and arm64 and Windows on x64, and the action checks the download against the release's `checksums.txt` before running it.
 - Coverlint reads only reports inside the working directory and up to 50 MB, rejects XML with entity declarations, and sanitizes report text before it reaches annotations, outputs and the job summary.
 
-[unreleased]: https://github.com/evansims/coverlint/compare/v1.6.0...HEAD
+[unreleased]: https://github.com/evansims/coverlint/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/evansims/coverlint/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/evansims/coverlint/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/evansims/coverlint/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/evansims/coverlint/compare/v1.4.2...v1.4.3
