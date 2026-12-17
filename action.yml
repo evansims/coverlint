@@ -57,11 +57,11 @@ inputs:
     required: false
     default: 'false'
   baseline:
-    description: 'JSON string of previous baseline data for delta comparison'
+    description: 'JSON string of previous baseline data, compared instead of the stored baseline'
     required: false
     default: ''
   min-delta:
-    description: 'Minimum allowed score change (can be negative to allow drops, e.g. -2.0)'
+    description: 'Minimum allowed score change against the stored baseline, or the baseline input (can be negative to allow drops, e.g. -2.0). Skipped with a warning when no baseline can be loaded.'
     required: false
     default: ''
   baseline-branch:

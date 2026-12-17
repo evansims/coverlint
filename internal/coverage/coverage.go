@@ -323,7 +323,7 @@ func resolveBaseline(inp *Input) (*BaselineData, string) {
 func noBaselineWarning(inp *Input) string {
 	switch inp.BaselineStatus {
 	case "missing":
-		return fmt.Sprintf("min-delta is set but branch %s holds no coverage-baseline.json yet, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes.", inp.BaselineBranch)
+		return fmt.Sprintf("min-delta is set but no coverage-baseline.json was found on branch %s, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes; if it has, check that the token can read this repository.", inp.BaselineBranch)
 	case "error":
 		return fmt.Sprintf("min-delta is set but the stored baseline could not be read from branch %s, so the delta comparison was skipped. The token needs contents: read.", inp.BaselineBranch)
 	}
