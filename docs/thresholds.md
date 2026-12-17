@@ -59,6 +59,8 @@ The action reads the diff with the `token` input, which defaults to the job's `G
 
 For any other checked-out commit, or when GitHub does not return the diff (too large, or a missing permission), Coverlint skips the check with a warning.
 
+With `min-delta` set and no `baseline`, the action also reads the stored [baseline](baselines.md) with the same token, which needs `contents: read`.
+
 ### Matching files
 
 A changed file matches a report entry when one path ends with the other, by whole path segments: `github.com/you/repo/pkg/a.go` matches `pkg/a.go`, and `/home/runner/work/repo/repo/src/a.ts` matches `src/a.ts`. The longest match wins. A changed file with no entry, such as documentation, is ignored. In detail:
