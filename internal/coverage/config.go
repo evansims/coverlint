@@ -46,6 +46,7 @@ type Input struct {
 	SARIFMaxResults int // 0 = disabled, >0 = max SARIF results to emit
 	MinPatch        *float64
 	DiffPath        string
+	TreePath        string
 	Record          bool
 	RecordDir       string
 	ToolVersion     string
@@ -179,6 +180,7 @@ func ParseInputs() (*Input, error) {
 	}
 	inp.MinPatch = minPatch
 	inp.DiffPath = os.Getenv("COVERLINT_DIFF")
+	inp.TreePath = os.Getenv("COVERLINT_TREE")
 
 	return inp, nil
 }

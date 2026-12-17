@@ -25,7 +25,7 @@ func TestGenerateSARIF_WithLineDetails(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev", nil)
 
 	if doc.Version != "2.1.0" {
 		t.Errorf("version = %q, want %q", doc.Version, "2.1.0")
@@ -79,7 +79,7 @@ func TestGenerateSARIF_WithBlockDetails(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev", nil)
 
 	if len(doc.Runs) != 1 {
 		t.Fatalf("expected 1 run, got %d", len(doc.Runs))
@@ -109,7 +109,7 @@ func TestGenerateSARIF_WithBlockDetails(t *testing.T) {
 }
 
 func TestGenerateSARIF_Empty(t *testing.T) {
-	doc := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "dev", nil)
 
 	if len(doc.Runs) != 1 {
 		t.Fatalf("expected 1 run, got %d", len(doc.Runs))
@@ -122,7 +122,8 @@ func TestGenerateSARIF_Empty(t *testing.T) {
 func TestGenerateSARIFFullyCoveredWritesEmptyResults(t *testing.T) {
 	fileDetails := map[string]*FileLineDetail{"a.go": {Lines: map[int]int64{1: 1, 2: 3}}}
 
-	data, err := json.MarshalIndent(GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev"), "", "  ")
+	doc, _ := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev", nil)
+	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestGenerateSARIF_ResultsCapped(t *testing.T) {
 		"big.go": {Lines: lines},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, maxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, nil, maxResults, "dev", nil)
 
 	if len(doc.Runs[0].Results) != maxResults {
 		t.Errorf("results = %d, want %d (capped)", len(doc.Runs[0].Results), maxResults)
@@ -155,7 +156,7 @@ func TestGenerateSARIF_MultipleFiles(t *testing.T) {
 		"b.go": {Lines: map[int]int64{1: 1, 2: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev", nil)
 
 	// Should have 2 results (one from a.go line 1, one from b.go line 2)
 	if len(doc.Runs[0].Results) != 2 {
@@ -263,7 +264,7 @@ func TestGenerateSARIF_BlockSameLine(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev", nil)
 
 	if len(doc.Runs[0].Results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(doc.Runs[0].Results))
@@ -285,7 +286,7 @@ func TestGenerateSARIF_FileWithNilLines(t *testing.T) {
 		"real.go":  {Lines: map[int]int64{1: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev", nil)
 
 	// Only real.go should produce a result
 	if len(doc.Runs[0].Results) != 1 {
@@ -307,7 +308,7 @@ func TestGenerateSARIF_BlockMultipleFiles(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev", nil)
 
 	if len(doc.Runs[0].Results) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(doc.Runs[0].Results))
@@ -324,7 +325,7 @@ func TestGenerateSARIF_ResultMessage(t *testing.T) {
 		"main.go": {Lines: map[int]int64{10: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, nil, defaultSARIFMaxResults, "dev", nil)
 
 	if len(doc.Runs[0].Results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(doc.Runs[0].Results))
@@ -355,7 +356,7 @@ func TestGenerateSARIFMixedLinesAndBlocks(t *testing.T) {
 		},
 	}
 
-	doc := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", nil)
 
 	results := doc.Runs[0].Results
 	if len(results) != 2 {
@@ -384,12 +385,14 @@ func TestGenerateSARIFMixedOrder(t *testing.T) {
 		"c/z.go": {"c/z.go:1.1,2.1": {Stmts: 1, Count: 0}},
 	}
 
-	got := fmt.Sprint(sarifURIs(GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev")))
+	doc, _ := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", nil)
+	got := fmt.Sprint(sarifURIs(doc))
 	if want := "[a/y.go b/x.ts c/z.go]"; got != want {
 		t.Errorf("uris = %s, want %s", got, want)
 	}
 
-	got = fmt.Sprint(sarifURIs(GenerateSARIF(fileDetails, blockDetails, 2, "dev")))
+	doc, _ = GenerateSARIF(fileDetails, blockDetails, 2, "dev", nil)
+	got = fmt.Sprint(sarifURIs(doc))
 	if want := "[a/y.go b/x.ts]"; got != want {
 		t.Errorf("capped uris = %s, want %s", got, want)
 	}
@@ -403,7 +406,7 @@ func TestGenerateSARIFSamePathInBoth(t *testing.T) {
 		"pkg/a.go": {"pkg/a.go:4.1,6.1": {Stmts: 2, Count: 0}},
 	}
 
-	doc := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev")
+	doc, _ := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", nil)
 
 	results := doc.Runs[0].Results
 	if len(results) != 2 {
@@ -425,7 +428,8 @@ func TestGenerateSARIFOrdersKindsByStartLine(t *testing.T) {
 		"pkg/a.go": {"pkg/a.go:2.1,3.1": {Stmts: 1, Count: 0}},
 	}
 
-	results := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev").Runs[0].Results
+	doc, _ := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", nil)
+	results := doc.Runs[0].Results
 	if len(results) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(results))
 	}
@@ -436,9 +440,89 @@ func TestGenerateSARIFOrdersKindsByStartLine(t *testing.T) {
 }
 
 func TestGenerateSARIFToolVersion(t *testing.T) {
-	doc := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "1.6.0")
+	doc, _ := GenerateSARIF(nil, nil, defaultSARIFMaxResults, "1.6.0", nil)
 
 	if got := doc.Runs[0].Tool.Driver.Version; got != "1.6.0" {
 		t.Errorf("driver version = %q, want %q", got, "1.6.0")
 	}
+}
+
+func TestGenerateSARIFNamesRepositoryPaths(t *testing.T) {
+	blockDetails := map[string]map[string]*BlockEntry{
+		"github.com/acme/app/internal/x/x.go": {"github.com/acme/app/internal/x/x.go:3.10,5.2": {Stmts: 1, Count: 0}},
+	}
+	repoPath := func(p string) (string, bool) {
+		if p == "github.com/acme/app/internal/x/x.go" {
+			return "internal/x/x.go", true
+		}
+		return "", false
+	}
+
+	doc, leftOut := GenerateSARIF(nil, blockDetails, defaultSARIFMaxResults, "dev", repoPath)
+
+	data, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"uri": "internal/x/x.go"`) {
+		t.Errorf("document = %s, want the uri internal/x/x.go", data)
+	}
+	if leftOut != 0 {
+		t.Errorf("left out = %d, want 0", leftOut)
+	}
+}
+
+func TestGenerateSARIFLeavesOutFilesOutsideTheRepository(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"a/gen.ts": {Lines: map[int]int64{1: 0, 2: 0, 3: 0}},
+		"src/b.ts": {Lines: map[int]int64{1: 0, 2: 0, 3: 0}},
+	}
+	repoPath := func(p string) (string, bool) { return p, p == "src/b.ts" }
+
+	doc, leftOut := GenerateSARIF(fileDetails, nil, 2, "dev", repoPath)
+
+	if leftOut != 1 {
+		t.Errorf("left out = %d, want 1", leftOut)
+	}
+	if got, want := fmt.Sprint(sarifURIs(doc)), "[src/b.ts src/b.ts]"; got != want {
+		t.Errorf("uris = %s, want %s", got, want)
+	}
+}
+
+func TestGenerateSARIFMapsAPathInLinesAndBlocksOnce(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"pkg/a.go": {Lines: map[int]int64{4: 0}},
+	}
+	blockDetails := map[string]map[string]*BlockEntry{
+		"pkg/a.go": {"pkg/a.go:4.1,6.1": {Stmts: 2, Count: 0}},
+	}
+
+	t.Run("mapped", func(t *testing.T) {
+		calls := 0
+		repoPath := func(p string) (string, bool) {
+			calls++
+			return "mod/" + p, true
+		}
+		doc, leftOut := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", repoPath)
+		if calls != 1 {
+			t.Errorf("mapper called %d times, want 1", calls)
+		}
+		if got, want := fmt.Sprint(sarifURIs(doc)), "[mod/pkg/a.go mod/pkg/a.go]"; got != want {
+			t.Errorf("uris = %s, want %s", got, want)
+		}
+		if leftOut != 0 {
+			t.Errorf("left out = %d, want 0", leftOut)
+		}
+	})
+
+	t.Run("unmapped", func(t *testing.T) {
+		repoPath := func(string) (string, bool) { return "", false }
+		doc, leftOut := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", repoPath)
+		if leftOut != 1 {
+			t.Errorf("left out = %d, want 1", leftOut)
+		}
+		if len(doc.Runs[0].Results) != 0 {
+			t.Errorf("results = %d, want 0", len(doc.Runs[0].Results))
+		}
+	})
 }

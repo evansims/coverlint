@@ -681,7 +681,7 @@ jobs:
 
 The output holds at most 500 results by default, taken in path order, so files that sort later are left out. Pass a number instead of `true` to set another cap, such as `sarif: 200`. The workflow above passes the SARIF between jobs as a job output, and GitHub limits a job's outputs to 1 MB, so a much higher cap can exceed it.
 
-Each result names its file as the coverage file writes it, with a leading `/` removed, and Code Scanning reads that as a path from the repository root. A Go cover profile names files by import path (`github.com/you/repo/pkg/a.go`) and some tools write absolute paths, and neither is a path from the repository root.
+Each result names its file by its path from the repository root, matched the same way as the coverage report's pages, so Go import paths and absolute paths land on the right file. Results for files the repository does not track, such as generated code, are left out.
 
 ## Coverage Badges
 

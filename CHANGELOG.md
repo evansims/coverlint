@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- SARIF results name each file by its path from the repository root. Go cover profiles and absolute paths gave paths Code Scanning could not place. Existing alerts on the old paths close and reopen on the new ones once. Results for files the repository does not track are left out, with a notice.
+
 ## [1.6.1] - 2026-12-16
 
 ### Fixed
