@@ -10,4 +10,4 @@ Report vulnerabilities privately through [GitHub's vulnerability reporting](http
 
 ## Verifying Releases
 
-Every release ships SLSA provenance and a cosign-signed checksum file. See [Verifying Releases](README.md#verifying-releases) for the commands.
+Every release ships SLSA provenance and a cosign-signed checksum file. See [Verifying Releases](docs/security.md#verifying-releases) for the commands.
