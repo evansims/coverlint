@@ -1,10 +1,15 @@
-package report
+package repopath
 
 import (
 	"strconv"
 	"strings"
 
 	"github.com/evansims/coverlint/internal/lines"
+)
+
+const (
+	MaxModules     = 500
+	MaxModuleBytes = 1 << 20
 )
 
 type Module struct {

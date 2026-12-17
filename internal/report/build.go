@@ -17,14 +17,13 @@ import (
 	"github.com/evansims/coverlint/internal/chart"
 	"github.com/evansims/coverlint/internal/lines"
 	"github.com/evansims/coverlint/internal/record"
+	"github.com/evansims/coverlint/internal/repopath"
 	"github.com/evansims/coverlint/internal/source"
 )
 
 const (
-	pageFormat     = 1
-	maxModules     = 500
-	maxModuleBytes = 1 << 20
-	largeBlobText  = "This file is larger than 400,000 bytes, so its source is not shown."
+	pageFormat    = 1
+	largeBlobText = "This file is larger than 400,000 bytes, so its source is not shown."
 )
 
 var ErrSource = errors.New("report: the pushed commit could not be read")
@@ -138,7 +137,7 @@ func treeEntries(entries []source.Entry) []source.Entry {
 	return slices.DeleteFunc(sorted, func(e source.Entry) bool { return record.CheckRepoPath(e.Path) != nil })
 }
 
-func readModules(src Source, tree []source.Entry) ([]Module, []string, error) {
+func readModules(src Source, tree []source.Entry) ([]repopath.Module, []string, error) {
 	var gomods []source.Entry
 	for _, e := range tree {
 		if path.Base(e.Path) == "go.mod" {
@@ -149,12 +148,12 @@ func readModules(src Source, tree []source.Entry) ([]Module, []string, error) {
 		return cmp.Or(cmp.Compare(strings.Count(a.Path, "/"), strings.Count(b.Path, "/")), strings.Compare(a.Path, b.Path))
 	})
 	var warnings []string
-	if len(gomods) > maxModules {
-		warnings = append(warnings, fmt.Sprintf("The pushed commit has %d go.mod files, so only the %d nearest the root were read to match Go files to the repository", len(gomods), maxModules))
-		gomods = gomods[:maxModules]
+	if len(gomods) > repopath.MaxModules {
+		warnings = append(warnings, fmt.Sprintf("The pushed commit has %d go.mod files, so only the %d nearest the root were read to match Go files to the repository", len(gomods), repopath.MaxModules))
+		gomods = gomods[:repopath.MaxModules]
 	}
 	kept := len(gomods)
-	gomods = slices.DeleteFunc(gomods, func(e source.Entry) bool { return e.Size > maxModuleBytes })
+	gomods = slices.DeleteFunc(gomods, func(e source.Entry) bool { return e.Size > repopath.MaxModuleBytes })
 	switch skipped := kept - len(gomods); {
 	case skipped == 1:
 		warnings = append(warnings, "1 go.mod file is larger than 1 MiB and was not read, so its Go files may not be matched")
@@ -168,7 +167,7 @@ func readModules(src Source, tree []source.Entry) ([]Module, []string, error) {
 	for i, e := range gomods {
 		oids[i] = e.OID
 	}
-	var modules []Module
+	var modules []repopath.Module
 	next := 0
 	err := src.Read(oids, func(oid string, data []byte) error {
 		if next >= len(gomods) || oid != gomods[next].OID {
@@ -176,12 +175,12 @@ func readModules(src Source, tree []source.Entry) ([]Module, []string, error) {
 		}
 		e := gomods[next]
 		next++
-		if module, ok := ParseModule(data); ok {
+		if module, ok := repopath.ParseModule(data); ok {
 			dir := path.Dir(e.Path)
 			if dir == "." {
 				dir = ""
 			}
-			modules = append(modules, Module{Dir: dir, Path: module})
+			modules = append(modules, repopath.Module{Dir: dir, Path: module})
 		}
 		return nil
 	})
@@ -205,11 +204,11 @@ func lineFiles(data *lines.Data) map[string]*lines.File {
 	return byPath
 }
 
-func (b *builder) mapFiles(tree []source.Entry, modules []Module) {
+func (b *builder) mapFiles(tree []source.Entry, modules []repopath.Module) {
 	files := b.in.Record.Files
-	entries := make([]Entry, len(files))
+	entries := make([]repopath.Entry, len(files))
 	for i, f := range files {
-		entries[i] = Entry{ReportPath: f.Path}
+		entries[i] = repopath.Entry{ReportPath: f.Path}
 		if lf, ok := b.lines[f.Path]; ok {
 			entries[i].Kind = lf.Kind
 		}
@@ -222,7 +221,7 @@ func (b *builder) mapFiles(tree []source.Entry, modules []Module) {
 	if b.in.Lines != nil {
 		workDir = b.in.Lines.WorkingDirectory
 	}
-	mapped := MapPaths(entries, workDir, paths, modules)
+	mapped := repopath.MapPaths(entries, workDir, paths, modules)
 	b.files = make([]SnapshotFile, len(files))
 	for i, f := range files {
 		b.files[i] = SnapshotFile{ReportPath: f.Path, Kind: entries[i].Kind}
