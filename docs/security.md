@@ -23,8 +23,8 @@ If your organization allows only selected actions, allow `actions/upload-artifac
 [Pin actions by commit SHA](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#using-third-party-actions) and let [Dependabot](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates) update them. `@v1`, used in these docs, moves to each v1 release.
 
 ```yaml
-- uses: evansims/coverlint@f8d1f32db10a30e3d053e0b47d84e137e42842b0 # v1.7.0
-- uses: evansims/coverlint/publish@f8d1f32db10a30e3d053e0b47d84e137e42842b0 # v1.7.0
+- uses: evansims/coverlint@a23819e6fa6cee2a158a24779037060c70f2cbc0 # v1.8.0
+- uses: evansims/coverlint/publish@a23819e6fa6cee2a158a24779037060c70f2cbc0 # v1.8.0
 ```
 
 A SHA pin also pins the binary: each release commit carries every platform binary's SHA-256, and the action refuses a download that does not match. Version tags belong to [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) and cannot move.
