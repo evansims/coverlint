@@ -141,6 +141,22 @@ runs:
           || skip "GitHub did not return the diff. It may be too large, or the token may lack contents: read (and pull-requests: read when the head commit is checked out)"
         echo "path=${file}" >> "$GITHUB_OUTPUT"
 
+    - name: List repository files
+      id: tree
+      if: ${{ inputs.sarif != 'false' && inputs.sarif != '' }}
+      shell: bash
+      run: |
+        workspace="${GITHUB_WORKSPACE//\\//}"
+        top=$(git -C "$workspace" rev-parse --show-toplevel 2>/dev/null) || exit 0
+        root=$(cd "$top" && pwd -P) || exit 0
+        here=$(cd "$workspace" && pwd -P) || exit 0
+        [[ "$root" == "$here" ]] || exit 0
+        temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+        dir="$(mktemp -d "${temp_root//\\//}/coverlint-tree.XXXXXX")"
+        git -C "$workspace" ls-files -z > "${dir}/tree.partial" || exit 0
+        mv "${dir}/tree.partial" "${dir}/tree"
+        echo "path=${dir}/tree" >> "$GITHUB_OUTPUT"
+
     - name: Run coverage check
       id: run
       shell: bash
@@ -165,6 +181,7 @@ runs:
         INPUT_MIN-PATCH: ${{ inputs.min-patch }}
         INPUT_RECORD: ${{ inputs.record }}
         COVERLINT_DIFF: ${{ steps.diff.outputs.path }}
+        COVERLINT_TREE: ${{ steps.tree.outputs.path }}
         COVERLINT_TOOL_VERSION: ${{ steps.install.outputs.version }}
       run: '"$COVERLINT_BINARY"'
 
