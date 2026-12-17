@@ -3,6 +3,7 @@ package coverage
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -344,6 +345,53 @@ func sarifURIs(doc SARIFDocument) []string {
 		uris = append(uris, r.Locations[0].PhysicalLocation.ArtifactLocation.URI)
 	}
 	return uris
+}
+
+func sarifPlaces(doc SARIFDocument) []string {
+	places := make([]string, 0, len(doc.Runs[0].Results))
+	for _, r := range doc.Runs[0].Results {
+		loc := r.Locations[0].PhysicalLocation
+		place := fmt.Sprintf("%s %s:%d", r.RuleID, loc.ArtifactLocation.URI, loc.Region.StartLine)
+		if loc.Region.EndLine != 0 {
+			place += fmt.Sprintf("-%d", loc.Region.EndLine)
+		}
+		places = append(places, place)
+	}
+	return places
+}
+
+func TestGenerateSARIFKeepsOneResultForEachPlace(t *testing.T) {
+	fileDetails := map[string]*FileLineDetail{
+		"src/a.ts":   {Lines: map[int]int64{1: 0, 2: 0}},
+		"./src/a.ts": {Lines: map[int]int64{2: 0, 3: 0}},
+	}
+	blockDetails := map[string]map[string]*BlockEntry{
+		"m/pkg/a.go": {"m/pkg/a.go:4.1,6.1": {Stmts: 2, Count: 0}},
+		"pkg/a.go": {
+			"pkg/a.go:4.1,6.1":   {Stmts: 2, Count: 0},
+			"pkg/a.go:9.1,12.1":  {Stmts: 3, Count: 0},
+			"pkg/a.go:14.1,14.9": {Stmts: 1, Count: 1},
+		},
+	}
+	repoPath := func(p string) (string, bool) {
+		return strings.TrimPrefix(strings.TrimPrefix(p, "./"), "m/"), true
+	}
+
+	doc, leftOut := GenerateSARIF(fileDetails, blockDetails, defaultSARIFMaxResults, "dev", repoPath)
+
+	want := []string{
+		"coverage/uncovered-block pkg/a.go:4-6",
+		"coverage/uncovered-block pkg/a.go:9-12",
+		"coverage/uncovered-line src/a.ts:1",
+		"coverage/uncovered-line src/a.ts:2",
+		"coverage/uncovered-line src/a.ts:3",
+	}
+	if got := sarifPlaces(doc); !slices.Equal(got, want) {
+		t.Errorf("results = %q, want %q", got, want)
+	}
+	if leftOut != 0 {
+		t.Errorf("left out = %d, want 0", leftOut)
+	}
 }
 
 func TestGenerateSARIFMixedLinesAndBlocks(t *testing.T) {

@@ -2,6 +2,7 @@ package coverage
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -130,6 +131,7 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 	if blockDetails != nil {
 		results = append(results, generateBlockResults(blockDetails, uris)...)
 	}
+	results = uniqueResults(results)
 
 	sort.SliceStable(results, func(i, j int) bool {
 		a := results[i].Locations[0].PhysicalLocation
@@ -164,6 +166,24 @@ func GenerateSARIF(fileDetails map[string]*FileLineDetail, blockDetails map[stri
 			},
 		},
 	}, uris.leftOut
+}
+
+func uniqueResults(results []SARIFResult) []SARIFResult {
+	type place struct {
+		ruleID     string
+		uri        string
+		start, end int
+	}
+	seen := make(map[place]bool, len(results))
+	return slices.DeleteFunc(results, func(r SARIFResult) bool {
+		loc := r.Locations[0].PhysicalLocation
+		p := place{r.RuleID, loc.ArtifactLocation.URI, loc.Region.StartLine, loc.Region.EndLine}
+		if seen[p] {
+			return true
+		}
+		seen[p] = true
+		return false
+	})
 }
 
 type artifactURIs struct {

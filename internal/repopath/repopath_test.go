@@ -312,6 +312,21 @@ func TestMapPaths(t *testing.T) {
 	}
 }
 
+func TestMapPathsSharedLetsEntriesShareATreePath(t *testing.T) {
+	entries := []Entry{
+		{"lib/util.js", lines.KindLines},
+		{"./lib/util.js", lines.KindLines},
+		{"/home/runner/work/r/r/lib/util.js", lines.KindLines},
+		{"util.js", lines.KindLines},
+	}
+	if got, want := MapPathsShared(entries, "", mappingTree, nil), []string{"lib/util.js", "lib/util.js", "lib/util.js", ""}; !slices.Equal(got, want) {
+		t.Fatalf("MapPathsShared = %q, want %q", got, want)
+	}
+	if got, want := MapPaths(entries, "", mappingTree, nil), []string{"", "", "", ""}; !slices.Equal(got, want) {
+		t.Fatalf("MapPaths = %q, want %q", got, want)
+	}
+}
+
 func TestMapPathsLeavesArgumentsAndIgnoresTreeOrder(t *testing.T) {
 	entries := []Entry{
 		{"example.com/mod/internal/a/a.go", lines.KindGo},

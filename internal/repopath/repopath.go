@@ -96,6 +96,22 @@ type mapper struct {
 }
 
 func MapPaths(entries []Entry, workDir string, tree []string, modules []Module) []string {
+	out := MapPathsShared(entries, workDir, tree, modules)
+	claims := make(map[string]int, len(out))
+	for _, p := range out {
+		if p != "" {
+			claims[p]++
+		}
+	}
+	for i, p := range out {
+		if claims[p] > 1 {
+			out[i] = ""
+		}
+	}
+	return out
+}
+
+func MapPathsShared(entries []Entry, workDir string, tree []string, modules []Module) []string {
 	m := mapper{exact: make(map[string]bool, len(tree)), byModule: make(map[string][]string)}
 	for _, p := range tree {
 		if p != "" {
@@ -143,18 +159,6 @@ func MapPaths(entries []Entry, workDir string, tree []string, modules []Module) 
 			for _, i := range pending[ending] {
 				out[i] = owner
 			}
-		}
-	}
-
-	claims := make(map[string]int, len(out))
-	for _, p := range out {
-		if p != "" {
-			claims[p]++
-		}
-	}
-	for i, p := range out {
-		if claims[p] > 1 {
-			out[i] = ""
 		}
 	}
 	return out
