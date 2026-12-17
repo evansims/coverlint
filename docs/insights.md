@@ -14,7 +14,7 @@ Set `record: true` on the Coverlint step:
     record: true
 ```
 
-The step uploads the record, with the lines that ran, as a workflow artifact, pass or fail. The test workflow must also run on pushes: comparisons come from pushes to the base branch, and the root badge, baseline, and report from pushes to the default branch.
+The step uploads the record, with the lines that ran, as a workflow artifact, pass or fail. The test job needs only `contents: read`, plus `pull-requests: read` with a [head-commit checkout](thresholds.md#permissions). The test workflow must also run on pushes: comparisons come from pushes to the base branch, and the root badge, baseline, and report from pushes to the default branch.
 
 Add a workflow that runs when your test workflow completes, with `workflows` set to its `name`:
 
@@ -42,11 +42,11 @@ jobs:
           report: true
 ```
 
-`actions: read` downloads the record, `contents: write` pushes the data branch, and `pull-requests: write` posts the comment. The concurrency group publishes runs one at a time, in order, and `queue: max` holds up to 100 waiting runs. Raise `timeout-minutes` for a large repository with the report on. Inputs and outputs are in the [reference](reference.md#publish-inputs).
+`actions: read` downloads the record, `contents: write` pushes the data branch, and `pull-requests: write` posts the comment. The concurrency group publishes runs one at a time, in order, and `queue: max` holds up to 100 waiting runs. A stuck run holds the whole queue until `timeout-minutes` ends it. Raise it for a large repository with the report on. Inputs and outputs are in the [reference](reference.md#publish-inputs).
 
 Before the first run:
 
-- Let GitHub Actions push to the data branch in any ruleset or branch protection that covers it.
+- Let GitHub Actions push to the data branch in any ruleset or branch protection that covers it. Otherwise the publish job fails and says so.
 - The workflow runs once it is on your default branch, so not for the pull request that adds it.
 - The runner needs the GitHub CLI (`gh`), which GitHub-hosted runners include.
 - If your organization limits actions, allow the [two Coverlint uses](security.md#allowed-actions).
@@ -57,12 +57,12 @@ Before the first run:
 - A push to the default branch that passed its checks also writes the root badge and the baseline. Every default-branch push removes the charts of closed pull requests and the data of deleted branches.
 - With `report: true`, a push also stores its line data, and a default-branch push updates the report.
 - A pull request run writes its comment and chart images, nothing else.
-- A run publishes nothing, and the job still succeeds, when it uploaded no record (`record` off, the test job failed first, or a record over 4 MiB or 20,000 files was skipped with a warning), when another event started it (such as `schedule`, `workflow_dispatch`, `pull_request_target`, or a tag push), when it was cancelled or skipped, or when its commit is no longer the head of an open pull request.
+- Only runs started by a `push` to a branch or by `pull_request` publish. Other runs, such as `schedule`, `workflow_dispatch`, `pull_request_target`, or a tag push, publish nothing; the job still succeeds. So does a cancelled or skipped run, a pull request run whose commit is no longer the head of an open pull request, and a run that uploaded no record (`record` off, the test job failed first, or a record over 4 MiB or 20,000 files was skipped with a warning).
 - A run with two records fails the job.
 
 ## The data branch
 
-The data branch, `coverlint` by default, is created when missing. Its root holds the default branch's [badge](badges.md) (`coverage.svg`, `coverage.json`), the [baseline](baselines.md) (`coverage-baseline.json`), and the report. `branches/<branch>/` holds each branch's badge, latest record, and `history.jsonl`, which gains a line per push and is not trimmed. `pulls/<number>/` holds pull request charts.
+The data branch, `coverlint` by default, is created when missing. Do not edit it by hand. Its root holds the default branch's [badge](badges.md) (`coverage.svg`, `coverage.json`), the [baseline](baselines.md) (`coverage-baseline.json`), and the report. `branches/<branch>/` holds each branch's badge, latest record, and `history.jsonl`, which gains a line per push and is not trimmed. `pulls/<number>/` holds pull request charts.
 
 [Branch badges](badges.md#branch-badges) explains how a branch name becomes its directory. A branch whose directory name would pass 200 bytes records nothing, with a warning. Removing deleted branches' data adds a notice. When branches cannot be listed, the run warns and keeps the data. A recreated or renamed branch starts a new history once its old data is gone. Removed files stay in the data branch's git history.
 
@@ -70,7 +70,7 @@ The data branch, `coverlint` by default, is created when missing. Its root holds
 
 Each pull request gets one comment, edited in place, found by a hidden `<!-- coverlint -->` marker. With the default token it must also be by `github-actions[bot]`. With a custom `token`, the first comment with the marker is edited, whoever wrote it.
 
-A pull request that fails a check, leaves changed lines uncovered, or lowers the score gets the result, a trend chart of the base branch's last 30 recorded pushes (once it has two), up to 25 changed files with up to 8 uncovered ranges each, and up to 200 files' coverage, cut to stay under 60,000 bytes. Other pull requests get one result line, the file list, and a link to the run. `charts: false` drops the charts and stores no images. `comment: false` posts nothing. The job summary shows the same content either way.
+A pull request that fails a check, leaves changed lines uncovered, or lowers the score gets the result, a trend chart of the base branch's last 30 recorded pushes (once it has two), up to 25 changed files with up to 8 uncovered ranges each, and up to 200 files' coverage in a collapsed block. Both lists are cut further to keep the comment under 60,000 bytes. Other pull requests get one result line, the same collapsed block, and a link to the run. `charts: false` drops the charts and stores no images. `comment: false` posts nothing. The job summary shows the same content either way.
 
 ## The coverage report
 

@@ -20,7 +20,7 @@ Without the publish action, store the `badge-svg` or `badge-json` output of a pa
 
 ## Branch badges
 
-The publish action also keeps a badge for each branch it records, once a push to that branch passes its checks, at `branches/<directory>/coverage.svg` and `coverage.json`. The directory keeps ASCII letters, digits, `-`, `_`, and each `.` that is not first, last, or after another `.`, and writes every other byte as `~` and two uppercase hex digits:
+The publish action also keeps a badge for each branch it records, once a push to that branch passes its checks, at `branches/<directory>/coverage.svg` and `coverage.json`. The directory keeps ASCII letters, digits, `-`, `_`, and each `.` that is not first, last, or after another `.`, and writes every other byte as `~` and two uppercase hex digits, so `release/1.x` becomes `release~2F1.x`:
 
 ```markdown
 ![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/branches/release~2F1.x/coverage.svg)
