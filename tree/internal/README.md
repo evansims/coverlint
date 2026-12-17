@@ -2,12 +2,12 @@
 
 # `internal/`
 
-**98.2%** covered: 4,461 of 4,545.
+**98.2%** covered: 4,501 of 4,585.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
 | [chart/](chart/README.md) | 100.0% | ██████████ | 152 | 152 | 0 |
-| [coverage/](coverage/README.md) | 98.2% | █████████░ | 1,592 | 1,622 | 30 |
+| [coverage/](coverage/README.md) | 98.2% | █████████░ | 1,632 | 1,662 | 30 |
 | [lines/](lines/README.md) | 97.9% | █████████░ | 95 | 97 | 2 |
 | [md/](md/README.md) | 100.0% | ██████████ | 25 | 25 | 0 |
 | [patch/](patch/README.md) | 99.6% | █████████░ | 251 | 252 | 1 |

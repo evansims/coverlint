@@ -33,8 +33,8 @@ Most uncovered first.
 | [internal/coverage/lines.go](tree/internal/coverage/lines.go.md) | 100.0% | ██████████ | 79 | 79 | 0 |
 | [internal/coverage/merge.go](tree/internal/coverage/merge.go.md) | 100.0% | ██████████ | 162 | 162 | 0 |
 | [internal/coverage/parse\_clover.go](tree/internal/coverage/parse_clover.go.md) | 100.0% | ██████████ | 61 | 61 | 0 |
-| [internal/coverage/parse\_cobertura.go](tree/internal/coverage/parse_cobertura.go.md) | 100.0% | ██████████ | 62 | 62 | 0 |
-| [internal/coverage/parse\_jacoco.go](tree/internal/coverage/parse_jacoco.go.md) | 100.0% | ██████████ | 82 | 82 | 0 |
+| [internal/coverage/parse\_cobertura.go](tree/internal/coverage/parse_cobertura.go.md) | 100.0% | ██████████ | 103 | 103 | 0 |
+| [internal/coverage/parse\_jacoco.go](tree/internal/coverage/parse_jacoco.go.md) | 100.0% | ██████████ | 81 | 81 | 0 |
 | [internal/coverage/parse\_lcov.go](tree/internal/coverage/parse_lcov.go.md) | 100.0% | ██████████ | 154 | 154 | 0 |
 | [internal/coverage/parser.go](tree/internal/coverage/parser.go.md) | 100.0% | ██████████ | 7 | 7 | 0 |
 | [internal/coverage/patch.go](tree/internal/coverage/patch.go.md) | 100.0% | ██████████ | 85 | 85 | 0 |

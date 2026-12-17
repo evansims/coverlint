@@ -2,13 +2,19 @@
 
 # `internal/coverage/parse_jacoco.go`
 
-**100.0%** of statements covered: 82 of 82.
+**100.0%** of statements covered: 81 of 81.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/bd428267a82644abdbed0f5e83f8903c6948d50d/internal/coverage/parse_jacoco.go) at `bd42826`
+[View on GitHub](https://github.com/evansims/coverlint/blob/3b69b1e7729546ff2a3020c0e293f885e8094a13/internal/coverage/parse_jacoco.go) at `3b69b1e`
 
 ## Uncovered lines
 
 None.
+
+## History
+
+| Date | Change | Coverage | Pull request |
+| :--- | ---: | ---: | :--- |
+| 2026-12-17 | no change | 100.0% | [#61 fix: merge overlapping JaCoCo and Cobertura branches](https://github.com/evansims/coverlint/pull/61) |
 
 ## Source
 
@@ -73,122 +79,122 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
 +    56      return covered <= budget && missed <= budget-covered
 +    57  }
      58
-     59  func parseJacoco(data []byte) (*CoverageResult, error) {
-+    60      if err := rejectXMLEntities(data); err != nil {
-+    61          return nil, err
-+    62      }
-     63
-+    64      var report jacocoReport
-+    65      if err := xml.Unmarshal(data, &report); err != nil {
-+    66          return nil, fmt.Errorf("parsing jacoco XML: %w", err)
-+    67      }
+     59  func expandJacocoSlots(slots map[string]int64, prefix string, covered, missed int64) {
++    60      for i := int64(0); i < covered+missed; i++ {
++    61          var hit int64
++    62          if i < covered {
++    63              hit = 1
++    64          }
++    65          slots[prefix+strconv.FormatInt(i, 10)] = hit
+     66      }
+     67  }
      68
-+    69      if len(report.Counters) == 0 {
-+    70          return nil, fmt.Errorf("jacoco: no counters found at report level")
-+    71      }
-     72
-     73      // Use report-level counters for single-file summary
-+    74      result := &CoverageResult{}
-+    75
-+    76      for _, c := range report.Counters {
-+    77          if err := c.validate(); err != nil {
-+    78              return nil, err
-+    79          }
-+    80          total := c.Missed + c.Covered
-+    81          switch c.Type {
-     82          case "LINE":
-+    83              result.Line = &Metric{Hit: c.Covered, Total: total}
-     84          case "BRANCH":
-+    85              if total > 0 {
-+    86                  result.Branch = &Metric{Hit: c.Covered, Total: total}
-+    87              }
-     88          case "METHOD":
-+    89              if total > 0 {
-+    90                  result.Function = &Metric{Hit: c.Covered, Total: total}
-+    91              }
-     92          }
-     93      }
-     94
-+    95      if result.Line == nil {
-+    96          return nil, fmt.Errorf("jacoco: no LINE counter found")
-+    97      }
-     98
-     99      // Build per-file detail from line elements and sourcefile counters
-+   100      fileDetails := map[string]*FileLineDetail{}
-+   101      var reportExpanded int64
-+   102
-+   103      for _, pkg := range report.Packages {
-+   104          for _, sf := range pkg.SourceFiles {
-+   105              filePath := pkg.Name + "/" + sf.Name
-+   106              detail := &FileLineDetail{
-+   107                  Lines:     map[int]int64{},
-+   108                  Branches:  map[string]int64{},
-+   109                  Functions: map[string]int64{},
-+   110                  NoCounts:  true,
-+   111              }
-    112
-+   113              var expandedBranches int64
-+   114              for _, line := range sf.Lines {
-+   115                  if line.Mi < 0 || line.Ci < 0 || line.Mb < 0 || line.Cb < 0 {
-+   116                      return nil, fmt.Errorf("jacoco: invalid counts on line %d of %q", line.Nr, filePath)
-+   117                  }
-    118
-    119                  // A line is covered if it has any covered instructions
-+   120                  if line.Ci > 0 {
-+   121                      detail.Lines[line.Nr] = line.Ci
-+   122                  } else {
-+   123                      detail.Lines[line.Nr] = 0
-+   124                  }
-    125
-    126                  // Track individual branch points per line
-+   127                  if line.Mb > 0 || line.Cb > 0 {
-+   128                      budget := min(maxJacocoCounterExpansion-expandedBranches, maxJacocoReportExpansion-reportExpanded)
-+   129                      if !jacocoExpansionFits(line.Cb, line.Mb, budget) {
-    130                          // Use aggregate entries to prevent memory exhaustion from
-    131                          // crafted XML with enormous counter values
-+   132                          if line.Cb > 0 {
-+   133                              detail.Branches[strconv.Itoa(line.Nr)+":covered"] = line.Cb
-+   134                          }
-+   135                          if line.Mb > 0 {
-+   136                              detail.Branches[strconv.Itoa(line.Nr)+":missed"] = 0
-+   137                          }
-    138                      } else {
-+   139                          expandedBranches += line.Mb + line.Cb
-+   140                          reportExpanded += line.Mb + line.Cb
-+   141                          for i := int64(0); i < line.Cb; i++ {
-+   142                              detail.Branches[strconv.Itoa(line.Nr)+":"+strconv.FormatInt(i, 10)] = 1
-+   143                          }
-+   144                          for i := int64(0); i < line.Mb; i++ {
-+   145                              detail.Branches[strconv.Itoa(line.Nr)+":missed:"+strconv.FormatInt(i, 10)] = 0
-+   146                          }
-    147                      }
-    148                  }
-    149              }
-    150
-    151              // Track methods from sourcefile-level METHOD counter
-+   152              for _, c := range sf.Counters {
-+   153                  if err := c.validate(); err != nil {
-+   154                      return nil, err
-+   155                  }
-+   156                  if c.Type == "METHOD" {
-+   157                      budget := min(maxJacocoCounterExpansion, maxJacocoReportExpansion-reportExpanded)
-+   158                      if !jacocoExpansionFits(c.Covered, c.Missed, budget) {
-    159                          // Use aggregate entries to prevent memory exhaustion
-+   160                          if c.Covered > 0 {
-+   161                              detail.Functions[filePath+":method:covered"] = 1
-+   162                          }
-+   163                          if c.Missed > 0 {
-+   164                              detail.Functions[filePath+":method:missed"] = 0
-+   165                          }
-    166                      } else {
-+   167                          reportExpanded += c.Covered + c.Missed
-+   168                          for i := int64(0); i < c.Covered; i++ {
-+   169                              detail.Functions[filePath+":method:"+strconv.FormatInt(i, 10)] = 1
+     69  func parseJacoco(data []byte) (*CoverageResult, error) {
++    70      if err := rejectXMLEntities(data); err != nil {
++    71          return nil, err
++    72      }
+     73
++    74      var report jacocoReport
++    75      if err := xml.Unmarshal(data, &report); err != nil {
++    76          return nil, fmt.Errorf("parsing jacoco XML: %w", err)
++    77      }
+     78
++    79      if len(report.Counters) == 0 {
++    80          return nil, fmt.Errorf("jacoco: no counters found at report level")
++    81      }
+     82
+     83      // Use report-level counters for single-file summary
++    84      result := &CoverageResult{}
++    85
++    86      for _, c := range report.Counters {
++    87          if err := c.validate(); err != nil {
++    88              return nil, err
++    89          }
++    90          total := c.Missed + c.Covered
++    91          switch c.Type {
+     92          case "LINE":
++    93              result.Line = &Metric{Hit: c.Covered, Total: total}
+     94          case "BRANCH":
++    95              if total > 0 {
++    96                  result.Branch = &Metric{Hit: c.Covered, Total: total}
++    97              }
+     98          case "METHOD":
++    99              if total > 0 {
++   100                  result.Function = &Metric{Hit: c.Covered, Total: total}
++   101              }
+    102          }
+    103      }
+    104
++   105      if result.Line == nil {
++   106          return nil, fmt.Errorf("jacoco: no LINE counter found")
++   107      }
+    108
+    109      // Build per-file detail from line elements and sourcefile counters
++   110      fileDetails := map[string]*FileLineDetail{}
++   111      var reportExpanded int64
++   112
++   113      for _, pkg := range report.Packages {
++   114          for _, sf := range pkg.SourceFiles {
++   115              filePath := pkg.Name + "/" + sf.Name
++   116              detail := &FileLineDetail{
++   117                  Lines:     map[int]int64{},
++   118                  Branches:  map[string]int64{},
++   119                  Functions: map[string]int64{},
++   120                  NoCounts:  true,
++   121              }
+    122
++   123              var expandedBranches int64
++   124              for _, line := range sf.Lines {
++   125                  if line.Mi < 0 || line.Ci < 0 || line.Mb < 0 || line.Cb < 0 {
++   126                      return nil, fmt.Errorf("jacoco: invalid counts on line %d of %q", line.Nr, filePath)
++   127                  }
+    128
+    129                  // A line is covered if it has any covered instructions
++   130                  if line.Ci > 0 {
++   131                      detail.Lines[line.Nr] = line.Ci
++   132                  } else {
++   133                      detail.Lines[line.Nr] = 0
++   134                  }
+    135
+    136                  // Track individual branch points per line
++   137                  if line.Mb > 0 || line.Cb > 0 {
++   138                      budget := min(maxJacocoCounterExpansion-expandedBranches, maxJacocoReportExpansion-reportExpanded)
++   139                      if !jacocoExpansionFits(line.Cb, line.Mb, budget) {
+    140                          // Use aggregate entries to prevent memory exhaustion from
+    141                          // crafted XML with enormous counter values
++   142                          if line.Cb > 0 {
++   143                              detail.Branches[strconv.Itoa(line.Nr)+":covered"] = line.Cb
++   144                          }
++   145                          if line.Mb > 0 {
++   146                              detail.Branches[strconv.Itoa(line.Nr)+":missed"] = 0
++   147                          }
+    148                      } else {
++   149                          expandedBranches += line.Mb + line.Cb
++   150                          reportExpanded += line.Mb + line.Cb
++   151                          expandJacocoSlots(detail.Branches, strconv.Itoa(line.Nr)+":", line.Cb, line.Mb)
++   152                      }
+    153                  }
+    154              }
+    155
+    156              // Track methods from sourcefile-level METHOD counter
++   157              for _, c := range sf.Counters {
++   158                  if err := c.validate(); err != nil {
++   159                      return nil, err
++   160                  }
++   161                  if c.Type == "METHOD" {
++   162                      budget := min(maxJacocoCounterExpansion, maxJacocoReportExpansion-reportExpanded)
++   163                      if !jacocoExpansionFits(c.Covered, c.Missed, budget) {
+    164                          // Use aggregate entries to prevent memory exhaustion
++   165                          if c.Covered > 0 {
++   166                              detail.Functions[filePath+":method:covered"] = 1
++   167                          }
++   168                          if c.Missed > 0 {
++   169                              detail.Functions[filePath+":method:missed"] = 0
 +   170                          }
-+   171                          for i := int64(0); i < c.Missed; i++ {
-+   172                              detail.Functions[filePath+":method:missed:"+strconv.FormatInt(i, 10)] = 0
-+   173                          }
-    174                      }
+    171                      } else {
++   172                          reportExpanded += c.Covered + c.Missed
++   173                          expandJacocoSlots(detail.Functions, filePath+":method:", c.Covered, c.Missed)
++   174                      }
     175                  }
     176              }
     177

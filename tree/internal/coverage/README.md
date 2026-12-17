@@ -2,7 +2,7 @@
 
 # `internal/coverage/`
 
-**98.2%** covered: 1,592 of 1,622.
+**98.2%** covered: 1,632 of 1,662.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
@@ -17,9 +17,9 @@
 | [merge.go](merge.go.md) | 100.0% | ██████████ | 162 | 162 | 0 |
 | [output.go](output.go.md) | 94.5% | █████████░ | 137 | 145 | 8 |
 | [parse\_clover.go](parse_clover.go.md) | 100.0% | ██████████ | 61 | 61 | 0 |
-| [parse\_cobertura.go](parse_cobertura.go.md) | 100.0% | ██████████ | 62 | 62 | 0 |
+| [parse\_cobertura.go](parse_cobertura.go.md) | 100.0% | ██████████ | 103 | 103 | 0 |
 | [parse\_gocover.go](parse_gocover.go.md) | 98.1% | █████████░ | 51 | 52 | 1 |
-| [parse\_jacoco.go](parse_jacoco.go.md) | 100.0% | ██████████ | 82 | 82 | 0 |
+| [parse\_jacoco.go](parse_jacoco.go.md) | 100.0% | ██████████ | 81 | 81 | 0 |
 | [parse\_lcov.go](parse_lcov.go.md) | 100.0% | ██████████ | 154 | 154 | 0 |
 | [parser.go](parser.go.md) | 100.0% | ██████████ | 7 | 7 | 0 |
 | [patch.go](patch.go.md) | 100.0% | ██████████ | 85 | 85 | 0 |
