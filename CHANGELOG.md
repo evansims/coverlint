@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Merging JaCoCo reports that cover the same lines no longer lowers branch or method coverage. Two reports with 1 of 2 and 2 of 2 branches on a line read 66.7%; they now read 100%.
+
 ## [1.6.0] - 2026-12-15
 
 ### Added

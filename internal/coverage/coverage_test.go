@@ -368,6 +368,72 @@ func TestRunMergesCoberturaBranchTotals(t *testing.T) {
 	}
 }
 
+func TestRunMergesJacocoBranchesAndMethodsBySlot(t *testing.T) {
+	report := func(mb, cb, methodsMissed, methodsCovered int) string {
+		return fmt.Sprintf(`<report name="r"><package name="com/example"><sourcefile name="Foo.java"><line nr="12" mi="0" ci="3" mb="%[1]d" cb="%[2]d"/><counter type="LINE" missed="0" covered="1"/><counter type="BRANCH" missed="%[1]d" covered="%[2]d"/><counter type="METHOD" missed="%[3]d" covered="%[4]d"/></sourcefile></package><counter type="LINE" missed="0" covered="1"/><counter type="BRANCH" missed="%[1]d" covered="%[2]d"/><counter type="METHOD" missed="%[3]d" covered="%[4]d"/></report>`, mb, cb, methodsMissed, methodsCovered)
+	}
+	tests := []struct {
+		name         string
+		a, b         string
+		wantBranch   float64
+		wantFunction float64
+	}{
+		{
+			name:         "1 of 2 and 2 of 2 branches, 5 of 6 and 6 of 6 methods",
+			a:            report(1, 1, 1, 5),
+			b:            report(0, 2, 0, 6),
+			wantBranch:   100,
+			wantFunction: 100,
+		},
+		{
+			name:         "the same report twice",
+			a:            report(1, 1, 1, 5),
+			b:            report(1, 1, 1, 5),
+			wantBranch:   50,
+			wantFunction: (&Metric{Hit: 5, Total: 6}).Pct(),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			outputFile, _ := setupGitHubEnv(t)
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(tt.a), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "b.xml"), []byte(tt.b), 0644); err != nil {
+				t.Fatal(err)
+			}
+			setInputEnv(t, map[string]string{
+				"INPUT_PATH":              "a.xml, b.xml",
+				"INPUT_FORMAT":            "jacoco",
+				"INPUT_WORKING-DIRECTORY": dir,
+			})
+			captureStdout(t)
+
+			if err := Run(); err != nil {
+				t.Fatalf("Run() returned error: %v", err)
+			}
+			output, _ := os.ReadFile(outputFile)
+			var results []EntryResult
+			if err := json.Unmarshal([]byte(outputValue(t, string(output), "results")), &results); err != nil {
+				t.Fatalf("results output is not JSON: %v", err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("results has %d entries, want one jacoco entry", len(results))
+			}
+			if results[0].Branch == nil || results[0].Function == nil {
+				t.Fatalf("results entry has no branch or function: %+v", results[0])
+			}
+			if got := *results[0].Branch; got != tt.wantBranch {
+				t.Errorf("branch = %v, want %v", got, tt.wantBranch)
+			}
+			if got := *results[0].Function; got != tt.wantFunction {
+				t.Errorf("function = %v, want %v", got, tt.wantFunction)
+			}
+		})
+	}
+}
+
 func TestRunFormatListedTwice(t *testing.T) {
 	outputFile, summaryFile := setupGitHubEnv(t)
 	out := captureStdout(t)
