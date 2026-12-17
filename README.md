@@ -64,12 +64,12 @@ If your organization allows only selected actions, also allow `actions/upload-ar
 
 ## Coverage Insights
 
-Set `record: true` on the Coverlint step and add the publish action in a second workflow to keep coverage history on a branch of your repository, `coverlint` by default. Only the second workflow holds write permissions, so the comment works on pull requests from forks and Dependabot. [Coverage Insights](https://github.com/evansims/coverlint/blob/main/docs/insights.md) has both workflows.
+Set `record: true` on the Coverlint step and add the publish action in a second workflow to keep coverage history on a branch of your repository, `coverlint` by default. Only the second workflow holds write permissions, so its pull request comment works on pull requests from forks and Dependabot. [Coverage Insights](https://github.com/evansims/coverlint/blob/main/docs/insights.md) has both workflows.
 
-- **Pull request comment.** Each pull request gets one comment, edited by later runs, with its score against the base branch. A pull request that fails a check, lowers the score, or leaves changed lines uncovered also gets a trend chart and the uncovered lines. [More](https://github.com/evansims/coverlint/blob/main/docs/insights.md#the-pull-request-comment)
-- **Coverage report.** With `report: true`, each push to the default branch updates Markdown pages on the data branch that show each file's source marked by coverage. The report copies each measured source file to the data branch. [More](https://github.com/evansims/coverlint/blob/main/docs/insights.md#the-coverage-report)
-- **Badges.** The data branch holds a badge for the default branch and for each recorded branch: `![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)`. [More](https://github.com/evansims/coverlint/blob/main/docs/badges.md)
-- **Baselines.** `min-delta` sets how far a pull request's score may drop below the default branch's, using the baseline the publish action stores. [More](https://github.com/evansims/coverlint/blob/main/docs/baselines.md)
+- **[Pull request comment](https://github.com/evansims/coverlint/blob/main/docs/insights.md#the-pull-request-comment).** Each pull request gets one comment, edited by later runs, with its score against the base branch. A pull request that fails a check, lowers the score, or leaves changed lines uncovered also gets a trend chart and the uncovered lines.
+- **[Coverage report](https://github.com/evansims/coverlint/blob/main/docs/insights.md#the-coverage-report).** With `report: true`, each push to the default branch updates Markdown pages on the data branch that show each file's source marked by coverage. The report copies each measured source file to the data branch.
+- **[Badges](https://github.com/evansims/coverlint/blob/main/docs/badges.md).** The data branch holds a badge for the default branch and for each recorded branch: `![Coverage](https://raw.githubusercontent.com/OWNER/REPO/coverlint/coverage.svg)`.
+- **[Baselines](https://github.com/evansims/coverlint/blob/main/docs/baselines.md).** Load the baseline the publish action stores into the `baseline` input, and `min-delta` sets how far a pull request's score may drop below it.
 
 ## Inputs
 
