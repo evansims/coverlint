@@ -1539,12 +1539,12 @@ func TestRunSARIFNamesRepositoryPaths(t *testing.T) {
 		{
 			name:    "one file left out",
 			profile: "mode: set\ngithub.com/acme/app/internal/x/x.go:3.10,5.2 1 0\ngithub.com/acme/app/gen/y.go:3.10,5.2 1 0\n",
-			notice:  "::notice::SARIF left out 1 file that is not in the repository\n",
+			notice:  "::notice::SARIF left out 1 file that matches no single file in the repository\n",
 		},
 		{
 			name:    "two files left out",
 			profile: "mode: set\ngithub.com/acme/app/internal/x/x.go:3.10,5.2 1 0\ngithub.com/acme/app/gen/y.go:3.10,5.2 1 0\ngithub.com/acme/app/gen/z.go:3.10,5.2 1 0\n",
-			notice:  "::notice::SARIF left out 2 files that are not in the repository\n",
+			notice:  "::notice::SARIF left out 2 files that match no single file in the repository\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1578,6 +1578,35 @@ func TestRunSARIFNamesRepositoryPaths(t *testing.T) {
 				t.Errorf("stdout has the file list warning:\n%s", out)
 			}
 		})
+	}
+}
+
+func TestRunSARIFDoesNotCountAFullyCoveredFileItLeavesOut(t *testing.T) {
+	outputFile, _ := setupGitHubEnv(t)
+	out := captureStdout(t)
+	dir := t.TempDir()
+	writeTestFiles(t, dir, map[string]string{
+		"lcov.info": "SF:src/a.ts\nDA:1,0\nend_of_record\nSF:gen/b.ts\nDA:1,0\nend_of_record\nSF:gen/c.ts\nDA:1,1\nDA:2,1\nend_of_record\n",
+		"tree":      "src/a.ts\x00",
+	})
+	t.Chdir(dir)
+	setInputEnv(t, map[string]string{
+		"INPUT_PATH":     "lcov.info",
+		"INPUT_FORMAT":   "lcov",
+		"INPUT_SARIF":    "true",
+		"COVERLINT_TREE": filepath.Join(dir, "tree"),
+	})
+
+	if err := Run(); err != nil {
+		t.Fatalf("Run() returned error: %v", err)
+	}
+
+	if got, want := fmt.Sprint(sarifOutputURIs(t, outputFile)), "[src/a.ts]"; got != want {
+		t.Errorf("uris = %s, want %s", got, want)
+	}
+	notice := "::notice::SARIF left out 1 file that matches no single file in the repository\n"
+	if got := strings.Count(out.String(), notice); got != 1 {
+		t.Errorf("notice %q appears %d times, want once; stdout:\n%s", notice, got, out)
 	}
 }
 

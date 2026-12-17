@@ -242,9 +242,9 @@ func Run() error {
 		}
 		sarifDoc, leftOut := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion, repoPath)
 		if leftOut == 1 {
-			annotator.Emit("notice", "SARIF left out 1 file that is not in the repository")
+			annotator.Emit("notice", "SARIF left out 1 file that matches no single file in the repository")
 		} else if leftOut > 1 {
-			annotator.Emit("notice", fmt.Sprintf("SARIF left out %d files that are not in the repository", leftOut))
+			annotator.Emit("notice", fmt.Sprintf("SARIF left out %d files that match no single file in the repository", leftOut))
 		}
 		sarifBytes, merr := json.MarshalIndent(sarifDoc, "", "  ")
 		if merr != nil {
