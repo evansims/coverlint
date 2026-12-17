@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Merging JaCoCo reports that cover the same lines no longer lowers branch or method coverage. Two reports with 1 of 2 and 2 of 2 branches on a line read 66.7%; they now read 100%.
+- Merging Cobertura reports that cover the same files reads branch coverage line by line from `condition-coverage`. Reports at 35 of 50 and 10 of 50 branches read 45%; a merged line now has the most branches any one report covered. Reports without `condition-coverage` still add their totals.
 
 ## [1.6.0] - 2026-12-15
 
