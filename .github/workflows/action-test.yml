@@ -130,7 +130,7 @@ jobs:
           [[ "$PATCH_OUTCOME" == "failure" ]] || fail "expected a failed step when changed lines are below the minimum, got '${PATCH_OUTCOME}'"
           jq -e '.covered == 3 and .total == 4' <<<"$PATCH_RESULT" >/dev/null || fail "patch output does not report 3 of 4 changed lines: ${PATCH_RESULT}"
           sarif_uris=$(jq -c '[.runs[].results[].locations[].physicalLocation.artifactLocation.uri] | unique' <<<"$SARIF_RESULT") || fail "sarif output is not SARIF JSON: ${SARIF_RESULT}"
-          [[ "$sarif_uris" == '["internal/coverage/sarif.go"]' ]] || fail "expected SARIF to name the tracked file by its repository path and leave out the file not in the repository, got ${sarif_uris}"
+          [[ "$sarif_uris" == '["cmd/coverlint/main.go"]' ]] || fail "expected SARIF to name the tracked file by its repository path and leave out the file not in the repository, got ${sarif_uris}"
           records=()
           for record in coverlint-records/coverlint-record.json coverlint-records/*/coverlint-record.json; do
             if [[ -f "$record" ]]; then records+=("$record"); fi

@@ -1,4 +1,4 @@
 mode: set
-github.com/evansims/coverlint/internal/coverage/sarif.go:10.30,12.2 1 1
-github.com/evansims/coverlint/internal/coverage/sarif.go:14.40,16.2 1 0
+github.com/evansims/coverlint/cmd/coverlint/main.go:10.30,12.2 1 1
+github.com/evansims/coverlint/cmd/coverlint/main.go:14.40,16.2 1 0
 github.com/evansims/coverlint/internal/coverage/missing.go:3.10,5.2 1 0
