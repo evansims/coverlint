@@ -76,7 +76,7 @@ inputs:
     required: false
     default: 'false'
   token:
-    description: 'Token used to fetch the pull request diff when min-patch is set or record is true, and the stored baseline when min-delta is set. Needs contents: read, and pull-requests: read when the head commit is checked out.'
+    description: 'Token used to fetch the pull request diff when min-patch is set or record is true, and the stored baseline when min-delta is set and baseline is empty. Needs contents: read, and pull-requests: read when the head commit is checked out.'
     required: false
     default: ${{ github.token }}
 
