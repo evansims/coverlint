@@ -39,6 +39,6 @@ jobs:
           sarif_file: coverage.sarif
 ```
 
-The output holds up to 500 results in path order, dropping files that sort later. Set a number, such as `sarif: 200`, for another cap within GitHub's 1 MB limit on job outputs.
+The output holds up to 500 results in path order, dropping files that sort later. Set a number, such as `sarif: 200`, for another cap. The workflow above passes the SARIF as a job output, and GitHub limits a job's outputs to 1 MB.
 
 Results name files by their path from the repository root, found with `git ls-files` when the repository is checked out at the workspace root. Otherwise they keep the report's paths, with a warning. Results for files that match no single tracked file, including files in Git submodules and untracked generated files, are left out with a notice.

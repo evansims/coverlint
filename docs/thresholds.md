@@ -30,7 +30,7 @@ A floor for a metric the file does not report, such as `min-branch` with `gocove
 
 ## Changed lines
 
-`min-patch` sets the minimum percentage of the lines a pull request adds or modifies that tests must cover. Coverlint checks it on `pull_request` events only.
+`min-patch` sets the minimum percentage of the lines a pull request adds or modifies that tests must cover. Coverlint checks it on `pull_request` events only, and a shortfall fails with `coverage: changed lines 65.5% < 80.0% required (30 of 87 not covered)`.
 
 ```yaml
 - uses: evansims/coverlint@v1
@@ -66,5 +66,5 @@ A changed file matches a report entry when one path ends with the other, by whol
 - `\` reads as `/`, and a relative report path is also tried with `working-directory` in front.
 - A report path no longer than the changed path needs only to end the same way.
 - A longer report path's extra leading part must lie within the directories shared by every entry of its kind (Go cover profile entries, absolute paths, or other relative paths), counting a prepended `working-directory` as shared. So an unlisted root `main.go` does not match a measured `cmd/app/main.go` when other measured files sit outside `cmd/app`. Go or absolute entries that share no leading directory skip this check.
-- Among equal matches, the entry with the shortest extra part wins if it alone is that short and every other tied entry's extra part starts with it: `src/a.ts` matches `src/a.ts` over `src/src/a.ts`. Otherwise the changed file is left out and named in the job summary, as are changed files that match one entry equally well.
+- Among equal matches, the entry with the shortest extra part wins if it alone is that short and every other tied entry's extra part starts with it: `src/a.ts` matches `src/a.ts` over `src/src/a.ts`. Otherwise the changed file is left out and named in the job summary. When several changed files match the same entry equally well, all of them are left out.
 - When every measured file of a kind sits in one directory, an unlisted root file matches a measured file of the same name there: a new root `a.ts` matches `src/a.ts` when `src` holds every measured file.

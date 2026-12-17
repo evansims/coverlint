@@ -4,7 +4,7 @@ This page covers what Coverlint reads and sends, and how to pin and verify relea
 
 ## Tokens and data
 
-Your coverage file stays on the runner. With `record: true`, its totals and per-line results go to a workflow artifact of your repository. No step gets a token or secret, except that with `min-patch` or `record: true` the action uses the job's `GITHUB_TOKEN` for one [read](thresholds.md#permissions) of a pull request's diff. The check therefore works on pull requests from forks and Dependabot.
+Your coverage file stays on the runner. With `record: true`, its totals and per-line results go to a workflow artifact of your repository. No step of the coverage action gets a token or secret by default. With `min-patch` or `record: true`, it uses the job's `GITHUB_TOKEN` for one [read](thresholds.md#permissions) of a pull request's diff, so the check works on pull requests from forks and Dependabot. The publish action uses its `token` input, with the [write permissions](reference.md#publish-inputs) it needs.
 
 ## Allowed actions
 
