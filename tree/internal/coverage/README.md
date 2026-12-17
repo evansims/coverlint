@@ -2,15 +2,15 @@
 
 # `internal/coverage/`
 
-**98.2%** covered: 1,731 of 1,763.
+**98.2%** covered: 1,754 of 1,786.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
 | [annotations.go](annotations.go.md) | 100.0% | ██████████ | 11 | 11 | 0 |
 | [badge.go](badge.go.md) | 100.0% | ██████████ | 51 | 51 | 0 |
 | [baseline.go](baseline.go.md) | 100.0% | ██████████ | 24 | 24 | 0 |
-| [config.go](config.go.md) | 98.0% | █████████░ | 97 | 99 | 2 |
-| [coverage.go](coverage.go.md) | 97.1% | █████████░ | 231 | 238 | 7 |
+| [config.go](config.go.md) | 98.0% | █████████░ | 100 | 102 | 2 |
+| [coverage.go](coverage.go.md) | 97.3% | █████████░ | 251 | 258 | 7 |
 | [discover.go](discover.go.md) | 89.6% | ████████░░ | 60 | 67 | 7 |
 | [errors.go](errors.go.md) | 100.0% | ██████████ | 3 | 3 | 0 |
 | [lines.go](lines.go.md) | 100.0% | ██████████ | 79 | 79 | 0 |

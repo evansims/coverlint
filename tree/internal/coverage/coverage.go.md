@@ -2,18 +2,19 @@
 
 # `internal/coverage/coverage.go`
 
-**97.1%** of statements covered: 231 of 238. 14 lines not covered.
+**97.3%** of statements covered: 251 of 258. 14 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go) at `2ce9a81`
+[View on GitHub](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go) at `e7a829b`
 
 ## Uncovered lines
 
-[24-25](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L24-L25), [30-31](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L30-L31), [38-39](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L38-L39), [105-106](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L105-L106), [251-252](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L251-L252), [284-285](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L284-L285), [366-367](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/coverage.go#L366-L367)
+[24-25](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L24-L25), [30-31](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L30-L31), [38-39](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L38-L39), [105-106](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L105-L106), [246-247](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L246-L247), [279-280](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L279-L280), [403-404](https://github.com/evansims/coverlint/blob/e7a829b53c297ecc45463f718751bc7731d4c9f6/internal/coverage/coverage.go#L403-L404)
 
 ## History
 
 | Date | Change | Coverage | Pull request |
 | :--- | ---: | ---: | :--- |
+| 2026-12-17 | ▲ 0.2 | 97.3% | [#64 feat\(action\): load the stored baseline when min-delta is set](https://github.com/evansims/coverlint/pull/64) |
 | 2026-12-17 | ▲ 0.1 | 97.1% | [#62 feat\(sarif\): name files by their repository path](https://github.com/evansims/coverlint/pull/62) |
 
 ## Source
@@ -207,254 +208,291 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
     184      }
     185
     186      // Baseline comparison (before writing outputs so cr.Passed reflects delta violations)
-+   187      if inp.Baseline != "" {
-+   188          prev, loadErr := LoadBaseline(inp.Baseline)
-+   189          if loadErr != nil {
-+   190              annotator.Emit("warning", fmt.Sprintf("failed to load baseline: %v", loadErr))
-+   191          } else {
-+   192              deltaViolations := CompareBaseline(prev, cr.Score, inp.MinDelta)
-+   193              if len(deltaViolations) > 0 {
-+   194                  cr.Violations = append(cr.Violations, deltaViolations...)
-+   195                  cr.Passed = false
-+   196                  for _, v := range deltaViolations {
-+   197                      annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
-+   198                  }
-    199              }
-    200          }
-+   201      } else if inp.MinDelta != nil {
-+   202          annotator.Emit("warning", "min-delta is set but no baseline was provided, so the delta comparison was skipped")
-+   203      }
-    204
-+   205      if patchErr != nil {
-+   206          annotator.Emit("warning", fmt.Sprintf("changed-line coverage skipped: %v", patchErr))
-+   207      }
-+   208      var sections []string
-+   209      if patchResult != nil {
-+   210          if patchFailure != nil {
-+   211              cr.Violations = append(cr.Violations, *patchFailure)
-+   212              cr.Passed = false
-+   213              annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(*patchFailure))
-+   214          }
-+   215          emitPatchAnnotations(annotator, patchResult)
-+   216          sections = append(sections, patchSummary(patchResult, inp.MinPatch))
-    217      }
-    218
-+   219      totalEntry.Passed = cr.Passed
-+   220
-+   221      var resultsForOutput []EntryResult
-+   222      var totalForSummary *EntryResult
-+   223      if multiFormat {
-+   224          resultsForOutput = entryResults
-+   225          totalForSummary = &totalEntry
-+   226      } else {
-+   227          resultsForOutput = []EntryResult{totalEntry}
-+   228      }
-    229
-    230      // Compute suggestions if enabled
-+   231      var suggestions []Suggestion
-+   232      if inp.Suggestions && len(combined.Files) > 0 {
-+   233          suggestions = RankSuggestions(combined.Files)
-+   234      }
-    235
-    236      // Generate SARIF report if configured
-+   237      var sarifJSON string
-+   238      if inp.SARIFMaxResults > 0 {
-+   239          repoPath, ok := sarifRepoPaths(inp, combined)
-+   240          if !ok {
-+   241              annotator.Emit("warning", "SARIF uses the paths in the coverage report, because the repository's file list could not be read")
-+   242          }
-+   243          sarifDoc, leftOut := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion, repoPath)
-+   244          if leftOut == 1 {
-+   245              annotator.Emit("notice", "SARIF left out 1 file that matches no single file in the repository")
-+   246          } else if leftOut > 1 {
-+   247              annotator.Emit("notice", fmt.Sprintf("SARIF left out %d files that match no single file in the repository", leftOut))
-+   248          }
-+   249          sarifBytes, merr := json.MarshalIndent(sarifDoc, "", "  ")
-+   250          if merr != nil {
--   251              annotator.Emit("warning", fmt.Sprintf("failed to marshal SARIF: %v", merr))
--   252          } else {
-+   253              sarifJSON = string(sarifBytes)
-+   254              annotator.Emit("notice", "SARIF output generated")
-+   255          }
-    256      }
-    257
-    258      // Write job summary and outputs
-    259      // For multi-format, include per-format rows + total footer
-+   260      allResults := resultsForOutput
-+   261      if totalForSummary != nil {
-+   262          allResults = append(allResults, *totalForSummary)
-+   263      }
-    264
-+   265      if err := WriteJobSummary(allResults, totalForSummary != nil, suggestions, sections...); err != nil {
-+   266          annotator.Emit("warning", fmt.Sprintf("failed to write job summary: %v", err))
-+   267      }
-    268
-    269      // Always generate baseline output
-+   270      var baselineOutput *BaselineData
-+   271      bd := GenerateBaseline(allResults)
-+   272      baselineOutput = &bd
-+   273
-+   274      if err := WriteOutputs(cr.Passed, allResults, baselineOutput, sarifJSON); err != nil {
-+   275          annotator.Emit("warning", fmt.Sprintf("failed to write outputs: %v", err))
-+   276      }
-    277
-+   278      if patchResult != nil {
-+   279          patchJSON, perr := json.Marshal(patchResult)
-+   280          if perr == nil {
-+   281              perr = WriteOutput("patch", string(patchJSON))
-+   282          }
-+   283          if perr != nil {
--   284              annotator.Emit("warning", fmt.Sprintf("failed to write patch output: %v", perr))
--   285          }
-    286      }
-    287
-+   288      if inp.Record {
-+   289          recordPath, err := saveRecord(inp.RecordDir, buildRecord(inp, cr, combined, patchResult))
-+   290          if err != nil {
-+   291              annotator.Emit("warning", err.Error())
-+   292          } else if data := buildLineData(inp, combined); data != nil {
-+   293              if err := saveLines(recordPath, data); err != nil {
-+   294                  annotator.Emit("warning", err.Error())
-+   295              }
-    296          }
-    297      }
-    298
-+   299      if !cr.Passed && inp.FailOnError {
-+   300          return &ThresholdError{Message: "coverage below threshold"}
-+   301      }
-    302
-+   303      return nil
-    304  }
-    305
-    306  func violationLevel(failOnError bool) string {
-+   307      if failOnError {
-+   308          return "error"
-+   309      }
-+   310      return "warning"
-    311  }
-    312
-    313  // parseWithFormats tries each parser in order against each file and groups
-    314  // results by which parser succeeded. Used when paths are known but format
-    315  // may need to be auto-detected (or when multiple formats are configured
-    316  // with explicit paths).
-    317  func parseWithFormats(paths []string, formats []string, workDir string) ([]formatResult, error) {
-+   318      type namedParser struct {
-+   319          name   string
-+   320          parser parserFunc
-+   321      }
-+   322      var nps []namedParser
-+   323      for _, f := range formats {
-+   324          p, err := getParser(f)
-+   325          if err != nil {
-+   326              return nil, err
-+   327          }
-+   328          nps = append(nps, namedParser{name: f, parser: p})
++   187      if prev, warning := resolveBaseline(inp); warning != "" {
++   188          annotator.Emit("warning", warning)
++   189      } else if prev != nil {
++   190          deltaViolations := CompareBaseline(prev, cr.Score, inp.MinDelta)
++   191          if len(deltaViolations) > 0 {
++   192              cr.Violations = append(cr.Violations, deltaViolations...)
++   193              cr.Passed = false
++   194              for _, v := range deltaViolations {
++   195                  annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(v))
++   196              }
+    197          }
+    198      }
+    199
++   200      if patchErr != nil {
++   201          annotator.Emit("warning", fmt.Sprintf("changed-line coverage skipped: %v", patchErr))
++   202      }
++   203      var sections []string
++   204      if patchResult != nil {
++   205          if patchFailure != nil {
++   206              cr.Violations = append(cr.Violations, *patchFailure)
++   207              cr.Passed = false
++   208              annotator.Emit(violationLevel(inp.FailOnError), FormatViolation(*patchFailure))
++   209          }
++   210          emitPatchAnnotations(annotator, patchResult)
++   211          sections = append(sections, patchSummary(patchResult, inp.MinPatch))
+    212      }
+    213
++   214      totalEntry.Passed = cr.Passed
++   215
++   216      var resultsForOutput []EntryResult
++   217      var totalForSummary *EntryResult
++   218      if multiFormat {
++   219          resultsForOutput = entryResults
++   220          totalForSummary = &totalEntry
++   221      } else {
++   222          resultsForOutput = []EntryResult{totalEntry}
++   223      }
+    224
+    225      // Compute suggestions if enabled
++   226      var suggestions []Suggestion
++   227      if inp.Suggestions && len(combined.Files) > 0 {
++   228          suggestions = RankSuggestions(combined.Files)
++   229      }
+    230
+    231      // Generate SARIF report if configured
++   232      var sarifJSON string
++   233      if inp.SARIFMaxResults > 0 {
++   234          repoPath, ok := sarifRepoPaths(inp, combined)
++   235          if !ok {
++   236              annotator.Emit("warning", "SARIF uses the paths in the coverage report, because the repository's file list could not be read")
++   237          }
++   238          sarifDoc, leftOut := GenerateSARIF(combined.FileDetails, combined.BlockDetails, inp.SARIFMaxResults, inp.ToolVersion, repoPath)
++   239          if leftOut == 1 {
++   240              annotator.Emit("notice", "SARIF left out 1 file that matches no single file in the repository")
++   241          } else if leftOut > 1 {
++   242              annotator.Emit("notice", fmt.Sprintf("SARIF left out %d files that match no single file in the repository", leftOut))
++   243          }
++   244          sarifBytes, merr := json.MarshalIndent(sarifDoc, "", "  ")
++   245          if merr != nil {
+-   246              annotator.Emit("warning", fmt.Sprintf("failed to marshal SARIF: %v", merr))
+-   247          } else {
++   248              sarifJSON = string(sarifBytes)
++   249              annotator.Emit("notice", "SARIF output generated")
++   250          }
+    251      }
+    252
+    253      // Write job summary and outputs
+    254      // For multi-format, include per-format rows + total footer
++   255      allResults := resultsForOutput
++   256      if totalForSummary != nil {
++   257          allResults = append(allResults, *totalForSummary)
++   258      }
+    259
++   260      if err := WriteJobSummary(allResults, totalForSummary != nil, suggestions, sections...); err != nil {
++   261          annotator.Emit("warning", fmt.Sprintf("failed to write job summary: %v", err))
++   262      }
+    263
+    264      // Always generate baseline output
++   265      var baselineOutput *BaselineData
++   266      bd := GenerateBaseline(allResults)
++   267      baselineOutput = &bd
++   268
++   269      if err := WriteOutputs(cr.Passed, allResults, baselineOutput, sarifJSON); err != nil {
++   270          annotator.Emit("warning", fmt.Sprintf("failed to write outputs: %v", err))
++   271      }
+    272
++   273      if patchResult != nil {
++   274          patchJSON, perr := json.Marshal(patchResult)
++   275          if perr == nil {
++   276              perr = WriteOutput("patch", string(patchJSON))
++   277          }
++   278          if perr != nil {
+-   279              annotator.Emit("warning", fmt.Sprintf("failed to write patch output: %v", perr))
+-   280          }
+    281      }
+    282
++   283      if inp.Record {
++   284          recordPath, err := saveRecord(inp.RecordDir, buildRecord(inp, cr, combined, patchResult))
++   285          if err != nil {
++   286              annotator.Emit("warning", err.Error())
++   287          } else if data := buildLineData(inp, combined); data != nil {
++   288              if err := saveLines(recordPath, data); err != nil {
++   289                  annotator.Emit("warning", err.Error())
++   290              }
+    291          }
+    292      }
+    293
++   294      if !cr.Passed && inp.FailOnError {
++   295          return &ThresholdError{Message: "coverage below threshold"}
++   296      }
+    297
++   298      return nil
+    299  }
+    300
+    301  func resolveBaseline(inp *Input) (*BaselineData, string) {
++   302      source := inp.Baseline
++   303      switch {
++   304      case source != "":
+    305      case inp.BaselinePath != "":
++   306          data, err := readBaselineFile(inp.BaselinePath)
++   307          if err != nil {
++   308              return nil, fmt.Sprintf("failed to load baseline: %v", err)
++   309          }
++   310          source = data
+    311      case inp.MinDelta == nil:
++   312          return nil, ""
+    313      default:
++   314          return nil, noBaselineWarning(inp)
+    315      }
++   316      prev, err := LoadBaseline(source)
++   317      if err != nil {
++   318          return nil, fmt.Sprintf("failed to load baseline: %v", err)
++   319      }
++   320      return prev, ""
+    321  }
+    322
+    323  func noBaselineWarning(inp *Input) string {
++   324      switch inp.BaselineStatus {
+    325      case "missing":
++   326          return fmt.Sprintf("min-delta is set but no coverage-baseline.json was found on branch %s, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes; if it has, check that the token can read this repository.", inp.BaselineBranch)
+    327      case "error":
++   328          return fmt.Sprintf("min-delta is set but the stored baseline could not be read from branch %s, so the delta comparison was skipped. The token needs contents: read.", inp.BaselineBranch)
     329      }
-    330
-+   331      results := map[string][]*CoverageResult{}
-+   332      for _, p := range paths {
-+   333          fullPath := filepath.Join(workDir, p)
-+   334          data, err := readCoverageFile(fullPath)
-+   335          if err != nil {
-+   336              return nil, err
-+   337          }
-    338
-+   339          matched := false
-+   340          var failures []string
-+   341          for _, np := range nps {
-+   342              result, err := np.parser(data)
-+   343              if err == nil {
-+   344                  results[np.name] = append(results[np.name], result)
-+   345                  matched = true
-+   346                  break
-    347              }
-+   348              failures = append(failures, parserFailure(np.name, err))
-    349          }
-+   350          if !matched {
-+   351              if len(failures) == 1 {
-+   352                  return nil, fmt.Errorf("parsing %q: %s", p, failures[0])
-+   353              }
-+   354              return nil, fmt.Errorf("parsing %q: no configured parser succeeded (%s)", p, strings.Join(failures, "; "))
-    355          }
-    356      }
-    357
-    358      // Preserve format order from input
-+   359      var out []formatResult
++   330      return "min-delta is set but no baseline was provided, so the delta comparison was skipped"
+    331  }
+    332
+    333  func readBaselineFile(path string) (string, error) {
++   334      f, err := os.Open(path)
++   335      if err != nil {
++   336          return "", err
++   337      }
++   338      defer func() { _ = f.Close() }()
++   339      data, err := io.ReadAll(io.LimitReader(f, maxBaselineSize+1))
++   340      return string(data), err
+    341  }
+    342
+    343  func violationLevel(failOnError bool) string {
++   344      if failOnError {
++   345          return "error"
++   346      }
++   347      return "warning"
+    348  }
+    349
+    350  // parseWithFormats tries each parser in order against each file and groups
+    351  // results by which parser succeeded. Used when paths are known but format
+    352  // may need to be auto-detected (or when multiple formats are configured
+    353  // with explicit paths).
+    354  func parseWithFormats(paths []string, formats []string, workDir string) ([]formatResult, error) {
++   355      type namedParser struct {
++   356          name   string
++   357          parser parserFunc
++   358      }
++   359      var nps []namedParser
 +   360      for _, f := range formats {
-+   361          if r, ok := results[f]; ok {
-+   362              out = append(out, formatResult{Format: f, Results: r})
-+   363          }
-    364      }
-+   365      if len(out) == 0 {
--   366          return nil, fmt.Errorf("no coverage reports could be parsed")
--   367      }
-+   368      return out, nil
-    369  }
-    370
-    371  const maxParserFailureLength = 300
-    372
-    373  func parserFailure(format string, err error) string {
-+   374      reason := err.Error()
-+   375      if !strings.HasPrefix(reason, format+": ") {
-+   376          reason = format + ": " + reason
-+   377      }
-+   378      if len(reason) > maxParserFailureLength {
-+   379          reason = strings.ToValidUTF8(reason[:maxParserFailureLength], "") + "..."
-+   380      }
-+   381      return reason
-    382  }
-    383
-    384  // buildEntryResult creates an EntryResult from a CoverageResult.
-    385  func buildEntryResult(name string, r *CoverageResult, w Weights) EntryResult {
-+   386      entry := EntryResult{Name: name}
-+   387      if r.Line != nil {
-+   388          pct := r.Line.Pct()
-+   389          entry.Line = &pct
-+   390      }
-+   391      if r.Branch != nil {
-+   392          pct := r.Branch.Pct()
-+   393          entry.Branch = &pct
-+   394      }
-+   395      if r.Function != nil {
-+   396          pct := r.Function.Pct()
-+   397          entry.Function = &pct
-+   398      }
-+   399      score := CoverageScore(entry.Line, entry.Branch, entry.Function, w)
-+   400      entry.Score = &score
-+   401      return entry
-    402  }
-    403
-    404  // discoverAndParse auto-discovers and parses coverage files for a single format.
-    405  func discoverAndParse(format, workDir string, annotator *Annotator) ([]*CoverageResult, error) {
-+   406      parser, err := getParser(format)
-+   407      if err != nil {
-+   408          return nil, err
-+   409      }
-    410
-+   411      discovered, err := DiscoverReports(format, workDir)
-+   412      if err != nil {
-+   413          return nil, err
++   361          p, err := getParser(f)
++   362          if err != nil {
++   363              return nil, err
++   364          }
++   365          nps = append(nps, namedParser{name: f, parser: p})
+    366      }
+    367
++   368      results := map[string][]*CoverageResult{}
++   369      for _, p := range paths {
++   370          fullPath := filepath.Join(workDir, p)
++   371          data, err := readCoverageFile(fullPath)
++   372          if err != nil {
++   373              return nil, err
++   374          }
+    375
++   376          matched := false
++   377          var failures []string
++   378          for _, np := range nps {
++   379              result, err := np.parser(data)
++   380              if err == nil {
++   381                  results[np.name] = append(results[np.name], result)
++   382                  matched = true
++   383                  break
+    384              }
++   385              failures = append(failures, parserFailure(np.name, err))
+    386          }
++   387          if !matched {
++   388              if len(failures) == 1 {
++   389                  return nil, fmt.Errorf("parsing %q: %s", p, failures[0])
++   390              }
++   391              return nil, fmt.Errorf("parsing %q: no configured parser succeeded (%s)", p, strings.Join(failures, "; "))
+    392          }
+    393      }
+    394
+    395      // Preserve format order from input
++   396      var out []formatResult
++   397      for _, f := range formats {
++   398          if r, ok := results[f]; ok {
++   399              out = append(out, formatResult{Format: f, Results: r})
++   400          }
+    401      }
++   402      if len(out) == 0 {
+-   403          return nil, fmt.Errorf("no coverage reports could be parsed")
+-   404      }
++   405      return out, nil
+    406  }
+    407
+    408  const maxParserFailureLength = 300
+    409
+    410  func parserFailure(format string, err error) string {
++   411      reason := err.Error()
++   412      if !strings.HasPrefix(reason, format+": ") {
++   413          reason = format + ": " + reason
 +   414      }
-+   415      annotator.Emit("notice", fmt.Sprintf("auto-discovered %d %s report(s): %s",
-+   416          len(discovered), format, strings.Join(discovered, ", ")))
-+   417
-+   418      var results []*CoverageResult
-+   419      for _, p := range discovered {
-+   420          fullPath := filepath.Join(workDir, p)
-+   421          data, err := readCoverageFile(fullPath)
-+   422          if err != nil {
-+   423              return nil, err
-+   424          }
-    425
-+   426          result, err := parser(data)
-+   427          if err != nil {
-+   428              return nil, fmt.Errorf("parsing %q: %w", p, err)
-+   429          }
-+   430          results = append(results, result)
-    431      }
-    432
-+   433      return results, nil
-    434  }
++   415      if len(reason) > maxParserFailureLength {
++   416          reason = strings.ToValidUTF8(reason[:maxParserFailureLength], "") + "..."
++   417      }
++   418      return reason
+    419  }
+    420
+    421  // buildEntryResult creates an EntryResult from a CoverageResult.
+    422  func buildEntryResult(name string, r *CoverageResult, w Weights) EntryResult {
++   423      entry := EntryResult{Name: name}
++   424      if r.Line != nil {
++   425          pct := r.Line.Pct()
++   426          entry.Line = &pct
++   427      }
++   428      if r.Branch != nil {
++   429          pct := r.Branch.Pct()
++   430          entry.Branch = &pct
++   431      }
++   432      if r.Function != nil {
++   433          pct := r.Function.Pct()
++   434          entry.Function = &pct
++   435      }
++   436      score := CoverageScore(entry.Line, entry.Branch, entry.Function, w)
++   437      entry.Score = &score
++   438      return entry
+    439  }
+    440
+    441  // discoverAndParse auto-discovers and parses coverage files for a single format.
+    442  func discoverAndParse(format, workDir string, annotator *Annotator) ([]*CoverageResult, error) {
++   443      parser, err := getParser(format)
++   444      if err != nil {
++   445          return nil, err
++   446      }
+    447
++   448      discovered, err := DiscoverReports(format, workDir)
++   449      if err != nil {
++   450          return nil, err
++   451      }
++   452      annotator.Emit("notice", fmt.Sprintf("auto-discovered %d %s report(s): %s",
++   453          len(discovered), format, strings.Join(discovered, ", ")))
++   454
++   455      var results []*CoverageResult
++   456      for _, p := range discovered {
++   457          fullPath := filepath.Join(workDir, p)
++   458          data, err := readCoverageFile(fullPath)
++   459          if err != nil {
++   460              return nil, err
++   461          }
+    462
++   463          result, err := parser(data)
++   464          if err != nil {
++   465              return nil, fmt.Errorf("parsing %q: %w", p, err)
++   466          }
++   467          results = append(results, result)
+    468      }
+    469
++   470      return results, nil
+    471  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

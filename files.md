@@ -9,11 +9,11 @@ Most uncovered first.
 | [internal/publish/store.go](tree/internal/publish/store.go.md) | 94.5% | █████████░ | 392 | 415 | 23 |
 | [internal/publish/reportstore.go](tree/internal/publish/reportstore.go.md) | 89.5% | ████████░░ | 128 | 143 | 15 |
 | [internal/coverage/output.go](tree/internal/coverage/output.go.md) | 94.5% | █████████░ | 137 | 145 | 8 |
-| [internal/coverage/coverage.go](tree/internal/coverage/coverage.go.md) | 97.1% | █████████░ | 231 | 238 | 7 |
+| [internal/coverage/coverage.go](tree/internal/coverage/coverage.go.md) | 97.3% | █████████░ | 251 | 258 | 7 |
 | [internal/coverage/discover.go](tree/internal/coverage/discover.go.md) | 89.6% | ████████░░ | 60 | 67 | 7 |
 | [internal/source/source.go](tree/internal/source/source.go.md) | 93.2% | █████████░ | 96 | 103 | 7 |
 | [internal/coverage/sarif.go](tree/internal/coverage/sarif.go.md) | 97.7% | █████████░ | 128 | 131 | 3 |
-| [internal/coverage/config.go](tree/internal/coverage/config.go.md) | 98.0% | █████████░ | 97 | 99 | 2 |
+| [internal/coverage/config.go](tree/internal/coverage/config.go.md) | 98.0% | █████████░ | 100 | 102 | 2 |
 | [internal/coverage/record.go](tree/internal/coverage/record.go.md) | 95.3% | █████████░ | 41 | 43 | 2 |
 | [internal/coverage/repopaths.go](tree/internal/coverage/repopaths.go.md) | 96.8% | █████████░ | 60 | 62 | 2 |
 | [internal/lines/lines.go](tree/internal/lines/lines.go.md) | 97.9% | █████████░ | 95 | 97 | 2 |
