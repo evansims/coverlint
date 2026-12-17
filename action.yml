@@ -167,7 +167,7 @@ runs:
       shell: bash
       env:
         TOKEN: ${{ inputs.token }}
-        BRANCH: ${{ inputs.baseline-branch }}
+        BRANCH: ${{ inputs.baseline-branch || 'coverlint' }}
       run: |
         status() { echo "status=$1" >> "$GITHUB_OUTPUT"; exit 0; }
         temp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"

@@ -1039,16 +1039,21 @@ func TestRunBaselineInputWinsOverFile(t *testing.T) {
 }
 
 func TestRunWarnsWhenStoredBaselineMissing(t *testing.T) {
-	testRunWarnsAboutStoredBaseline(t, "missing",
+	testRunWarnsAboutStoredBaseline(t, "missing", "release/x",
 		"::warning::min-delta is set but branch release/x holds no coverage-baseline.json yet, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes.\n")
 }
 
+func TestRunWarnsWhenStoredBaselineMissingNamesTheDefaultBranch(t *testing.T) {
+	testRunWarnsAboutStoredBaseline(t, "missing", "",
+		"::warning::min-delta is set but branch coverlint holds no coverage-baseline.json yet, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes.\n")
+}
+
 func TestRunWarnsWhenStoredBaselineUnreadable(t *testing.T) {
-	testRunWarnsAboutStoredBaseline(t, "error",
+	testRunWarnsAboutStoredBaseline(t, "error", "release/x",
 		"::warning::min-delta is set but the stored baseline could not be read from branch release/x, so the delta comparison was skipped. The token needs contents: read.\n")
 }
 
-func testRunWarnsAboutStoredBaseline(t *testing.T, status, want string) {
+func testRunWarnsAboutStoredBaseline(t *testing.T, status, branch, want string) {
 	t.Helper()
 	setupGitHubEnv(t)
 	out := captureStdout(t)
@@ -1057,9 +1062,15 @@ func testRunWarnsAboutStoredBaseline(t *testing.T, status, want string) {
 		"INPUT_FORMAT":              "lcov",
 		"INPUT_WORKING-DIRECTORY":   filepath.Join("..", "..", "testdata", "lcov"),
 		"INPUT_MIN-DELTA":           "0",
-		"INPUT_BASELINE-BRANCH":     "release/x",
 		"COVERLINT_BASELINE_STATUS": status,
 	})
+	if branch == "" {
+		if err := os.Unsetenv("INPUT_BASELINE-BRANCH"); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		t.Setenv("INPUT_BASELINE-BRANCH", branch)
+	}
 
 	if err := Run(); err != nil {
 		t.Fatalf("Run() should warn, not fail, when the stored baseline is %s: %v", status, err)
@@ -1075,23 +1086,12 @@ func testRunWarnsAboutStoredBaseline(t *testing.T, status, want string) {
 func TestRunRejectsOversizedBaselineFile(t *testing.T) {
 	setupGitHubEnv(t)
 	out := captureStdout(t)
-	path := filepath.Join(t.TempDir(), "coverage-baseline.json")
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Truncate(1 << 34); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
 	setInputEnv(t, map[string]string{
 		"INPUT_PATH":              "basic.info",
 		"INPUT_FORMAT":            "lcov",
 		"INPUT_WORKING-DIRECTORY": filepath.Join("..", "..", "testdata", "lcov"),
 		"INPUT_MIN-DELTA":         "0",
-		"COVERLINT_BASELINE_FILE": path,
+		"COVERLINT_BASELINE_FILE": writeBaselineFile(t, strings.Repeat("a", maxBaselineSize*2)),
 	})
 
 	if err := Run(); err != nil {
@@ -1100,6 +1100,71 @@ func TestRunRejectsOversizedBaselineFile(t *testing.T) {
 	want := fmt.Sprintf("::warning::failed to load baseline: baseline JSON exceeds maximum size of %d bytes\n", maxBaselineSize)
 	if got := strings.Count(out.String(), want); got != 1 {
 		t.Errorf("warning %q appears %d times, want once; stdout:\n%s", want, got, out)
+	}
+}
+
+func TestReadBaselineFileStopsOneByteOverTheLimit(t *testing.T) {
+	data, err := readBaselineFile(writeBaselineFile(t, strings.Repeat("a", maxBaselineSize*2)))
+	if err != nil {
+		t.Fatalf("readBaselineFile() error = %v", err)
+	}
+	if got, want := len(data), maxBaselineSize+1; got != want {
+		t.Errorf("readBaselineFile() read %d bytes, want %d", got, want)
+	}
+}
+
+func TestRunWarnsWhenStoredBaselineFileFailsToLoad(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path func(t *testing.T) string
+		want string
+	}{
+		{
+			name: "empty",
+			path: func(t *testing.T) string { return writeBaselineFile(t, "") },
+			want: "::warning::failed to load baseline: baseline JSON is empty\n",
+		},
+		{
+			name: "html body",
+			path: func(t *testing.T) string {
+				return writeBaselineFile(t, "<!DOCTYPE html><html><body>Not Found</body></html>")
+			},
+			want: "::warning::failed to load baseline: parsing baseline JSON: ",
+		},
+		{
+			name: "no such file",
+			path: func(t *testing.T) string { return filepath.Join(t.TempDir(), "coverage-baseline.json") },
+			want: "::warning::failed to load baseline: open ",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			outputFile, _ := setupGitHubEnv(t)
+			out := captureStdout(t)
+			setInputEnv(t, map[string]string{
+				"INPUT_PATH":              "basic.info",
+				"INPUT_FORMAT":            "lcov",
+				"INPUT_WORKING-DIRECTORY": filepath.Join("..", "..", "testdata", "lcov"),
+				"INPUT_MIN-DELTA":         "0",
+				"COVERLINT_BASELINE_FILE": tc.path(t),
+			})
+
+			if err := Run(); err != nil {
+				t.Fatalf("Run() should warn, not fail, when the stored baseline does not load: %v", err)
+			}
+			if got := strings.Count(out.String(), "::warning::"); got != 1 {
+				t.Errorf("stdout has %d warnings, want one; stdout:\n%s", got, out)
+			}
+			if !strings.Contains(out.String(), tc.want) {
+				t.Errorf("stdout does not contain %q; stdout:\n%s", tc.want, out)
+			}
+			output, err := os.ReadFile(outputFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains("\n"+string(output), "\npassed=true\n") {
+				t.Errorf("outputs do not contain passed=true:\n%s", output)
+			}
+		})
 	}
 }
 
