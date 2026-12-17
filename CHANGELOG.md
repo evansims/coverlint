@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - SARIF results name each file by its path from the repository root. Go cover profiles and absolute paths gave paths Code Scanning could not place. Existing alerts on the old paths close and reopen on the new ones once. Without the repository's file list, results keep the report's paths and a warning says why. Results for files that match no single file in the repository, including files inside Git submodules, are left out with a notice.
+- The README covers the essentials. Language setup, thresholds, Coverage Insights, baselines, badges, monorepos, Code Scanning, migration, security and the full reference moved to pages under `docs/`.
 
 ## [1.6.1] - 2026-12-16
 
