@@ -2,15 +2,15 @@
 
 # `internal/coverage/`
 
-**98.2%** covered: 1,632 of 1,662.
+**98.2%** covered: 1,731 of 1,763.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
 | [annotations.go](annotations.go.md) | 100.0% | ██████████ | 11 | 11 | 0 |
 | [badge.go](badge.go.md) | 100.0% | ██████████ | 51 | 51 | 0 |
 | [baseline.go](baseline.go.md) | 100.0% | ██████████ | 24 | 24 | 0 |
-| [config.go](config.go.md) | 98.0% | █████████░ | 96 | 98 | 2 |
-| [coverage.go](coverage.go.md) | 97.0% | █████████░ | 224 | 231 | 7 |
+| [config.go](config.go.md) | 98.0% | █████████░ | 97 | 99 | 2 |
+| [coverage.go](coverage.go.md) | 97.1% | █████████░ | 231 | 238 | 7 |
 | [discover.go](discover.go.md) | 89.6% | ████████░░ | 60 | 67 | 7 |
 | [errors.go](errors.go.md) | 100.0% | ██████████ | 3 | 3 | 0 |
 | [lines.go](lines.go.md) | 100.0% | ██████████ | 79 | 79 | 0 |
@@ -24,7 +24,8 @@
 | [parser.go](parser.go.md) | 100.0% | ██████████ | 7 | 7 | 0 |
 | [patch.go](patch.go.md) | 100.0% | ██████████ | 85 | 85 | 0 |
 | [record.go](record.go.md) | 95.3% | █████████░ | 41 | 43 | 2 |
-| [sarif.go](sarif.go.md) | 97.0% | █████████░ | 97 | 100 | 3 |
+| [repopaths.go](repopaths.go.md) | 96.8% | █████████░ | 60 | 62 | 2 |
+| [sarif.go](sarif.go.md) | 97.7% | █████████░ | 128 | 131 | 3 |
 | [suggestions.go](suggestions.go.md) | 100.0% | ██████████ | 38 | 38 | 0 |
 | [threshold.go](threshold.go.md) | 100.0% | ██████████ | 34 | 34 | 0 |
 | [types.go](types.go.md) | 100.0% | ██████████ | 19 | 19 | 0 |

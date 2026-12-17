@@ -6,6 +6,7 @@ One row per recorded push to `main`, newest first. Change is against the push be
 
 | Date (UTC) | Pull request | Coverage after | Change | Files moved |
 | :--- | :--- | ---: | ---: | :--- |
+| 2026-12-17 04:39 | [#62 feat\(sarif\): name files by their repository path](https://github.com/evansims/coverlint/pull/62) | 98.1% | ▼ 0.1 | 2 up, 2 added, 1 removed: [internal/coverage/repopaths.go](tree/internal/coverage/repopaths.go.md) added, [internal/coverage/config.go](tree/internal/coverage/config.go.md) no change, [internal/coverage/coverage.go](tree/internal/coverage/coverage.go.md) ▲ 0.1 and 3 more |
 | 2026-12-17 04:33 | direct push [`b58f9e1`](https://github.com/evansims/coverlint/commit/b58f9e18de255df961b5cbd32b834e13bce609a2) | 98.2% | no change |  |
 | 2026-12-17 04:30 | direct push [`4612cb8`](https://github.com/evansims/coverlint/commit/4612cb8f7a3e193e850a2a479e2119087db0813e) | 98.2% | no change |  |
 | 2026-12-17 04:29 | [#61 fix: merge overlapping JaCoCo and Cobertura branches](https://github.com/evansims/coverlint/pull/61) | 98.2% | ▲ 0.1 | [internal/coverage/parse\_cobertura.go](tree/internal/coverage/parse_cobertura.go.md) no change, [internal/coverage/parse\_jacoco.go](tree/internal/coverage/parse_jacoco.go.md) no change |

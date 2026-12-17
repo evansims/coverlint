@@ -2,18 +2,19 @@
 
 # `internal/coverage/config.go`
 
-**98.0%** of statements covered: 96 of 98. 2 lines not covered.
+**98.0%** of statements covered: 97 of 99. 2 lines not covered.
 
-[View on GitHub](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/config.go) at `b4062a0`
+[View on GitHub](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/config.go) at `2ce9a81`
 
 ## Uncovered lines
 
-[19](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/config.go#L19), [23](https://github.com/evansims/coverlint/blob/b4062a0be22139660f54774390a21da9a4571d0f/internal/coverage/config.go#L23)
+[19](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/config.go#L19), [23](https://github.com/evansims/coverlint/blob/2ce9a81a6239e556c26324e08418a97598466a32/internal/coverage/config.go#L23)
 
 ## History
 
 | Date | Change | Coverage | Pull request |
 | :--- | ---: | ---: | :--- |
+| 2026-12-17 | no change | 98.0% | [#62 feat\(sarif\): name files by their repository path](https://github.com/evansims/coverlint/pull/62) |
 | 2026-12-15 | ▲ 0.1 | 98.0% | [#60 fix: correct findings from the README audit](https://github.com/evansims/coverlint/pull/60) |
 
 ## Source
@@ -69,182 +70,184 @@ Lines starting with + (green) ran during the tests, lines starting with - (red) 
      46      SARIFMaxResults int // 0 = disabled, >0 = max SARIF results to emit
      47      MinPatch        *float64
      48      DiffPath        string
-     49      Record          bool
-     50      RecordDir       string
-     51      ToolVersion     string
-     52  }
-     53
-     54  // ParseInputs reads action inputs from INPUT_* environment variables and validates them.
-     55  func ParseInputs() (*Input, error) {
-+    56      inp := &Input{
-+    57          Path:        getInput("PATH", ""),
-+    58          WorkDir:     getInput("WORKING-DIRECTORY", "."),
-+    59          FailOnError: getInput("FAIL-ON-ERROR", "true") == "true",
-+    60          Suggestions: getInput("SUGGESTIONS", "true") == "true",
-+    61          Record:      getInput("RECORD", "false") == "true",
-+    62          RecordDir:   os.Getenv("COVERLINT_RECORD_DIR"),
-+    63          ToolVersion: os.Getenv("COVERLINT_TOOL_VERSION"),
-+    64      }
-+    65      if inp.ToolVersion == "" {
-+    66          inp.ToolVersion = "dev"
-+    67      }
-     68
-+    69      formats := splitList(getInput("FORMAT", ""))
-+    70      if len(formats) == 0 {
-+    71          inp.AutoFormat = true
-+    72          inp.Formats = formatOrder
-+    73      } else {
-+    74          seen := map[string]bool{}
-+    75          for _, f := range formats {
-+    76              if _, ok := parsers[f]; !ok {
-+    77                  return nil, fmt.Errorf("input validation: format %q is not valid (valid: lcov, gocover, cobertura, clover, jacoco)", f)
-+    78              }
-+    79              if seen[f] {
-+    80                  continue
-     81              }
-+    82              seen[f] = true
-+    83              inp.Formats = append(inp.Formats, f)
-     84          }
-     85      }
-     86
-     87      // Parse annotations config
-+    88      annotations := getInput("ANNOTATIONS", "true")
-+    89      switch annotations {
-     90      case "true":
-+    91          inp.Annotations = AnnotationConfig{Mode: "all"}
-     92      case "false":
-+    93          inp.Annotations = AnnotationConfig{Mode: "none"}
-     94      default:
-+    95          n, err := strconv.Atoi(annotations)
-+    96          if err != nil || n < 0 {
-+    97              return nil, fmt.Errorf("input validation: annotations must be 'true', 'false', or a non-negative integer, got %q", annotations)
-+    98          }
-+    99          inp.Annotations = AnnotationConfig{Mode: "limited", MaxCount: n}
-    100      }
-    101
-    102      // Parse min-coverage (weighted score threshold) and per-metric overrides
-+   103      minCoverage, err := parseOptionalFloat(os.Getenv("INPUT_MIN-COVERAGE"))
-+   104      if err != nil {
-+   105          return nil, fmt.Errorf("input validation: min-coverage: %w", err)
-+   106      }
-+   107      line, err := parseOptionalFloat(os.Getenv("INPUT_MIN-LINE"))
-+   108      if err != nil {
-+   109          return nil, fmt.Errorf("input validation: min-line: %w", err)
-+   110      }
-+   111      branch, err := parseOptionalFloat(os.Getenv("INPUT_MIN-BRANCH"))
-+   112      if err != nil {
-+   113          return nil, fmt.Errorf("input validation: min-branch: %w", err)
-+   114      }
-+   115      function, err := parseOptionalFloat(os.Getenv("INPUT_MIN-FUNCTION"))
-+   116      if err != nil {
-+   117          return nil, fmt.Errorf("input validation: min-function: %w", err)
-+   118      }
-    119
-    120      // Parse weights (non-negative, defaults applied if not set)
-+   121      weights := DefaultWeights()
-+   122      if wl, err := parseOptionalFloat(os.Getenv("INPUT_WEIGHT-LINE")); err != nil {
-+   123          return nil, fmt.Errorf("input validation: weight-line: %w", err)
-+   124      } else if wl != nil {
-+   125          weights.Line = *wl
-+   126      }
-+   127      if wb, err := parseOptionalFloat(os.Getenv("INPUT_WEIGHT-BRANCH")); err != nil {
-+   128          return nil, fmt.Errorf("input validation: weight-branch: %w", err)
-+   129      } else if wb != nil {
-+   130          weights.Branch = *wb
-+   131      }
-+   132      if wf, err := parseOptionalFloat(os.Getenv("INPUT_WEIGHT-FUNCTION")); err != nil {
-+   133          return nil, fmt.Errorf("input validation: weight-function: %w", err)
-+   134      } else if wf != nil {
-+   135          weights.Function = *wf
-+   136      }
-    137
-+   138      inp.Threshold = Threshold{
-+   139          Line:        line,
-+   140          Branch:      branch,
-+   141          Function:    function,
-+   142          MinCoverage: minCoverage,
-+   143          Weights:     weights,
-+   144      }
-    145
-    146      // Parse SARIF: "true" uses default max, a number sets a custom max, anything else disables
-+   147      sarifStr := strings.TrimSpace(getInput("SARIF", "false"))
-+   148      switch sarifStr {
-    149      case "true":
-+   150          inp.SARIFMaxResults = defaultSARIFMaxResults
-    151      case "", "false":
-+   152          inp.SARIFMaxResults = 0
-    153      default:
-+   154          sarifMax, err := strconv.Atoi(sarifStr)
-+   155          if err != nil || sarifMax < 1 {
-+   156              return nil, fmt.Errorf("input validation: sarif: %q must be true, false, or a positive number", sarifStr)
-+   157          }
-+   158          inp.SARIFMaxResults = sarifMax
-    159      }
-    160
-    161      // Parse baseline and min-delta inputs
-+   162      inp.Baseline = getInput("BASELINE", "")
-+   163
-+   164      minDeltaStr := strings.TrimSpace(os.Getenv("INPUT_MIN-DELTA"))
-+   165      if minDeltaStr != "" {
-+   166          v, err := strconv.ParseFloat(minDeltaStr, 64)
-+   167          if err != nil || math.IsNaN(v) {
-+   168              return nil, fmt.Errorf("input validation: min-delta: %q is not a valid number", minDeltaStr)
-+   169          }
-+   170          if v < -100 || v > 100 {
-+   171              return nil, fmt.Errorf("input validation: min-delta: %.1f must be between -100 and 100", v)
-+   172          }
-+   173          inp.MinDelta = &v
-    174      }
-    175
-+   176      minPatch, err := parseOptionalFloat(os.Getenv("INPUT_MIN-PATCH"))
-+   177      if err != nil {
-+   178          return nil, fmt.Errorf("input validation: min-patch: %w", err)
-+   179      }
-+   180      inp.MinPatch = minPatch
-+   181      inp.DiffPath = os.Getenv("COVERLINT_DIFF")
-+   182
-+   183      return inp, nil
-    184  }
-    185
-    186  func parseOptionalFloat(s string) (*float64, error) {
-+   187      s = strings.TrimSpace(s)
-+   188      if s == "" {
-+   189          return nil, nil
-+   190      }
-+   191      v, err := strconv.ParseFloat(s, 64)
-+   192      if err != nil || math.IsNaN(v) {
-+   193          return nil, fmt.Errorf("%q is not a valid number", s)
-+   194      }
-+   195      if v < 0 || v > 100 {
-+   196          return nil, fmt.Errorf("%.1f must be between 0 and 100", v)
-+   197      }
-+   198      return &v, nil
-    199  }
-    200
-    201  func getInput(name, defaultVal string) string {
-+   202      val := os.Getenv("INPUT_" + name)
-+   203      if val == "" {
-+   204          return defaultVal
-+   205      }
-+   206      return val
-    207  }
-    208
-    209  // splitList splits a string on commas and newlines, trims whitespace,
-    210  // and drops empty entries. Supports both comma-separated and YAML
-    211  // multiline (|) input styles.
-    212  func splitList(s string) []string {
-    213      // Normalize newlines to commas so a single split handles both
-+   214      s = strings.ReplaceAll(s, "\n", ",")
-+   215      s = strings.ReplaceAll(s, "\r", ",")
-+   216      var out []string
-+   217      for _, item := range strings.Split(s, ",") {
-+   218          item = strings.TrimSpace(item)
-+   219          if item != "" {
-+   220              out = append(out, item)
-+   221          }
-    222      }
-+   223      return out
-    224  }
+     49      TreePath        string
+     50      Record          bool
+     51      RecordDir       string
+     52      ToolVersion     string
+     53  }
+     54
+     55  // ParseInputs reads action inputs from INPUT_* environment variables and validates them.
+     56  func ParseInputs() (*Input, error) {
++    57      inp := &Input{
++    58          Path:        getInput("PATH", ""),
++    59          WorkDir:     getInput("WORKING-DIRECTORY", "."),
++    60          FailOnError: getInput("FAIL-ON-ERROR", "true") == "true",
++    61          Suggestions: getInput("SUGGESTIONS", "true") == "true",
++    62          Record:      getInput("RECORD", "false") == "true",
++    63          RecordDir:   os.Getenv("COVERLINT_RECORD_DIR"),
++    64          ToolVersion: os.Getenv("COVERLINT_TOOL_VERSION"),
++    65      }
++    66      if inp.ToolVersion == "" {
++    67          inp.ToolVersion = "dev"
++    68      }
+     69
++    70      formats := splitList(getInput("FORMAT", ""))
++    71      if len(formats) == 0 {
++    72          inp.AutoFormat = true
++    73          inp.Formats = formatOrder
++    74      } else {
++    75          seen := map[string]bool{}
++    76          for _, f := range formats {
++    77              if _, ok := parsers[f]; !ok {
++    78                  return nil, fmt.Errorf("input validation: format %q is not valid (valid: lcov, gocover, cobertura, clover, jacoco)", f)
++    79              }
++    80              if seen[f] {
++    81                  continue
+     82              }
++    83              seen[f] = true
++    84              inp.Formats = append(inp.Formats, f)
+     85          }
+     86      }
+     87
+     88      // Parse annotations config
++    89      annotations := getInput("ANNOTATIONS", "true")
++    90      switch annotations {
+     91      case "true":
++    92          inp.Annotations = AnnotationConfig{Mode: "all"}
+     93      case "false":
++    94          inp.Annotations = AnnotationConfig{Mode: "none"}
+     95      default:
++    96          n, err := strconv.Atoi(annotations)
++    97          if err != nil || n < 0 {
++    98              return nil, fmt.Errorf("input validation: annotations must be 'true', 'false', or a non-negative integer, got %q", annotations)
++    99          }
++   100          inp.Annotations = AnnotationConfig{Mode: "limited", MaxCount: n}
+    101      }
+    102
+    103      // Parse min-coverage (weighted score threshold) and per-metric overrides
++   104      minCoverage, err := parseOptionalFloat(os.Getenv("INPUT_MIN-COVERAGE"))
++   105      if err != nil {
++   106          return nil, fmt.Errorf("input validation: min-coverage: %w", err)
++   107      }
++   108      line, err := parseOptionalFloat(os.Getenv("INPUT_MIN-LINE"))
++   109      if err != nil {
++   110          return nil, fmt.Errorf("input validation: min-line: %w", err)
++   111      }
++   112      branch, err := parseOptionalFloat(os.Getenv("INPUT_MIN-BRANCH"))
++   113      if err != nil {
++   114          return nil, fmt.Errorf("input validation: min-branch: %w", err)
++   115      }
++   116      function, err := parseOptionalFloat(os.Getenv("INPUT_MIN-FUNCTION"))
++   117      if err != nil {
++   118          return nil, fmt.Errorf("input validation: min-function: %w", err)
++   119      }
+    120
+    121      // Parse weights (non-negative, defaults applied if not set)
++   122      weights := DefaultWeights()
++   123      if wl, err := parseOptionalFloat(os.Getenv("INPUT_WEIGHT-LINE")); err != nil {
++   124          return nil, fmt.Errorf("input validation: weight-line: %w", err)
++   125      } else if wl != nil {
++   126          weights.Line = *wl
++   127      }
++   128      if wb, err := parseOptionalFloat(os.Getenv("INPUT_WEIGHT-BRANCH")); err != nil {
++   129          return nil, fmt.Errorf("input validation: weight-branch: %w", err)
++   130      } else if wb != nil {
++   131          weights.Branch = *wb
++   132      }
++   133      if wf, err := parseOptionalFloat(os.Getenv("INPUT_WEIGHT-FUNCTION")); err != nil {
++   134          return nil, fmt.Errorf("input validation: weight-function: %w", err)
++   135      } else if wf != nil {
++   136          weights.Function = *wf
++   137      }
+    138
++   139      inp.Threshold = Threshold{
++   140          Line:        line,
++   141          Branch:      branch,
++   142          Function:    function,
++   143          MinCoverage: minCoverage,
++   144          Weights:     weights,
++   145      }
+    146
+    147      // Parse SARIF: "true" uses default max, a number sets a custom max, anything else disables
++   148      sarifStr := strings.TrimSpace(getInput("SARIF", "false"))
++   149      switch sarifStr {
+    150      case "true":
++   151          inp.SARIFMaxResults = defaultSARIFMaxResults
+    152      case "", "false":
++   153          inp.SARIFMaxResults = 0
+    154      default:
++   155          sarifMax, err := strconv.Atoi(sarifStr)
++   156          if err != nil || sarifMax < 1 {
++   157              return nil, fmt.Errorf("input validation: sarif: %q must be true, false, or a positive number", sarifStr)
++   158          }
++   159          inp.SARIFMaxResults = sarifMax
+    160      }
+    161
+    162      // Parse baseline and min-delta inputs
++   163      inp.Baseline = getInput("BASELINE", "")
++   164
++   165      minDeltaStr := strings.TrimSpace(os.Getenv("INPUT_MIN-DELTA"))
++   166      if minDeltaStr != "" {
++   167          v, err := strconv.ParseFloat(minDeltaStr, 64)
++   168          if err != nil || math.IsNaN(v) {
++   169              return nil, fmt.Errorf("input validation: min-delta: %q is not a valid number", minDeltaStr)
++   170          }
++   171          if v < -100 || v > 100 {
++   172              return nil, fmt.Errorf("input validation: min-delta: %.1f must be between -100 and 100", v)
++   173          }
++   174          inp.MinDelta = &v
+    175      }
+    176
++   177      minPatch, err := parseOptionalFloat(os.Getenv("INPUT_MIN-PATCH"))
++   178      if err != nil {
++   179          return nil, fmt.Errorf("input validation: min-patch: %w", err)
++   180      }
++   181      inp.MinPatch = minPatch
++   182      inp.DiffPath = os.Getenv("COVERLINT_DIFF")
++   183      inp.TreePath = os.Getenv("COVERLINT_TREE")
++   184
++   185      return inp, nil
+    186  }
+    187
+    188  func parseOptionalFloat(s string) (*float64, error) {
++   189      s = strings.TrimSpace(s)
++   190      if s == "" {
++   191          return nil, nil
++   192      }
++   193      v, err := strconv.ParseFloat(s, 64)
++   194      if err != nil || math.IsNaN(v) {
++   195          return nil, fmt.Errorf("%q is not a valid number", s)
++   196      }
++   197      if v < 0 || v > 100 {
++   198          return nil, fmt.Errorf("%.1f must be between 0 and 100", v)
++   199      }
++   200      return &v, nil
+    201  }
+    202
+    203  func getInput(name, defaultVal string) string {
++   204      val := os.Getenv("INPUT_" + name)
++   205      if val == "" {
++   206          return defaultVal
++   207      }
++   208      return val
+    209  }
+    210
+    211  // splitList splits a string on commas and newlines, trims whitespace,
+    212  // and drops empty entries. Supports both comma-separated and YAML
+    213  // multiline (|) input styles.
+    214  func splitList(s string) []string {
+    215      // Normalize newlines to commas so a single split handles both
++   216      s = strings.ReplaceAll(s, "\n", ",")
++   217      s = strings.ReplaceAll(s, "\r", ",")
++   218      var out []string
++   219      for _, item := range strings.Split(s, ",") {
++   220          item = strings.TrimSpace(item)
++   221          if item != "" {
++   222              out = append(out, item)
++   223          }
+    224      }
++   225      return out
+    226  }
 ```
 
 <sub>Generated by [Coverlint](https://github.com/evansims/coverlint).</sub>

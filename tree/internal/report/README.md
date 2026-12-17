@@ -2,13 +2,12 @@
 
 # `internal/report/`
 
-**99.8%** covered: 1,035 of 1,037.
+**99.8%** covered: 885 of 887.
 
 | Name | Coverage | Bar | Covered | Total | Uncovered |
 | :--- | ---: | :--- | ---: | ---: | ---: |
 | [build.go](build.go.md) | 99.7% | █████████░ | 322 | 323 | 1 |
 | [filepage.go](filepage.go.md) | 100.0% | ██████████ | 173 | 173 | 0 |
-| [mapping.go](mapping.go.md) | 100.0% | ██████████ | 150 | 150 | 0 |
 | [pages.go](pages.go.md) | 100.0% | ██████████ | 188 | 188 | 0 |
 | [ranges.go](ranges.go.md) | 100.0% | ██████████ | 18 | 18 | 0 |
 | [state.go](state.go.md) | 99.5% | █████████░ | 184 | 185 | 1 |
