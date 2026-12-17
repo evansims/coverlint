@@ -1040,12 +1040,12 @@ func TestRunBaselineInputWinsOverFile(t *testing.T) {
 
 func TestRunWarnsWhenStoredBaselineMissing(t *testing.T) {
 	testRunWarnsAboutStoredBaseline(t, "missing", "release/x",
-		"::warning::min-delta is set but branch release/x holds no coverage-baseline.json yet, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes.\n")
+		"::warning::min-delta is set but no coverage-baseline.json was found on branch release/x, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes; if it has, check that the token can read this repository.\n")
 }
 
 func TestRunWarnsWhenStoredBaselineMissingNamesTheDefaultBranch(t *testing.T) {
 	testRunWarnsAboutStoredBaseline(t, "missing", "",
-		"::warning::min-delta is set but branch coverlint holds no coverage-baseline.json yet, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes.\n")
+		"::warning::min-delta is set but no coverage-baseline.json was found on branch coverlint, so the delta comparison was skipped. The publish action stores one after a push to the default branch passes; if it has, check that the token can read this repository.\n")
 }
 
 func TestRunWarnsWhenStoredBaselineUnreadable(t *testing.T) {
