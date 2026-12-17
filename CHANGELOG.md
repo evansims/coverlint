@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-16
+
 ### Added
 
 - With `min-delta` set and `baseline` empty, the coverage step reads `coverage-baseline.json` from the data branch itself, with the `token` input. The comparison now works in private repositories, where the `curl` load step from the docs got a 404 and was skipped. Remove that step: a baseline it passes is still compared instead, and in public repositories it could be up to 5 minutes old. When the data branch holds no baseline yet or it cannot be read, the step skips the comparison with a warning that says which. Workflows that set `min-delta` without a `baseline` used to skip the comparison and now run it, so a drop in coverage can fail the step.
@@ -187,7 +189,8 @@ Versions 1.2.0 to 1.2.3 were never published.
 - Prebuilt binaries cover Linux and macOS on x64 and arm64 and Windows on x64, and the action checks the download against the release's `checksums.txt` before running it.
 - Coverlint reads only reports inside the working directory and up to 50 MB, rejects XML with entity declarations, and sanitizes report text before it reaches annotations, outputs and the job summary.
 
-[unreleased]: https://github.com/evansims/coverlint/compare/v1.7.0...HEAD
+[unreleased]: https://github.com/evansims/coverlint/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/evansims/coverlint/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/evansims/coverlint/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/evansims/coverlint/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/evansims/coverlint/compare/v1.5.0...v1.6.0
